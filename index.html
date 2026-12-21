@@ -273,7 +273,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221175811';
+  var V = '20261221180841';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -844,6 +844,7 @@ function detalleArqueo(r) {
       ${Number(r.retiro) > 0 ? `<div><span>Retiro del administrador</span><b>− ${COP(r.retiro)}</b></div><div><span>Base para el día siguiente</span><b>${COP(r.efectivo_contado - r.retiro)}</b></div>` : ''}
     </div>
     <div class="res-arq ${cls}"><div>${r.cuadrado_admin ? 'Cuadrada por el administrador' : dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
+    ${!r.cuadrado_admin && Number(r.ajuste_tolerancia) ? `<p class="muted" style="margin:6px 0 0;text-align:center">Diferencia de ${COP(Math.abs(Number(r.ajuste_tolerancia)))} (${Number(r.ajuste_tolerancia) < 0 ? 'faltante' : 'sobrante'}) ajustada automáticamente: es menor a la tolerancia de $5.000.</p>` : ''}
     ${r.cuadrado_admin && r.ajuste_comentario ? `<div class="muted" style="margin-top:6px">💬 ${esc(r.ajuste_comentario)}</div>` : ''}
     ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
     ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
@@ -885,7 +886,7 @@ function abrirDetalleArq(r) {
 const filaArq = (r, i) => {
   const dif = difDe(r);
   return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${fechaCortaE(r.fecha)}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
-    ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : r.cuadrado_admin ? 'Cuadrada (admin)' : dif === 0 ? 'Cuadrada' : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
+    ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : r.cuadrado_admin ? 'Cuadrada (admin)' : dif === 0 ? (Number(r.ajuste_tolerancia) ? 'Cuadrada (tolerancia)' : 'Cuadrada') : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
 };
 // Mis arqueos con filtros; por defecto del mayor descuadre al menor
 function pintarMisArqueos() {
