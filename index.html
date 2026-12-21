@@ -187,12 +187,12 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div id="gEmpresa"><label>Empresa</label><div class="chips" id="cEmpresa"></div></div>
       <div id="gUsuario"><label>Usuario</label><div class="chips" id="cUsuario"></div></div>
       <label>Tipo de movimiento</label><div class="chips" id="cTipo"></div>
-      <label for="iValor">Valor</label>
-      <input id="iValor" class="valor" inputmode="numeric" placeholder="$ 0">
+      <div id="gValor"><label for="iValor">Valor</label>
+      <input id="iValor" class="valor" inputmode="numeric" placeholder="$ 0"></div>
       <div id="gReceptor" class="hidden"><label>¿Quién recibió?</label><div class="chips" id="cReceptor"></div>
         <div class="muted" style="margin-top:6px">Quedará por verificar hasta que esa persona confirme.</div></div>
       <div id="gProveedor" class="hidden"><label>Empresa que cobra</label>
-        <input id="iBuscarProv" placeholder="Buscar…" class="hidden" style="margin-bottom:8px">
+        <input id="iBuscarProv" placeholder="Buscar o escribir una nueva…" style="margin-bottom:8px">
         <div class="chips" id="cProveedor"></div></div>
       <div id="gComentario" class="hidden"><label for="iComentario" id="lComentario">Comentario</label>
         <textarea id="iComentario" maxlength="300" rows="2" placeholder="¿Para qué fue? ej. compra de bolsas" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--borde);border-radius:12px;resize:vertical"></textarea></div>
@@ -365,7 +365,7 @@ const multiEmpresa = () => empresasReporte().length > 1;
 
 // ---- Resumen (hoy y días autorizados) ----
 function resumenHTML(filas) {
-  const v = filas.filter(r => !r.anulado);
+  const v = filas.filter(r => !r.anulado && Number(r.valor) > 0);
   if (!filas.length) return '<p class="muted">No hay movimientos.</p>';
   const porTipo = {}; let total = 0;
   v.forEach(r => { porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor); total += Number(r.valor); });
@@ -376,7 +376,7 @@ function resumenHTML(filas) {
     + filas.map(r => `<div class="item ${r.anulado ? 'anulado' : ''}">
         <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>${r.nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.nota)}</div>` : ''}
         ${r.verificacion && !r.anulado ? `<div style="margin-top:4px"><span class="badge ${r.verificacion}">${VERIF[r.verificacion]}</span></div>` : ''}</div>
-        <div class="v">${COP(r.valor)}</div></div>`).join('');
+        <div class="v">${Number(r.valor) > 0 ? COP(r.valor) : ''}</div></div>`).join('');
 }
 async function cargarHoy() {
   try {
@@ -436,18 +436,32 @@ const tipoSel = () => cfg.tipos.find(t => t.id === sel.tipo);
 function pintarUsuarios() {
   const emp = empresaSel(); const us = emp ? emp.usuarios : [];
   if (us.length === 1) sel.usuario = us[0].id; else if (!us.some(u => u.id === sel.usuario)) sel.usuario = null;
-  $('gUsuario').classList.toggle('hidden', !emp || !us.length);
+  const t = tipoSel();
+  $('gUsuario').classList.toggle('hidden', !emp || !us.length || (t && t.pide_usuario === false));
   chips('cUsuario', us, 'usuario');
+  pintarProveedores();
 }
+const pideUsuario = (emp, t) => emp.usuarios.length && !(t && t.pide_usuario === false);
 function pintarProveedores() {
-  const q = $('iBuscarProv').value.trim().toLowerCase();
-  const lista = cfg.proveedores.filter(p => !q || p.nombre.toLowerCase().includes(q) || p.id === sel.proveedor);
-  chips('cProveedor', lista, 'proveedor');
+  const q = $('iBuscarProv').value.trim().replace(/\s+/g, ' ');
+  const ql = q.toLowerCase();
+  const deEmpresa = cfg.proveedores.filter(p => !p.empresa_id || p.empresa_id === sel.empresa);
+  if (sel.proveedor && !deEmpresa.some(p => p.id === sel.proveedor)) sel.proveedor = null;
+  const lista = deEmpresa.filter(p => !ql || p.nombre.toLowerCase().includes(ql) || p.id === sel.proveedor);
+  const existe = deEmpresa.some(p => p.nombre.toLowerCase() === ql);
+  if (sel.proveedorNuevo && sel.proveedorNuevo !== q) sel.proveedorNuevo = null;
+  $('cProveedor').innerHTML = lista.map(i => `<button type="button" class="chip ${sel.proveedor === i.id ? 'on' : ''}" data-id="${i.id}">${esc(i.nombre)}</button>`).join('')
+    + (q.length >= 2 && !existe ? `<button type="button" class="chip ${sel.proveedorNuevo ? 'on' : ''}" data-nuevo="1">＋ Agregar "${esc(q)}"</button>` : '')
+    + (!lista.length && q.length < 2 ? '<div class="muted">No hay empresas registradas aún. Escribe el nombre arriba para agregarla.</div>' : '');
+  $('cProveedor').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { sel.proveedor = b.dataset.id; sel.proveedorNuevo = null; pintarProveedores(); });
+  $('cProveedor').querySelectorAll('[data-nuevo]').forEach(b => b.onclick = () => { sel.proveedor = null; sel.proveedorNuevo = q; pintarProveedores(); });
 }
 function pintarReceptor() {
   const t = tipoSel();
   $('gReceptor').classList.toggle('hidden', !(t && t.pide === 'receptor'));
   $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
+  $('gValor').classList.toggle('hidden', !!(t && t.pide_valor === false));
+  const emp = empresaSel(); $('gUsuario').classList.toggle('hidden', !emp || !emp.usuarios.length || (t && t.pide_usuario === false));
   $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no'));
   $('gComentario').classList.toggle('hidden', !(t && t.comentario && t.comentario !== 'no'));
   if (t) $('lComentario').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)');
@@ -498,7 +512,7 @@ $('bRegistrar').onclick = async () => {
   chips('cEmpresa', emps, 'empresa', pintarUsuarios);
   chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
   chips('cReceptor', cfg.receptores, 'receptor');
-  sel.proveedor = null; $('iBuscarProv').value = ''; $('iBuscarProv').classList.toggle('hidden', cfg.proveedores.length <= 8);
+  sel.proveedor = null; sel.proveedorNuevo = null; $('iBuscarProv').value = '';
   pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
   $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = '';
@@ -518,11 +532,11 @@ $('bContinuar').onclick = () => {
   const emp = empresaSel(), t = tipoSel();
   let err = '';
   if (!emp) err = 'Selecciona la empresa.';
-  else if (emp.usuarios.length && !sel.usuario) err = 'Selecciona el usuario.';
   else if (!t) err = 'Selecciona el tipo de movimiento.';
-  else if (valorNum() <= 0) err = 'Escribe el valor.';
+  else if (pideUsuario(emp, t) && !sel.usuario) err = 'Selecciona el usuario.';
+  else if (t.pide_valor !== false && valorNum() <= 0) err = 'Escribe el valor.';
   else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
-  else if (t.pide === 'proveedor' && !sel.proveedor) err = 'Selecciona la empresa que cobra.';
+  else if (t.pide === 'proveedor' && !sel.proveedor && !sel.proveedorNuevo) err = 'Selecciona o agrega la empresa que cobra.';
   else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';
   else if (t.foto === 'obligatoria' && !fotoBlob) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
   else if ($('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
@@ -531,11 +545,11 @@ $('bContinuar').onclick = () => {
   const nom = (arr, id) => (arr.find(x => x.id === id) || {}).nombre;
   const filas = [
     ['Empresa', emp.nombre],
-    emp.usuarios.length ? ['Usuario', nom(emp.usuarios, sel.usuario)] : null,
+    pideUsuario(emp, t) ? ['Usuario', nom(emp.usuarios, sel.usuario)] : null,
     ['Tipo', t.nombre],
-    ['Valor', COP(valorNum())],
+    t.pide_valor !== false ? ['Valor', COP(valorNum())] : null,
     t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
-    t.pide === 'proveedor' ? ['Empresa que cobra', nom(cfg.proveedores, sel.proveedor)] : null,
+    t.pide === 'proveedor' ? ['Empresa que cobra', sel.proveedorNuevo ? sel.proveedorNuevo + ' (nueva)' : nom(cfg.proveedores, sel.proveedor)] : null,
     t.comentario && t.comentario !== 'no' && $('iComentario').value.trim() ? ['Comentario', $('iComentario').value.trim()] : null,
     t.foto !== 'no' ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
     fechaSel() ? ['Fecha', new Date(fechaSel() + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) + ' (por validar)'] : null,
@@ -554,8 +568,8 @@ $('bConfirmar').onclick = async () => {
     if (fotoBlob && t.foto !== 'no') { b.textContent = 'Subiendo foto…'; foto = await subirFoto(); }
     b.textContent = 'Guardando…';
     const r = await rpc('mov_registrar', {
-      p_token: token, p_empresa: sel.empresa, p_usuario_pos: emp.usuarios.length ? sel.usuario : null,
-      p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.pide === 'receptor' ? sel.receptor : null,
+      p_token: token, p_empresa: sel.empresa, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
+      p_tipo: sel.tipo, p_valor: t.pide_valor !== false ? valorNum() : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null, p_receptor: t.pide === 'receptor' ? sel.receptor : null,
       p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel(),
       p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null
     });

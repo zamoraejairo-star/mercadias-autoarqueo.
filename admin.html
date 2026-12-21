@@ -193,7 +193,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
         <p class="muted">Cada empleado solo ve y reporta los usuarios que le habilites en su ficha.</p><div id="lUsuarios"></div></div>
       <div class="card"><div class="top"><h2>Tipos de movimiento</h2><button class="btn peq" data-nuevo="tipo">＋ Nuevo</button></div><div id="lTipos"></div></div>
       <div class="card"><div class="top"><h2>Empresas que cobran (proveedores)</h2><button class="btn peq" data-nuevo="proveedor">＋ Nueva</button></div>
-        <p class="muted">Se eligen en los tipos configurados para pedir proveedor (ej. Factura / Proveedor).</p><div id="lProveedores"></div></div>
+        <p class="muted">Cada una pertenece a una empresa. Si el empleado no la encuentra, la escribe y se crea en la empresa donde reporta. Aquí puedes corregir nombres o moverlas.</p><div id="lProveedores"></div></div>
       <div class="card"><div class="top"><h2>Mensajes predefinidos</h2><button class="btn peq" data-nuevo="plantilla">＋ Nuevo</button></div>
         <p class="muted">Se envían por WhatsApp desde la ficha del empleado.</p><div id="lPlantillas"></div></div>
       <div class="card"><h2>Personas que reciben</h2><p class="muted">Ahora son empleados con el rol "Puede recibir dinero", que se activa en su ficha. Lo que les reporten queda por verificar hasta que lo confirmen en su perfil.</p><div id="lReceptores"></div></div>
@@ -364,7 +364,7 @@ function tablaDetalle(rows, conFecha) {
     <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
       <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}</td>
-      <td class="n"><b>${COP(r.valor)}</b></td>
+      <td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
@@ -502,21 +502,27 @@ $('bCrearMov').onclick = () => {
     <label for="cmTipo">Tipo</label><select id="cmTipo">${E.tipos.map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select>
     <label for="cmValor">Valor</label><input id="cmValor" inputmode="numeric" placeholder="$ 0">
     <div id="cmGRec" class="hidden"><label for="cmRec">¿Quién recibió?</label><select id="cmRec"><option value="">Selecciona…</option>${E.empleados.filter(e => e.puede_recibir).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
-    <div id="cmGProv" class="hidden"><label for="cmProv">Empresa que cobra</label><select id="cmProv"><option value="">Selecciona…</option>${E.proveedores.filter(p => p.activo).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
+    <div id="cmGProv" class="hidden"><label for="cmProv">Empresa que cobra</label><select id="cmProv"></select>
+      <input id="cmProvNuevo" placeholder="…o escribe una nueva" style="margin-top:6px"></div>
     <label for="cmNota">Comentario (opcional)</label><input id="cmNota" maxlength="300">
     <div id="cmGFoto"><label for="cmFoto">Foto del soporte (opcional)</label><input type="file" id="cmFoto" accept="image/*"></div>
     <div class="error" id="cmErr"></div>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="cmGuardar">Registrar</button></div>`);
-  const usu = () => { const us = E.usuarios_pos.filter(u => u.empresa_id === $('cmEmpresa').value && u.activo); $('cmGUsu').classList.toggle('hidden', !us.length); $('cmUsu').innerHTML = us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join(''); };
-  const tip = () => { const t = E.tipos.find(x => x.id === $('cmTipo').value) || {}; $('cmGRec').classList.toggle('hidden', t.pide !== 'receptor'); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); };
+  const tSel = () => E.tipos.find(x => x.id === $('cmTipo').value) || {};
+  const usu = () => {
+    const us = E.usuarios_pos.filter(u => u.empresa_id === $('cmEmpresa').value && u.activo);
+    $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
+    $('cmProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => p.activo && (!p.empresa_id || p.empresa_id === $('cmEmpresa').value)).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
+  };
+  const tip = () => { const t = tSel(); $('cmGRec').classList.toggle('hidden', t.pide !== 'receptor'); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
   $('cmEmpresa').onchange = usu; $('cmTipo').onchange = tip; usu(); tip();
   $('cmEmp').onchange = () => { const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; usu(); } };
   $('cmValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
   $('cmGuardar').onclick = async () => {
     const t = E.tipos.find(x => x.id === $('cmTipo').value); const valor = Number($('cmValor').value.replace(/\D/g, ''));
     let err = '';
-    if (!$('cmEmp').value) err = 'Selecciona el empleado.'; else if (!valor) err = 'Escribe el valor.';
-    else if (t.pide === 'receptor' && !$('cmRec').value) err = 'Selecciona quién recibió.'; else if (t.pide === 'proveedor' && !$('cmProv').value) err = 'Selecciona la empresa que cobra.';
+    if (!$('cmEmp').value) err = 'Selecciona el empleado.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
+    else if (t.pide === 'receptor' && !$('cmRec').value) err = 'Selecciona quién recibió.'; else if (t.pide === 'proveedor' && !$('cmProv').value && !$('cmProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
     $('cmErr').textContent = err; if (err) return;
     $('cmGuardar').disabled = true;
     try {
@@ -526,7 +532,8 @@ $('bCrearMov').onclick = () => {
         const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
       }
       await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
-        p_tipo: t.id, p_valor: valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null, p_proveedor: t.pide === 'proveedor' ? $('cmProv').value : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
+        p_tipo: t.id, p_valor: t.pide_valor === false ? null : valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null,
+        p_proveedor: t.pide === 'proveedor' ? ($('cmProv').value || null) : null, p_proveedor_nuevo: t.pide === 'proveedor' && !$('cmProv').value ? $('cmProvNuevo').value.trim() : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
       cerrarModal(); toast('Movimiento registrado'); recargarTab();
     } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
   };
@@ -856,8 +863,12 @@ function pintarConfig() {
   const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
   $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
   $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
-  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto], COMENT[x.comentario]].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
-  $('lProveedores').innerHTML = t(E.proveedores.map(x => fila(x.nombre, '', x.activo, 'proveedor', x.id)), 'Aún no hay empresas que cobran.');
+  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto], COMENT[x.comentario], x.pide_valor === false ? 'Sin valor' : '', x.pide_usuario === false ? 'Sin caja' : '', x.afecta_arqueo === false ? 'No afecta arqueo' : ''].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
+  const grupos = [{ id: null, nombre: 'Todas las empresas' }, ...E.empresas];
+  $('lProveedores').innerHTML = E.proveedores.length ? grupos.map(g => {
+    const ps = E.proveedores.filter(x => (x.empresa_id || null) === g.id);
+    return ps.length ? `<h3>${esc(g.nombre)}</h3><table>${ps.map(x => fila(x.nombre, [x.creado_por ? 'Creada por ' + esc(x.creado_por) : '', x.usos ? x.usos + ' uso' + (x.usos > 1 ? 's' : '') : ''].filter(Boolean).join(' · '), x.activo, 'proveedor', x.id)).join('')}</table>` : '';
+  }).join('') : '<p class="muted">Aún no hay empresas que cobran. Los empleados pueden agregarlas al reportar.</p>';
   $('lPlantillas').innerHTML = t(E.plantillas.map(x => fila(x.nombre, esc(x.texto.slice(0, 70)) + (x.texto.length > 70 ? '…' : ''), x.activo, 'plantilla', x.id)), 'Sin mensajes.');
   const rec = E.empleados.filter(e => e.puede_recibir && e.activo);
   $('lReceptores').innerHTML = rec.length ? rec.map(e => `<span class="badge ok" style="margin:2px">${esc(e.nombre)}</span>`).join('') : '<p class="muted">Ningún empleado tiene el rol todavía.</p>';
@@ -871,11 +882,15 @@ function abrir(ent, id) {
   const r = id ? E[LISTA[ent]].find(x => x.id === id) : {};
   const activo = ent === 'empresa' ? (r.activa ?? true) : (r.activo ?? true);
   let h = `<h2>${id ? 'Editar' : 'Nuevo'} ${TITULOS[ent]}</h2><label for="mNombre">Nombre</label><input id="mNombre" value="${esc(r.nombre || '')}">`;
+  if (ent === 'proveedor') h += `<label for="mEmpProv">Se muestra en</label><select id="mEmpProv"><option value="">Todas las empresas</option>${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
   if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
   if (ent === 'tipo') h += `<label for="mPide">Además del valor, pedir</label><select id="mPide">
       <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
     <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>
-    <label for="mComent">Comentario (ej. para qué fue el gasto)</label><select id="mComent"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatorio">Obligatorio</option></select>`;
+    <label for="mComent">Comentario (ej. para qué fue el gasto)</label><select id="mComent"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatorio">Obligatorio</option></select>
+    <label class="check"><input type="checkbox" id="mPValor" ${r.pide_valor !== false ? 'checked' : ''}> Pide valor</label>
+    <label class="check"><input type="checkbox" id="mPUsu" ${r.pide_usuario !== false ? 'checked' : ''}> Pide usuario (caja)</label>
+    <label class="check"><input type="checkbox" id="mAfecta" ${r.afecta_arqueo !== false ? 'checked' : ''}> Afecta el arqueo (resta del efectivo de la caja)</label>`;
   if (ent === 'plantilla') h += `<label for="mTexto">Mensaje</label><textarea id="mTexto">${esc(r.texto || '')}</textarea>
     <div class="muted" style="margin-top:6px">Puedes usar: {nombre} {nombre_completo} {usuario} {clave} {enlace} {empresas} {usuarios}. Para avisos de solicitudes: {usuario_pos} {fecha} {vence}.</div>`;
   if (['empresa', 'usuario_pos', 'tipo', 'plantilla'].includes(ent)) h += `<label for="mOrden">Orden en la lista</label><input id="mOrden" type="number" value="${r.orden ?? 0}">`;
@@ -890,7 +905,8 @@ function abrir(ent, id) {
     if (!p.nombre) { $('mErr').textContent = 'Escribe el nombre.'; return; }
     p[ent === 'empresa' ? 'activa' : 'activo'] = $('mActivo').checked;
     if ($('mOrden')) p.orden = Number($('mOrden').value) || 0;
-    if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; p.comentario = $('mComent').value; }
+    if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; p.comentario = $('mComent').value; p.pide_valor = $('mPValor').checked; p.pide_usuario = $('mPUsu').checked; p.afecta_arqueo = $('mAfecta').checked; }
+    if (ent === 'proveedor') p.empresa_id = $('mEmpProv').value || null;
     if (ent === 'plantilla') { p.texto = $('mTexto').value.trim(); if (!p.texto) { $('mErr').textContent = 'Escribe el mensaje.'; return; } }
     if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
     $('mGuardar').disabled = true;
