@@ -183,7 +183,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <div class="overlay hidden" id="ovForm">
   <div class="sheet">
     <div id="paso1">
-      <div class="top"><h1>Registrar movimiento</h1><button class="link" data-cerrar="ovForm">Cancelar</button></div>
+      <div class="top"><h1 id="formTitulo">Registrar movimiento</h1><button class="link" data-cerrar="ovForm">Cancelar</button></div>
       <div id="gEmpresa"><label>Empresa</label><div class="chips" id="cEmpresa"></div></div>
       <div id="gUsuario"><label>Usuario</label><div class="chips" id="cUsuario"></div></div>
       <label>Tipo de movimiento</label><div class="chips" id="cTipo"></div>
@@ -199,7 +199,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div id="gFoto" class="hidden"><label id="lFoto">Foto del soporte</label>
         <label class="foto-box" for="iFoto" id="fotoBox"><span id="fotoTxt">📷 Tomar o elegir foto</span></label>
         <input id="iFoto" type="file" accept="image/*" capture="environment" class="hidden"></div>
-      <label class="check" style="display:flex;align-items:center;gap:8px;margin-top:18px;font-weight:600"><input type="checkbox" id="chkAtrasado" style="width:auto;transform:scale(1.3)"> Es de un día anterior</label>
+      <label class="check" id="gAtrasado" style="display:flex;align-items:center;gap:8px;margin-top:18px;font-weight:600"><input type="checkbox" id="chkAtrasado" style="width:auto;transform:scale(1.3)"> Es de un día anterior</label>
       <div id="gFecha" class="hidden"><input id="iFecha" type="date" style="margin-top:8px">
         <div class="aviso">Quedará pendiente hasta que el administrador lo valide.</div></div>
       <div class="error" id="fErr"></div>
@@ -287,6 +287,9 @@ const ERRORES = {
   SOLO_ULTIMA: 'Solo puedes eliminar la última hora marcada.',
   YA_REGISTRADA: 'Ya registraste tu jornada de hoy.',
   SIN_ENTRADA: 'Primero registra tu entrada.',
+  TIEMPO_VENCIDO: 'Ya pasaron los 15 minutos para editar este movimiento.',
+  NO_EDITABLE: 'Este movimiento no se puede editar.',
+  CAJA_ARQUEADA: 'Esta caja ya fue arqueada; el movimiento no se puede editar. Avísale al administrador.',
   CONTEO_INVALIDO: 'Revisa las cantidades del conteo.',
   BASE_REQUERIDA: 'Esta caja no tiene arqueos anteriores: escribe la base inicial sugerida.',
   INVITACION_INVALIDA: 'Este enlace de registro ya fue usado o no es válido. Pide uno nuevo.',
@@ -364,7 +367,8 @@ const empresasReporte = () => cfg.empresas.filter(e => !e.requiere_usuario || e.
 const multiEmpresa = () => empresasReporte().length > 1;
 
 // ---- Resumen (hoy y días autorizados) ----
-function resumenHTML(filas) {
+const editable = r => cfg && r.reportante_id === cfg.id && !r.anulado && r.registrado && (Date.now() - new Date(r.registrado).getTime()) < 15 * 60000;
+function resumenHTML(filas, conEdicion) {
   const v = filas.filter(r => !r.anulado && Number(r.valor) > 0);
   if (!filas.length) return '<p class="muted">No hay movimientos.</p>';
   const porTipo = {}; let total = 0;
@@ -376,6 +380,8 @@ function resumenHTML(filas) {
     + filas.map(r => `<div class="item ${r.anulado ? 'anulado' : ''}">
         <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>${r.nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.nota)}</div>` : ''}
         ${r.verificacion && !r.anulado ? `<div style="margin-top:4px"><span class="badge ${r.verificacion}">${VERIF[r.verificacion]}</span></div>` : ''}</div>
+        ${r.editado ? '<div class="muted" style="font-size:12px">editado</div>' : ''}
+        ${conEdicion && editable(r) ? `<button class="btn sec peq" style="margin-top:6px" data-editar="${r.id}">✏️ Editar · ${Math.max(1, 15 - Math.floor((Date.now() - new Date(r.registrado).getTime()) / 60000))} min</button>` : ''}</div>
         <div class="v">${Number(r.valor) > 0 ? COP(r.valor) : ''}</div></div>`).join('');
 }
 async function cargarHoy() {
@@ -391,8 +397,13 @@ function pintarHoy() {
   $('fUsuarios').classList.toggle('hidden', us.length < 2);
   $('fUsuarios').innerHTML = [{ id: '', nombre: 'Todos' }, ...us].map(u => `<button class="chip ${filtroUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}</button>`).join('');
   $('fUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { filtroUsuario = c.dataset.u; pintarHoy(); });
-  $('hoyResumen').innerHTML = resumenHTML(hoyFilas.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario));
+  $('hoyResumen').innerHTML = resumenHTML(hoyFilas.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario), true);
+  $('hoyResumen').querySelectorAll('[data-editar]').forEach(b => b.onclick = () => {
+    const r = hoyFilas.find(x => x.id === Number(b.dataset.editar));
+    if (r && editable(r)) abrirForm(r); else { toast('Ya pasaron los 15 minutos para editar.'); pintarHoy(); }
+  });
 }
+setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
 $('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); };
 async function cargarAtrasados() {
   try {
@@ -462,7 +473,7 @@ function pintarReceptor() {
   $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
   $('gValor').classList.toggle('hidden', !!(t && t.pide_valor === false));
   const emp = empresaSel(); $('gUsuario').classList.toggle('hidden', !emp || !emp.usuarios.length || (t && t.pide_usuario === false));
-  $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no'));
+  $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no') || !!editando);
   $('gComentario').classList.toggle('hidden', !(t && t.comentario && t.comentario !== 'no'));
   if (t) $('lComentario').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)');
   if (t) $('lFoto').textContent = 'Foto del soporte' + (t.foto === 'obligatoria' ? ' (obligatoria)' : ' (opcional)');
@@ -502,27 +513,34 @@ async function subirFoto(blob = fotoBlob) {
   return path;
 }
 
-$('bRegistrar').onclick = async () => {
+let editando = null;
+$('bRegistrar').onclick = () => abrirForm(null);
+async function abrirForm(ed) {
   try { cfg = await rpc('mov_config', { p_token: token }); } catch (e) { if (token) toast(msgError(e)); return; }
   const emps = empresasReporte();
   if (!emps.length) { toast('No tienes empresas ni usuarios asignados. Avísale al administrador.'); return; }
   if (!cfg.tipos.length) { toast('No hay tipos de movimiento habilitados.'); return; }
-  sel = { empresa: emps.length === 1 ? emps[0].id : null, usuario: null, tipo: null, receptor: null };
-  $('gEmpresa').classList.toggle('hidden', emps.length === 1);
+  editando = ed;
+  sel = ed ? { empresa: ed.empresa_id, usuario: ed.usuario_id, tipo: ed.tipo_id, receptor: ed.receptor_id }
+    : { empresa: emps.length === 1 ? emps[0].id : null, usuario: null, tipo: null, receptor: null };
+  $('formTitulo').textContent = ed ? 'Editar movimiento' : 'Registrar movimiento';
+  $('gEmpresa').classList.toggle('hidden', emps.length === 1 || !!ed);
+  $('gAtrasado').classList.toggle('hidden', !!ed);
   chips('cEmpresa', emps, 'empresa', pintarUsuarios);
   chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
   chips('cReceptor', cfg.receptores, 'receptor');
-  sel.proveedor = null; sel.proveedorNuevo = null; $('iBuscarProv').value = '';
+  sel.proveedor = ed ? ed.proveedor_id : null; sel.proveedorNuevo = null; $('iBuscarProv').value = '';
   pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
-  $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = '';
+  if (ed) { chips('cUsuario', (empresaSel() || { usuarios: [] }).usuarios, 'usuario'); chips('cReceptor', cfg.receptores, 'receptor'); }
+  $('iValor').value = ed && Number(ed.valor) > 0 ? COP(ed.valor) : ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = ed ? ed.nota || '' : '';
   $('chkAtrasado').checked = false; $('gFecha').classList.add('hidden');
   const hoyD = new Date(cfg.hoy + 'T12:00:00'), ayer = new Date(hoyD), min = new Date(hoyD);
   ayer.setDate(ayer.getDate() - 1); min.setDate(min.getDate() - 31);
   $('iFecha').max = ayer.toISOString().slice(0, 10); $('iFecha').min = min.toISOString().slice(0, 10); $('iFecha').value = $('iFecha').max;
   $('paso1').classList.remove('hidden'); $('paso2').classList.add('hidden');
   $('ovForm').classList.remove('hidden');
-};
+}
 $('chkAtrasado').onchange = () => $('gFecha').classList.toggle('hidden', !$('chkAtrasado').checked);
 const fechaSel = () => $('chkAtrasado').checked ? $('iFecha').value : null;
 $('iValor').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? COP(d) : ''; });
@@ -538,7 +556,7 @@ $('bContinuar').onclick = () => {
   else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor && !sel.proveedorNuevo) err = 'Selecciona o agrega la empresa que cobra.';
   else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';
-  else if (t.foto === 'obligatoria' && !fotoBlob) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
+  else if (t.foto === 'obligatoria' && !fotoBlob && !editando) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
   else if ($('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
   $('fErr').textContent = err;
   if (err) return;
@@ -551,11 +569,11 @@ $('bContinuar').onclick = () => {
     t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
     t.pide === 'proveedor' ? ['Empresa que cobra', sel.proveedorNuevo ? sel.proveedorNuevo + ' (nueva)' : nom(cfg.proveedores, sel.proveedor)] : null,
     t.comentario && t.comentario !== 'no' && $('iComentario').value.trim() ? ['Comentario', $('iComentario').value.trim()] : null,
-    t.foto !== 'no' ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
-    fechaSel() ? ['Fecha', new Date(fechaSel() + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) + ' (por validar)'] : null,
+    t.foto !== 'no' && !editando ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
+    fechaSel() && !editando ? ['Fecha', new Date(fechaSel() + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) + ' (por validar)'] : null,
     ['Reporta', cfg.nombre]
   ].filter(Boolean);
-  $('notaFecha').textContent = fechaSel() ? 'Quedará pendiente hasta que el administrador lo valide.' : 'La fecha y la hora se registran automáticamente al confirmar.';
+  $('notaFecha').textContent = editando ? 'Se guardarán los cambios; la fecha, la hora y la foto no cambian.' : fechaSel() ? 'Quedará pendiente hasta que el administrador lo valide.' : 'La fecha y la hora se registran automáticamente al confirmar.';
   $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('') + (fotoUrl && t.foto !== 'no' ? `<img src="${fotoUrl}" alt="" style="max-width:100%;max-height:160px;border-radius:10px;margin-top:8px">` : '');
   $('paso1').classList.add('hidden'); $('paso2').classList.remove('hidden');
 };
@@ -564,6 +582,15 @@ $('bConfirmar').onclick = async () => {
   const b = $('bConfirmar'); b.disabled = true; $('cErr').textContent = '';
   try {
     const t = tipoSel(), emp = empresaSel();
+    if (editando) {
+      b.textContent = 'Guardando…';
+      await rpc('mov_editar', { p_token: token, p_id: editando.id, p_tipo: sel.tipo, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
+        p_valor: t.pide_valor !== false ? valorNum() : null, p_receptor: t.pide === 'receptor' ? sel.receptor : null,
+        p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null,
+        p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null });
+      editando = null; $('ovForm').classList.add('hidden'); toast('✓ Cambios guardados'); cargarHoy(); cargarConfirmar();
+      return;
+    }
     let foto = null;
     if (fotoBlob && t.foto !== 'no') { b.textContent = 'Subiendo foto…'; foto = await subirFoto(); }
     b.textContent = 'Guardando…';

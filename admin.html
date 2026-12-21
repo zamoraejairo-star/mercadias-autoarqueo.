@@ -368,7 +368,7 @@ function tablaDetalle(rows, conFecha) {
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
-      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
+      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> <button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
@@ -380,7 +380,12 @@ function kpis(rows) {
     ${agrupar(v, 'tipo').slice(0, 3).map(([k, g]) => `<div class="kpi"><div class="muted">${esc(k)} (${g.n})</div><div class="n">${COP(g.v)}</div></div>`).join('')}
     ${porVer ? `<div class="kpi"><div class="muted">Recibidos por verificar</div><div class="n" style="color:var(--ambar)">${porVer}</div></div>` : ''}</div>`;
 }
-function enlazarAcciones(cont, recargar) {
+function enlazarAcciones(cont, recargar, filas) {
+  cont.querySelectorAll('[data-editmov]').forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.editmov);
+    const r = [...(filas || []), ...hoyRows, ...histRows].find(x => x.id === id);
+    if (r) editarMov(r, recargar);
+  });
   cont.querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
     const anular = b.dataset.estado === '0'; let motivo = null;
     if (anular) { motivo = prompt('Motivo de la anulación (opcional):'); if (motivo === null) return; }
@@ -429,7 +434,7 @@ function pintarHoy() {
   const v = rows.filter(r => !r.anulado);
   $('hoyContenido').innerHTML = kpis(rows) + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
     ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Entregas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}</div>` + tablaDetalle(rows, false);
-  enlazarAcciones($('hoyContenido'), cargarHoy);
+  enlazarAcciones($('hoyContenido'), cargarHoy, hoyRows);
 }
 
 // ---- Histórico ----
@@ -466,7 +471,7 @@ function pintarHist() {
   </table></div></div>`;
   $('histContenido').innerHTML = kpis(rows) + porDia + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
     ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Por empresa que cobra', agrupar(v.filter(r => r.proveedor), 'proveedor'))}</div>` + tablaDetalle(rows, true);
-  enlazarAcciones($('histContenido'), cargarHist);
+  enlazarAcciones($('histContenido'), cargarHist, histRows);
 }
 $('hBuscar').onclick = cargarHist;
 $('hEmpresa').onchange = () => { pintarFiltrosHist(); if ($('hUsuario').value && !E.usuarios_pos.some(u => u.id === $('hUsuario').value && u.empresa_id === $('hEmpresa').value)) $('hUsuario').value = ''; histRows.length && pintarHist(); };
@@ -485,8 +490,68 @@ $('hCsv').onclick = () => {
 
 // ---- Fechas atrasadas ----
 async function cargarVal() {
-  try { const rows = await rpc('mov_admin_por_validar'); $('lVal').innerHTML = rows.length ? tablaDetalle(rows, true).replace(/^<div class="card">|<\/div>$/g, '') : '<p class="muted">No hay movimientos pendientes de validar.</p>'; enlazarAcciones($('lVal'), cargarVal); }
+  try { const rows = await rpc('mov_admin_por_validar'); $('lVal').innerHTML = rows.length ? tablaDetalle(rows, true).replace(/^<div class="card">|<\/div>$/g, '') : '<p class="muted">No hay movimientos pendientes de validar.</p>'; enlazarAcciones($('lVal'), cargarVal, rows); }
   catch (e) { $('lVal').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+// ---- Editar movimiento (admin, sin límite) ----
+function editarMov(r, recargar) {
+  const hLoc = new Date(new Date(r.creado).getTime() - 5 * 3600e3).toISOString().slice(11, 16);
+  const nomT = id => (E.tipos.find(t => t.id === id) || {}).nombre || '—';
+  const nomU = id => (E.usuarios_pos.find(u => u.id === id) || {}).nombre || '—';
+  const nomE = id => (E.empleados.find(e => e.id === id) || {}).nombre || '—';
+  const nomP = id => (E.proveedores.find(p => p.id === id) || {}).nombre || '—';
+  abrirModal(`<h2>Editar movimiento #${r.id}</h2><p class="muted">Reportado por ${esc(r.reportante)} el ${fechaCorta((r.registrado || r.creado).slice(0, 10))}. Los cambios quedan en el historial.</p>
+    <div class="grid2" style="gap:0 12px">
+      <div><label for="emFecha">Fecha</label><input type="date" id="emFecha" value="${r.fecha}" max="${E.hoy}"></div>
+      <div><label for="emHora">Hora</label><input type="time" id="emHora" value="${hLoc}"></div>
+      <div><label for="emEmpresa">Empresa</label><select id="emEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${e.id === r.empresa_id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
+      <div id="emGUsu"><label for="emUsu">Usuario (caja)</label><select id="emUsu"></select></div>
+      <div><label for="emTipo">Tipo</label><select id="emTipo">${E.tipos.map(t => `<option value="${t.id}" ${t.id === r.tipo_id ? 'selected' : ''}>${esc(t.nombre)}${t.activo ? '' : ' (inactivo)'}</option>`).join('')}</select></div>
+      <div id="emGValor"><label for="emValor">Valor</label><input id="emValor" inputmode="numeric" value="${Number(r.valor) > 0 ? COP(r.valor) : ''}"></div>
+      <div id="emGRec"><label for="emRec">¿Quién recibió?</label><select id="emRec"><option value="">Selecciona…</option>${E.empleados.filter(e => e.puede_recibir || e.id === r.receptor_id).map(e => `<option value="${e.id}" ${e.id === r.receptor_id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
+      <div id="emGProv"><label for="emProv">Empresa que cobra</label><select id="emProv"></select><input id="emProvNuevo" placeholder="…o escribe una nueva" style="margin-top:6px"></div>
+      <div><label for="emRep">Reportante</label><select id="emRep">${E.empleados.map(e => `<option value="${e.id}" ${e.id === r.reportante_id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}${E.empleados.some(e => e.id === r.reportante_id) ? '' : `<option value="${r.reportante_id}" selected>${esc(r.reportante)}</option>`}</select></div>
+    </div>
+    <label for="emNota">Comentario</label><input id="emNota" maxlength="300" value="${esc(r.nota || '')}">
+    ${r.historial && r.historial.length ? `<h3>Historial de cambios</h3><div class="muted" style="font-size:12px;max-height:150px;overflow:auto">${r.historial.map(h => {
+      const a = h.antes || {};
+      const det = [a.fecha && a.fecha !== r.fecha ? 'fecha ' + fechaCorta(a.fecha) : '', a.tipo_id ? 'tipo ' + esc(nomT(a.tipo_id)) : '', a.usuario_pos_id ? 'caja ' + esc(nomU(a.usuario_pos_id)) : '',
+        a.valor != null ? 'valor ' + COP(a.valor) : '', a.receptor_emp_id ? 'recibió ' + esc(nomE(a.receptor_emp_id)) : '', a.proveedor_id ? 'cobra ' + esc(nomP(a.proveedor_id)) : '', a.nota ? '«' + esc(a.nota) + '»' : ''].filter(Boolean).join(', ');
+      return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · editado por ${esc(h.por)}. Antes: ${det || '—'}</div>`;
+    }).join('')}</div>` : ''}
+    <div class="error" id="emErr"></div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="emGuardar">Guardar cambios</button></div>`, true);
+  const tSel = () => E.tipos.find(t => t.id === $('emTipo').value) || {};
+  const ref = () => {
+    const t = tSel(), emp = $('emEmpresa').value;
+    const us = E.usuarios_pos.filter(u => u.empresa_id === emp);
+    $('emUsu').innerHTML = us.map(u => `<option value="${u.id}" ${u.id === r.usuario_id ? 'selected' : ''}>${esc(u.nombre)}${u.activo ? '' : ' (inactivo)'}</option>`).join('');
+    $('emGUsu').classList.toggle('hidden', !us.length || t.pide_usuario === false);
+    $('emGValor').classList.toggle('hidden', t.pide_valor === false);
+    $('emGRec').classList.toggle('hidden', t.pide !== 'receptor');
+    $('emGProv').classList.toggle('hidden', t.pide !== 'proveedor');
+    $('emProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => !p.empresa_id || p.empresa_id === emp || p.id === r.proveedor_id).map(p => `<option value="${p.id}" ${p.id === r.proveedor_id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
+  };
+  $('emEmpresa').onchange = ref; $('emTipo').onchange = ref; ref();
+  $('emValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+  $('emGuardar').onclick = async () => {
+    const t = tSel(); const valor = Number($('emValor').value.replace(/\D/g, ''));
+    let err = '';
+    if (!$('emFecha').value) err = 'Escribe la fecha.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
+    else if (t.pide === 'receptor' && !$('emRec').value) err = 'Selecciona quién recibió.';
+    else if (t.pide === 'proveedor' && !$('emProv').value && !$('emProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
+    $('emErr').textContent = err; if (err) return;
+    $('emGuardar').disabled = true;
+    try {
+      await rpc('mov_admin_editar', { p_id: r.id, p: {
+        fecha: $('emFecha').value, hora: $('emHora').value, empresa_id: $('emEmpresa').value, tipo_id: t.id,
+        usuario_pos_id: $('emGUsu').classList.contains('hidden') ? '' : $('emUsu').value, valor: t.pide_valor === false ? 0 : valor,
+        receptor_id: t.pide === 'receptor' ? $('emRec').value : '', proveedor_id: t.pide === 'proveedor' ? $('emProv').value : '',
+        proveedor_nuevo: t.pide === 'proveedor' && !$('emProv').value ? $('emProvNuevo').value.trim() : '', nota: $('emNota').value, reportante_id: $('emRep').value } });
+      cerrarModal(); toast('Movimiento actualizado'); await cargarEstado(); recargar();
+    } catch (e) { $('emErr').textContent = e.message; $('emGuardar').disabled = false; }
+  };
 }
 
 // ---- Registrar a nombre de un empleado ----
