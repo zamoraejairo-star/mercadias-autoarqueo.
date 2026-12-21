@@ -529,8 +529,8 @@ body.desk .panel:has(.adl){max-width:960px}
 <div id="webGate" hidden style="position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center"><div><h2>Nómina</h2><p></p><a class="btn primary" href="admin.html" target="_top">Ir al panel administrativo</a></div></div><div id="sheet" hidden></div><div id="toast" role="status" aria-live="polite"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221175417"></script>
-<script src="nomina-web.js?v=20261221175417"></script>
+<script src="recargos.js?v=20261221175811"></script>
+<script src="nomina-web.js?v=20261221175811"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1351,7 +1351,7 @@ function formEmp(e) {
   <label class="opt"><input type="checkbox" id="eNoAux" ${v.noAux ? "checked" : ""}><span class="o-l">No pagar auxilio de transporte</span></label>
   <div class="fld"><span>Descanso semanal</span><div class="tchips" style="margin:0">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="rdl"><input type="checkbox" class="rdw" value="${d}" ${(v.restDow || [0]).includes(d) ? "checked" : ""}>${DOWN[d]}</label>`).join("")}</div></div>
   <label class="fld"><span>Descansos extra fijos cada mes (opcional)</span><input id="eAllow" inputmode="numeric" value="${v.restAllow || 0}"></label>
-  <label class="fld"><span>Jornada semanal (horas)</span><input id="eWk" inputmode="decimal" value="${v.weekHrs || 42}"></label>
+  <label class="fld"><span>Jornada semanal (horas)</span><input id="eWk" inputmode="decimal" value="${v.weekHrs || 42}"></label><label class="fld"><span>Horas ordinarias por día (lo demás es extra)</span><input id="eDayH" inputmode="decimal" value="${v.dayHrs || 7}"></label>
   <label class="opt"><input type="checkbox" id="eCuadre" ${v.cuadre === false ? "" : "checked"}><span class="o-l">Llevar su descuadre de caja acumulado del mes</span></label>
   <p class="hint">El cupo de descanso de cada mes se calcula solo: los días de descanso semanal que trae el mes (p. ej. los miércoles) más los festivos. Licencias o vacaciones se suman a mano desde el calendario del empleado. Los descansos que superen el cupo, las faltas y los permisos sin pago se descuentan.</p>
   <p class="hint">El auxilio se paga solo si el salario no supera ${c.auxTope} SMMLV. Cada modalidad aplica sus propias reglas: auxilio, prestaciones y descuentos se ajustan solos según el tipo de vinculación. Valídalo con tu contador o abogado laboral.</p>
@@ -1413,7 +1413,7 @@ function sheetEmp(id) {
       const o = {
         ...(e || {}), id: e ? e.id : (window.__nextEmpId || uid()), nombre: $("#eNom", b).value.trim(), apellido: $("#eApe", b).value.trim(), doc: $("#eDoc", b).value.trim(), phone: cleanPhone($("#ePhone", b).value), waUser: $("#eWaU", b).value.trim(), tg: $("#eTg", b).value.trim(),
         company: $("#eCo", b).value, cargo: $("#eCargo", b).value.trim(), ctype: $("#eType", b).value, salary: sal, hire, cStart: $("#eCS", b).value || hire, cEnd: $("#eCE", b).value || "",
-        restDow: [...b.querySelectorAll(".rdw:checked")].map(x => Number(x.value)), restAllow: num($("#eAllow", b).value), weekHrs: Number(String($("#eWk", b).value).replace(",", ".")) || 42, cuadre: $("#eCuadre", b).checked, aportes: $("#eAportes", b).checked, pensionado: $("#ePensionado", b).checked, noAux: $("#eNoAux", b).checked, vacTaken: Number(String($("#eVac", b).value).replace(",", ".")) || 0,
+        restDow: [...b.querySelectorAll(".rdw:checked")].map(x => Number(x.value)), restAllow: num($("#eAllow", b).value), weekHrs: Number(String($("#eWk", b).value).replace(",", ".")) || 42, dayHrs: Math.min(9, Math.max(4, Number(String($("#eDayH", b).value).replace(",", ".")) || 7)), cuadre: $("#eCuadre", b).checked, aportes: $("#eAportes", b).checked, pensionado: $("#ePensionado", b).checked, noAux: $("#eNoAux", b).checked, vacTaken: Number(String($("#eVac", b).value).replace(",", ".")) || 0,
         bank: $("#eBank", b).value.trim(), account: $("#eAcc", b).value.trim(), eps: $("#eEps", b).value.trim(), pension: $("#ePen", b).value.trim(), caja: $("#eCaja", b).value.trim(), fces: $("#eFces", b).value.trim(),
         email: $("#eMail", b).value.trim(), rh: $("#eRh", b).value.trim(), photo: photo, notes: $("#eNotes", b).value.trim()
       };
@@ -1501,7 +1501,7 @@ function sheetDetail(id) {
       ${row("Código de empleado", esc(e.code || "Se asigna al generar el carnet"))}${row("Cédula", esc(e.doc || "—"))}${row("WhatsApp", e.phone ? "+57 " + esc(e.phone) : "—")}${row("Correo", esc(e.email || "—"))}${e.rh ? row("RH", esc(e.rh)) : ""}${row("Cargo", esc(e.cargo || "—"))}
       ${row("Salario mensual", money(e.salary))}${row("Ingreso", fmtD(e.hire))}${row("Contrato actual", fmtD(e.cStart) + " → " + (e.cEnd ? fmtD(e.cEnd) : "indefinido"))}
       ${e.retiredOn ? row("Retiro", fmtD(e.retiredOn) + (e.retireReason ? " · " + esc(e.retireReason) : "")) : ""}
-      ${row("Descanso semanal", (e.restDow || [0]).map(d => DOWN[d]).join(", ") || "Ninguno")}${row("Jornada semanal", (e.weekHrs || 42) + " h")}${row("Horario base", schedText(e.sched))}${row("Descuadre de caja", hasCu(e) ? "Acumulado mensual (se actualiza al registrar el día)" : "No aplica")}${row("Descansos extra permitidos/mes", String(e.restAllow || 0))}${row("Auxilio de transporte", hasAux(e) ? money(c.aux) : "No aplica")}${row("Salud y pensión", hasDed(e) ? (e.pensionado ? "Solo salud (pensionado)" : "Se descuentan" + (ibcF(e) < 1 ? " sobre el " + Math.round(ibcF(e) * 100) + " % del salario" : "")) : "No se descuentan")}
+      ${row("Descanso semanal", (e.restDow || [0]).map(d => DOWN[d]).join(", ") || "Ninguno")}${row("Jornada semanal", (e.weekHrs || 42) + " h")}${row("Horas ordinarias por día", (e.dayHrs || 7) + " h")}${row("Horario base", schedText(e.sched))}${row("Descuadre de caja", hasCu(e) ? "Acumulado mensual (se actualiza al registrar el día)" : "No aplica")}${row("Descansos extra permitidos/mes", String(e.restAllow || 0))}${row("Auxilio de transporte", hasAux(e) ? money(c.aux) : "No aplica")}${row("Salud y pensión", hasDed(e) ? (e.pensionado ? "Solo salud (pensionado)" : "Se descuentan" + (ibcF(e) < 1 ? " sobre el " + Math.round(ibcF(e) * 100) + " % del salario" : "")) : "No se descuentan")}
       ${e.bank || e.account ? row("Pago", esc([e.bank, e.account].filter(Boolean).join(" · "))) : ""}
       ${e.eps ? row("EPS", esc(e.eps)) : ""}${e.pension ? row("Pensión", esc(e.pension)) : ""}${e.caja ? row("Caja", esc(e.caja)) : ""}${e.fces ? row("Fondo de cesantías", esc(e.fces)) : ""}
       ${e.notes ? row("Notas", esc(e.notes)) : ""}</div>

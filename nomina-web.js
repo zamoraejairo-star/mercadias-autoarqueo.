@@ -46,7 +46,7 @@ async function webRecargar() {
 }
 
 /* ---- marcas → días y horas ---- */
-const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42 });
+const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7 });
 function nomPost() {
   S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
   S.days.forEach(d => { delete d._calc; });

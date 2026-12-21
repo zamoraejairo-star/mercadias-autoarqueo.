@@ -222,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221175417';
+  var V = '20261221175811';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221175417"></script>
+<script src="recargos.js?v=20261221175811"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -678,7 +678,7 @@ function recargosDe(empId, fecha) {
   const perf = ((NOMW.docs || {}).employees || []).find(x => x.id === empId);
   if (!perf) return { sinPerfil: true };
   const key = empId; NOMW._c = NOMW._c || {};
-  if (!NOMW._c[key]) NOMW._c[key] = Recargos.calcular(NOMW.marcas.filter(m => m.empleado_id === empId), { restDow: perf.restDow || [0], weekHrs: perf.weekHrs || 42 }, '2026-12-21');
+  if (!NOMW._c[key]) NOMW._c[key] = Recargos.calcular(NOMW.marcas.filter(m => m.empleado_id === empId), { restDow: perf.restDow || [0], weekHrs: perf.weekHrs || 42, dayHrs: perf.dayHrs || 7 }, '2026-12-21');
   const r = NOMW._c[key][fecha]; if (!r) return null;
   const dia = ((NOMW.docs || {}).days || []).find(x => x.id === empId + '_' + fecha);
   r.estado = dia && dia.fromMarks ? (['rn', 'hed', 'hen', 'hd'].every(k => Math.abs((+(dia.calc || {})[k] || 0) - (+r[k] || 0)) < 0.01) ? (dia.aprobado ? 'aprobado' : 'no_aprobado') : 'cambio') : 'pendiente';
@@ -707,7 +707,7 @@ function pintarAsis() {
       ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
       <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
       <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
-      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada máx. 9 h al día y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>
+      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada ordinaria de 7 h al día —o la del perfil— y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>
     ${Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Extra diurna</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
   $('asisContenido').querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
   if ($('irNomina')) $('irNomina').onclick = ev => { ev.preventDefault(); irTab('nom'); };

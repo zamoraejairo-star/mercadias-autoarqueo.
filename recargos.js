@@ -1,5 +1,5 @@
 /* Cálculo de recargos y horas extra a partir de las marcas de asistencia.
-   Misma lógica de la app de nómina: jornada máx. 9 h/día y la semanal del perfil (42 h por defecto, lunes a domingo);
+   Jornada ordinaria diaria del perfil (7 h por defecto) y la semanal del perfil (42 h por defecto, lunes a domingo);
    noche de 7 p. m. a 6 a. m.; en descanso semanal o festivo todo es dominical/festivo (diurno) o recargo nocturno. */
 (function (g) {
   const pad = n => String(n).padStart(2, "0");
@@ -41,7 +41,7 @@
   const esLibre = (perfil, fecha) => ((perfil && perfil.restDow) || [0]).includes(parse(fecha).getDay()) || festivos(parse(fecha).getFullYear()).has(fecha);
   /* marcas: [{fecha, entrada, salida, sal_r1, lle_r1, sal_r2, lle_r2}] de un empleado. Devuelve { fecha: {tot, rn, hed, hen, hd, libre, festivo} } */
   function calcular(marcas, perfil, desde) {
-    const res = {}, wk = {}, lim = (perfil && +perfil.weekHrs) || 42;
+    const res = {}, wk = {}, lim = (perfil && +perfil.weekHrs) || 42, limDia = (perfil && +perfil.dayHrs) || 7;
     marcas.filter(m => m.entrada && m.salida && (!desde || m.fecha >= desde)).sort((a, b) => a.fecha < b.fecha ? -1 : 1)
       .forEach(m => { const mon = addDays(m.fecha, -((parse(m.fecha).getDay() + 6) % 7)); (wk[mon] = wk[mon] || []).push(m); });
     Object.values(wk).forEach(list => {
@@ -52,7 +52,7 @@
         pieces(t).forEach(p => {
           r.tot += p.d;
           if (off) { if (p.night) r.rn += p.d; else r.hd += p.d; return; }
-          const o = Math.max(0, Math.min(p.d, 9 - dayOrd, lim - ord)); dayOrd += o; ord += o;
+          const o = Math.max(0, Math.min(p.d, limDia - dayOrd, lim - ord)); dayOrd += o; ord += o;
           const x = p.d - o; if (p.night) { r.rn += o; r.hen += x; } else r.hed += x;
         });
         ["tot", "rn", "hed", "hen", "hd"].forEach(k => r[k] = Math.round(r[k] * 100) / 100);
