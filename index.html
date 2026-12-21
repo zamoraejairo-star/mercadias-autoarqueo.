@@ -181,8 +181,8 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div id="cajas" style="margin-top:12px"></div>
       </div>
       <div id="arqForm" class="hidden"></div>
-      <div class="card" id="arqMisCard"><h2>Mis arqueos</h2><p class="muted" style="margin:6px 0 0">Arqueos bajo tu responsabilidad (últimos 90 días).</p>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+      <div class="card" id="arqMisCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Mis arqueos</h2><button type="button" class="link" id="mfToggle" style="background:none;border:0;cursor:pointer;color:var(--verde);font-weight:600;font-size:15px;padding:4px 0">Filtros ▾</button></div>
+        <div id="mfBox" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
           <div><label for="mfFecha" style="margin-top:0">Fecha</label><select id="mfFecha"></select></div>
           <div><label for="mfCaja" style="margin-top:0">Caja</label><select id="mfCaja"></select></div>
           <div><label for="mfRes" style="margin-top:0">Resultado</label><select id="mfRes"><option value="">Todos</option><option value="faltante">Faltante</option><option value="sobrante">Sobrante</option><option value="cuadrada">Cuadrada</option><option value="sinventa">Sin venta</option></select></div>
@@ -273,7 +273,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221180841';
+  var V = '20261221181457';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -889,7 +889,11 @@ const filaArq = (r, i) => {
     ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : r.cuadrado_admin ? 'Cuadrada (admin)' : dif === 0 ? (Number(r.ajuste_tolerancia) ? 'Cuadrada (tolerancia)' : 'Cuadrada') : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
 };
 // Mis arqueos con filtros; por defecto del mayor descuadre al menor
+function filtrosActivos() { return ['mfFecha', 'mfCaja', 'mfRes'].filter(id => $(id).value).length + ($('mfOrden').value !== 'descuadre' ? 1 : 0); }
+function pintarToggleFiltros() { const ab = !$('mfBox').classList.contains('hidden'), n = filtrosActivos(); $('mfToggle').textContent = (ab ? 'Ocultar filtros ▴' : 'Filtros' + (n ? ' (' + n + ')' : '') + ' ▾'); }
+$('mfToggle').onclick = () => { $('mfBox').classList.toggle('hidden'); pintarToggleFiltros(); };
 function pintarMisArqueos() {
+  pintarToggleFiltros();
   const llenar = (id, opts, todos) => { const cur = $(id).value; $(id).innerHTML = `<option value="">${todos}</option>` + opts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join(''); if ([...$(id).options].some(o => o.value === cur)) $(id).value = cur; };
   llenar('mfFecha', [...new Set(misArq.map(r => r.fecha))].sort().reverse().map(f => [f, fechaCortaE(f)]), 'Todas');
   llenar('mfCaja', [...new Map(misArq.map(r => [claveCaja(r.empresa_id, r.usuario_id), r.caja + (multiEmpresa() ? ' · ' + r.empresa : '')])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })), 'Todas');
