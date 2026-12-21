@@ -215,7 +215,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221132640';
+  var V = '20261221133014';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -903,20 +903,52 @@ async function cargarArq() {
   try { arqRows = await rpc('arq_admin', { p_desde: $('qDesde').value, p_hasta: $('qHasta').value }); pintarArq(); }
   catch (e) { $('arqContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
+let arqF = { fecha: '', caja: '', resp: '', res: '' }, arqOrden = { k: 'fecha', dir: -1 };
+const resTipo = r => r.anulado ? 'anulado' : r.sin_venta ? 'sinventa' : difFinal(r) < 0 ? 'faltante' : difFinal(r) > 0 ? 'sobrante' : 'cuadrada';
+const tieneAvisos = r => !r.anulado && !r.sin_venta && (r.venta_registrada === false || r.conteo_registrado === false || r.base_validacion === 'pendiente' || r.mov_manual);
 function pintarArq() {
-  const rows = arqRows.filter(r => !$('qEmpresa').value || r.empresa_id === $('qEmpresa').value);
+  const base = arqRows.filter(r => !$('qEmpresa').value || r.empresa_id === $('qEmpresa').value);
+  const uniq = (arr, key, lab) => [...new Map(arr.map(r => [key(r), lab(r)])).entries()].filter(([k]) => k != null && k !== '');
+  const fechas = uniq(base, r => r.fecha, r => fechaCorta(r.fecha)).sort((a, b) => b[0].localeCompare(a[0]));
+  const cajasL = uniq(base, r => r.empresa_id + '|' + (r.usuario_id || ''), r => r.caja + ' · ' + r.empresa).sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true }));
+  const resps = uniq(base, r => r.empleado_id || 'ninguno', r => r.empleado || 'Sin responsable').sort((a, b) => a[1].localeCompare(b[1], 'es'));
+  const rows = base.filter(r => (!arqF.fecha || r.fecha === arqF.fecha) && (!arqF.caja || r.empresa_id + '|' + (r.usuario_id || '') === arqF.caja)
+    && (!arqF.resp || (r.empleado_id || 'ninguno') === arqF.resp)
+    && (!arqF.res || (arqF.res === 'avisos' ? tieneAvisos(r) : resTipo(r) === arqF.res)));
+  const val = { fecha: r => r.fecha + r.creado, caja: r => r.empresa + ' ' + String(r.caja).padStart(6, '0'), resp: r => r.empleado || '', base: r => Number(r.base_inicial), venta: r => Number(r.venta_total),
+    movs: r => Number(r.movimientos_total), esperado: r => Number(r.esperado), contado: r => Number(r.efectivo_contado), resultado: r => r.sin_venta ? 0 : difFinal(r) };
+  const fv = val[arqOrden.k] || val.fecha;
+  rows.sort((a, b) => { const x = fv(a), y = fv(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * arqOrden.dir; });
+  const th = (k, t, n) => `<th class="${n ? 'n' : ''}" data-ord="${k}" style="cursor:pointer;user-select:none" title="Ordenar">${t}${arqOrden.k === k ? (arqOrden.dir === 1 ? ' ▲' : ' ▼') : ' <span style="opacity:.3">↕</span>'}</th>`;
+  const sel = (id, todos, opts, cur) => `<select id="${id}"><option value="">${todos}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const filtros = `<div class="filtros" style="margin-bottom:10px">
+      <div><label for="afFecha">Fecha</label>${sel('afFecha', 'Todas', fechas, arqF.fecha)}</div>
+      <div><label for="afCaja">Caja</label>${sel('afCaja', 'Todas', cajasL, arqF.caja)}</div>
+      <div><label for="afResp">Responsable</label>${sel('afResp', 'Todos', resps, arqF.resp)}</div>
+      <div><label for="afRes">Resultado</label>${sel('afRes', 'Todos', [['faltante', 'Faltante'], ['sobrante', 'Sobrante'], ['cuadrada', 'Cuadrada'], ['sinventa', 'Sin venta'], ['avisos', 'Con datos pendientes'], ['anulado', 'Anulados']], arqF.res)}</div>
+      <div><label for="afOrden">Ordenar por</label><select id="afOrden">${[['fecha|-1', 'Más reciente'], ['fecha|1', 'Más antiguo'], ['resultado|1', 'Mayor faltante'], ['resultado|-1', 'Mayor sobrante'], ['venta|-1', 'Mayor venta'], ['venta|1', 'Menor venta'], ['caja|1', 'Caja'], ['resp|1', 'Responsable']]
+        .map(([k, l]) => `<option value="${k}" ${k === arqOrden.k + '|' + arqOrden.dir ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      ${arqF.fecha || arqF.caja || arqF.resp || arqF.res ? '<div><button class="btn sec" id="afLimpiar">Quitar filtros</button></div>' : ''}
+    </div>`;
   const v = rows.filter(r => !r.anulado && !r.sin_venta);
   const falt = v.filter(r => difFinal(r) < 0).reduce((s, r) => s + difFinal(r), 0), sobr = v.filter(r => difFinal(r) > 0).reduce((s, r) => s + difFinal(r), 0);
   $('arqContenido').innerHTML = `<div class="kpis"><div class="kpi"><div class="muted">Arqueos</div><div class="n">${v.length}</div></div>
     <div class="kpi"><div class="muted">Venta total</div><div class="n">${COP(v.reduce((s, r) => s + Number(r.venta_total), 0))}</div></div>
     <div class="kpi"><div class="muted">Faltantes</div><div class="n neg">${COP(Math.abs(falt))}</div></div><div class="kpi"><div class="muted">Sobrantes</div><div class="n pos">${COP(sobr)}</div></div></div>
-    <div class="card"><h2>Arqueos (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Caja</th><th>Responsable</th><th class="n">Base</th><th class="n">Venta</th><th class="n">Movs.</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Resultado</th><th></th></tr>
+    <div class="card"><h2>Arqueos (${rows.length}${rows.length !== base.length ? ' de ' + base.length : ''})</h2>${filtros}${rows.length ? `<div class="scroll"><table><tr>${th('fecha', 'Fecha')}${th('caja', 'Caja')}${th('resp', 'Responsable')}${th('base', 'Base', 1)}${th('venta', 'Venta', 1)}${th('movs', 'Movs.', 1)}${th('esperado', 'Esperado', 1)}${th('contado', 'Contado', 1)}${th('resultado', 'Resultado', 1)}<th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
       <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.mov_manual && !r.anulado ? '<br><span class="badge pendiente" title="Total escrito a mano; se reemplaza cuando se registren los movimientos">provisional</span>' : ''}${!r.mov_manual && r.mov_provisional != null && Number(r.mov_provisional) > Number(r.movimientos_total) && !r.anulado ? `<br><span class="badge pendiente" title="Provisional ${COP(r.mov_provisional)}">faltan ${COP(r.mov_provisional - r.movimientos_total)}</span>` : ''}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
-      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}</td>
-      <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
+      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}${!r.anulado && !r.sin_venta ? [r.venta_registrada === false ? 'Venta vacía' : '', r.conteo_registrado === false ? 'Conteo vacío' : ''].filter(Boolean).map(t => `<div style="font-size:11px;color:var(--ambar);font-weight:600">⚠ ${t}</div>`).join('') : ''}</td>
+      <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No hay arqueos con esos filtros.</p>'}</div>`;
+  const on = (id, k) => { if ($(id)) $(id).onchange = () => { arqF[k] = $(id).value; pintarArq(); }; };
+  on('afFecha', 'fecha'); on('afCaja', 'caja'); on('afResp', 'resp'); on('afRes', 'res');
+  $('afOrden').onchange = () => { const [k, d] = $('afOrden').value.split('|'); arqOrden = { k, dir: Number(d) }; pintarArq(); };
+  if ($('afLimpiar')) $('afLimpiar').onclick = () => { arqF = { fecha: '', caja: '', resp: '', res: '' }; pintarArq(); };
+  $('arqContenido').querySelectorAll('[data-ord]').forEach(h => h.onclick = () => {
+    const k = h.dataset.ord; arqOrden = arqOrden.k === k ? { k, dir: -arqOrden.dir } : { k, dir: ['fecha', 'venta', 'base', 'movs', 'esperado', 'contado'].includes(k) ? -1 : 1 }; pintarArq();
+  });
   $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));
 }
 $('qBuscar').onclick = cargarArq; $('qEmpresa').onchange = pintarArq;
