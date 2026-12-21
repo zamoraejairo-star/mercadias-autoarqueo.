@@ -209,7 +209,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221095853';
+  var V = '20261221100846';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -245,7 +245,7 @@ async function rpc(fn, args) {
   const { data, error } = await sb.rpc(fn, args);
   if (error) {
     if ((error.message || '').includes('NO_ADMIN')) throw new Error('Esta cuenta no es administradora del sistema de movimientos.');
-    const m = { CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.', HORAS_INVALIDAS: 'Elige entre 1 y 6 horas.' };
+    const m = { RETIRO_MAYOR: 'El retiro no puede ser mayor que el efectivo contado.', SIN_RESPONSABLE: 'Primero asigna un responsable a este arqueo.', COMENTARIO_REQUERIDO: 'El comentario es obligatorio.', CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.', HORAS_INVALIDAS: 'Elige entre 1 y 6 horas.' };
     const k = Object.keys(m).find(k => (error.message || '').includes(k));
     throw new Error(k ? m[k] : (error.message || 'Error de conexión'));
   }
@@ -725,6 +725,10 @@ async function arqueoAdmin(c, sinVenta) {
     <div id="maGConteo"><h3>Conteo de efectivo</h3>${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" data-den="${v}" placeholder="0"><span class="st" data-st="${v}">$ 0</span></div>`).join('')}
     <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="maCont">$ 0</b></div></div>
     <div id="maGContTot" class="hidden"><label for="maContTot">Efectivo contado total</label><input id="maContTot" inputmode="numeric" placeholder="$ 0"></div>`}
+    <h3>Retiro de efectivo (opcional)</h3>
+    <div class="grid2" style="gap:0 12px"><div><label for="maRetiro">Valor retirado</label><input id="maRetiro" inputmode="numeric" placeholder="$ 0"></div>
+      <div><label for="maRetiroC">Motivo del retiro</label><input id="maRetiroC" maxlength="200" placeholder="ej. base muy alta"></div></div>
+    <div class="muted" style="margin-top:4px">No cambia el resultado de este arqueo; la base del día siguiente será el efectivo contado menos el retiro.</div>
     <label for="maResp">Responsable (podrá ver este arqueo)</label><select id="maResp"><option value="">Nadie (solo administrador)</option>${E.empleados.filter(e => e.empresas.includes(c.empresa_id) || (c.probable && e.id === c.probable.id)).map(e => `<option value="${e.id}">${esc(e.nombre)}${c.probable && e.id === c.probable.id ? ' (probable)' : ''}</option>`).join('')}</select>
     ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}, quien más reportó en esta caja (${c.probable.n}).</div>` : ''}
     <div class="error" id="maErr"></div>
@@ -742,7 +746,7 @@ async function arqueoAdmin(c, sinVenta) {
     Object.entries(bd.conteo || {}).forEach(([k, n]) => { const i = $('modal').querySelector(`[data-den="${k}"]`); if (i) i.value = n; });
   }
   const fmt = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
-  ['maBase', 'maVenta', 'maMov', 'maContTot'].forEach(id => { if ($(id)) $(id).oninput = fmt; });
+  ['maBase', 'maVenta', 'maMov', 'maContTot', 'maRetiro'].forEach(id => { if ($(id)) $(id).oninput = fmt; });
   if ($('maTotales')) $('maTotales').onchange = () => { const t = $('maTotales').checked; $('maGConteo').classList.toggle('hidden', t); $('maGContTot').classList.toggle('hidden', !t); if ($('maGMov')) $('maGMov').classList.toggle('hidden', !t); };
   const cont = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-den]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP(n * i.dataset.den); if (n) { o[i.dataset.den] = n; t += n * i.dataset.den; } }); if ($('maCont')) $('maCont').textContent = COP(t); return o; };
   $('modal').querySelectorAll('[data-den]').forEach(i => i.oninput = cont);
@@ -763,12 +767,14 @@ async function arqueoAdmin(c, sinVenta) {
     const num = id => $(id) ? Number($(id).value.replace(/\D/g, '')) : null;
     if (!sinVenta && !$('maVenta').value) { $('maErr').textContent = 'Escribe la venta total.'; return; }
     const tot = !sinVenta && $('maTotales').checked;
+    if ($('maRetiro').value && !$('maRetiroC').value.trim()) { $('maErr').textContent = 'Escribe el motivo del retiro.'; return; }
     if (tot && !$('maContTot').value) { $('maErr').textContent = 'Escribe el efectivo contado total.'; return; }
     $('maGuardar').disabled = true;
     try {
       const r = await rpc('arq_admin_guardar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_venta: sinVenta ? 0 : num('maVenta'), p_conteo: sinVenta ? {} : cont(),
         p_base: d.sin_base && $('maBase').value ? num('maBase') : null, p_sin_venta: sinVenta, p_responsable: $('maResp').value || null,
-        p_mov_manual: tot && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null });
+        p_mov_manual: tot && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null,
+        p_retiro: $('maRetiro').value ? num('maRetiro') : null, p_retiro_comentario: $('maRetiroC').value.trim() || null });
       cerrarModal(); toast(sinVenta ? 'Caja marcada sin venta' : 'Arqueo guardado'); cargarCajasAdm(); cargarArq();
     } catch (e) { const m = e.message || ''; $('maErr').textContent = m.includes('YA_HECHO') ? 'Esa caja ya fue arqueada por ' + m.split('YA_HECHO:')[1] : m; $('maGuardar').disabled = false; }
   };
@@ -802,7 +808,8 @@ function verArqueo(r) {
       <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
       <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}</td></tr>
-      ${r.cuadrado_admin ? `<tr><td colspan="2" class="muted">Diferencia original: ${difHtml(Number(r.diferencia), false, false)} · 💬 ${esc(r.ajuste_comentario || '')}</td></tr>` : ''}</table>
+      ${Number(r.retiro) > 0 ? `<tr><td>Retiro de efectivo <span class="muted">💬 ${esc(r.retiro_comentario || '')}</span></td><td class="n">− ${COP(r.retiro)}</td></tr><tr><td>Base para el día siguiente</td><td class="n"><b>${COP(r.efectivo_contado - r.retiro)}</b></td></tr>` : ''}
+    ${r.cuadrado_admin ? `<tr><td colspan="2" class="muted">Diferencia original: ${difHtml(Number(r.diferencia), false, false)} · 💬 ${esc(r.ajuste_comentario || '')}</td></tr>` : ''}</table>
     ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
     ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
     ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
@@ -810,11 +817,11 @@ function verArqueo(r) {
     ${r.creado_por_admin && !r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
     ${r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
       const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado' }[h.accion] || 'Cambio';
-      const det = [a.venta_total != null ? 'venta ' + COP(a.venta_total) : '', a.base_inicial != null ? 'base ' + COP(a.base_inicial) : '', a.efectivo_contado != null ? 'contado ' + COP(a.efectivo_contado) : '', a.diferencia != null ? 'diferencia ' + COP(a.diferencia) : ''].filter(Boolean).join(', ');
+      const det = [a.retiro ? 'retiro ' + COP(a.retiro) : '', a.venta_total != null ? 'venta ' + COP(a.venta_total) : '', a.base_inicial != null ? 'base ' + COP(a.base_inicial) : '', a.efectivo_contado != null ? 'contado ' + COP(a.efectivo_contado) : '', a.diferencia != null ? 'diferencia ' + COP(a.diferencia) : ''].filter(Boolean).join(', ');
       return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ${acc} por ${esc(h.por)}${h.comentario ? ' · 💬 ' + esc(h.comentario) : ''}${det ? '. Antes: ' + det : ''}</div>`;
     }).join('')}</div>` : ''}
     <div class="error" id="vErr"></div>
-    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>` : ''}${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
   const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
   if ($('vbBase')) {
     $('vbBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
@@ -827,6 +834,20 @@ function verArqueo(r) {
     try { await rpc('arq_admin_cuadrar', { p_id: r.id, p_cuadrar: !r.cuadrado_admin, p_comentario: c }); listo(r.cuadrado_admin ? 'Cuadre eliminado' : 'Arqueo cuadrado en $0'); } catch (e) { $('vErr').textContent = e.message; }
   };
   if ($('vEditar')) $('vEditar').onclick = () => editarArqueo(r, listo);
+  if ($('vAutorizar')) $('vAutorizar').onclick = async () => {
+    const h = prompt(`¿Por cuántas horas autorizas a ${r.empleado} a corregir este arqueo? (1 a 48; 0 para quitar la autorización)`, '2');
+    if (h === null) return; const n = Number(h);
+    if (!Number.isInteger(n) || n < 0 || n > 48) { $('vErr').textContent = 'Escribe un número de horas entre 0 y 48.'; return; }
+    try {
+      const x = await rpc('arq_admin_autorizar', { p_id: r.id, p_horas: n });
+      const emp = E.empleados.find(e => e.id === r.empleado_id);
+      if (n && emp && emp.whatsapp) {
+        const txt = `Hola ${emp.nombre.split(' ')[0]}, te autoricé a corregir el arqueo de ${r.caja} del ${fechaCorta(r.fecha)} hasta las ${hora(x.edicion_hasta)}. Entra a Autoarqueo → Mis arqueos: ${LINK_EMP}`;
+        abrirModal(`<h2>Corrección autorizada</h2><div class="preview">${esc(txt)}</div><div class="fila"><button class="btn sec" onclick="cerrarModal()">Listo</button><a class="btn wa" target="_blank" rel="noopener" href="${waLink(emp.whatsapp, txt)}" onclick="cerrarModal()">Avisar por WhatsApp</a></div>`);
+        cargarArq();
+      } else listo(n ? 'Corrección autorizada' : 'Autorización retirada');
+    } catch (e) { $('vErr').textContent = e.message; }
+  };
   if ($('vAnular')) $('vAnular').onclick = async () => { const m = prompt('Motivo de la anulación (opcional):'); if (m === null) return; try { await rpc('arq_admin_anular', { p_id: r.id, p_motivo: m }); listo('Arqueo anulado'); } catch (e) { $('vErr').textContent = e.message; } };
   if ($('vResp')) $('vResp').onclick = async () => { try { await rpc('arq_admin_responsable', { p_id: r.id, p_empleado: $('vrResp').value || null }); listo('Responsable actualizado'); } catch (e) { $('vErr').textContent = e.message; } };
 }
@@ -845,18 +866,21 @@ function editarArqueo(r, listo) {
     <div id="eqGTot" class="${tieneConteo ? 'hidden' : ''}"><label for="eqCont">Efectivo contado</label><input id="eqCont" inputmode="numeric" value="${fmt(r.efectivo_contado)}"></div>
     <div id="eqGDen" class="${tieneConteo ? '' : 'hidden'}"><h3>Conteo</h3>${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" data-eden="${v}" value="${cont[v] || ''}" placeholder="0"><span class="st" data-est="${v}">${COP((cont[v] || 0) * v)}</span></div>`).join('')}
       <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="eqSum">${COP(r.efectivo_contado)}</b></div></div>
+    <div class="grid2" style="gap:0 12px"><div><label for="eqRetiro">Retiro de efectivo</label><input id="eqRetiro" inputmode="numeric" value="${fmt(r.retiro)}" placeholder="$ 0"></div>
+      <div><label for="eqRetiroC">Motivo del retiro</label><input id="eqRetiroC" maxlength="200" value="${esc(r.retiro_comentario || '')}"></div></div>
     <label for="eqComent">Comentario (obligatorio)</label><input id="eqComent" maxlength="500" placeholder="¿Por qué se corrige?">
     <div class="error" id="eqErr"></div>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="eqGuardar">Guardar cambios</button></div>`, true);
   const f = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
-  ['eqVenta', 'eqBase', 'eqMov', 'eqCont'].forEach(id => { if ($(id)) $(id).oninput = f; });
+  ['eqVenta', 'eqBase', 'eqMov', 'eqCont', 'eqRetiro'].forEach(id => { if ($(id)) $(id).oninput = f; });
   const num = id => Number(($(id).value || '').replace(/\D/g, ''));
   const sumDen = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-eden]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-est="${i.dataset.eden}"]`).textContent = COP(n * i.dataset.eden); if (n) { o[i.dataset.eden] = n; t += n * i.dataset.eden; } }); $('eqSum').textContent = COP(t); return o; };
   $('modal').querySelectorAll('[data-eden]').forEach(i => i.oninput = sumDen);
   $('eqTotal').onchange = () => { $('eqGTot').classList.toggle('hidden', !$('eqTotal').checked); $('eqGDen').classList.toggle('hidden', $('eqTotal').checked); };
   $('eqGuardar').onclick = async () => {
     if (!$('eqComent').value.trim()) { $('eqErr').textContent = 'El comentario es obligatorio.'; return; }
-    const p = { venta_total: num('eqVenta'), base_inicial: num('eqBase'), responsable: $('eqResp').value };
+    const p = { venta_total: num('eqVenta'), base_inicial: num('eqBase'), responsable: $('eqResp').value, retiro: num('eqRetiro'), retiro_comentario: $('eqRetiroC').value.trim() };
+    if (p.retiro && !p.retiro_comentario) { $('eqErr').textContent = 'Escribe el motivo del retiro.'; return; }
     if ($('eqMov')) p.movimientos_total = num('eqMov');
     if ($('eqTotal').checked) p.efectivo_contado = num('eqCont'); else p.conteo = sumDen();
     $('eqGuardar').disabled = true;

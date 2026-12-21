@@ -258,7 +258,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221095853';
+  var V = '20261221100846';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -306,6 +306,8 @@ const ERRORES = {
   TIEMPO_VENCIDO: 'Ya pasaron los 15 minutos para editar este movimiento.',
   NO_EDITABLE: 'Este movimiento no se puede editar.',
   CAJA_ARQUEADA: 'Esta caja ya fue arqueada; el movimiento no se puede editar. Avísale al administrador.',
+  SIN_AUTORIZACION: 'La corrección de este arqueo no está autorizada o ya venció.',
+  COMENTARIO_REQUERIDO: 'Escribe el comentario.',
   CONTEO_INVALIDO: 'Revisa las cantidades del conteo.',
   BASE_REQUERIDA: 'Esta caja no tiene arqueos anteriores: escribe la base inicial sugerida.',
   INVITACION_INVALIDA: 'Este enlace de registro ya fue usado o no es válido. Pide uno nuevo.',
@@ -790,11 +792,32 @@ function detalleArqueo(r) {
       <div><span>− Movimientos</span><b>${COP(r.movimientos_total)}</b></div>
       <div><span>= Efectivo esperado</span><b>${COP(r.esperado)}</b></div>
       <div><span>Efectivo contado</span><b>${COP(r.efectivo_contado)}</b></div>
+      ${Number(r.retiro) > 0 ? `<div><span>Retiro del administrador</span><b>− ${COP(r.retiro)}</b></div><div><span>Base para el día siguiente</span><b>${COP(r.efectivo_contado - r.retiro)}</b></div>` : ''}
     </div>
     <div class="res-arq ${cls}"><div>${r.cuadrado_admin ? 'Cuadrada por el administrador' : dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
     ${r.cuadrado_admin && r.ajuste_comentario ? `<div class="muted" style="margin-top:6px">💬 ${esc(r.ajuste_comentario)}</div>` : ''}
     ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
     ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
+}
+function corregirArqueo(r) {
+  const cont = r.conteo || {};
+  const filaDen = v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" step="1" inputmode="numeric" data-cden="${v}" value="${cont[v] || ''}" placeholder="0"><span class="st" data-cst="${v}">${COP((cont[v] || 0) * v)}</span></div>`;
+  $('diaResumen').innerHTML = `<label for="cqVenta">Venta total del día</label><input id="cqVenta" class="valor" inputmode="numeric" value="${COP(r.venta_total)}">
+    <div class="sub">Monedas</div>${MONEDAS.map(filaDen).join('')}<div class="sub">Billetes</div>${BILLETES.map(filaDen).join('')}
+    <div class="tot final"><span>Efectivo contado</span><span id="cqSum">${COP(r.efectivo_contado)}</span></div>
+    <label for="cqComent">¿Qué corriges? (obligatorio)</label><input id="cqComent" maxlength="300">
+    <div class="error" id="cqErr"></div><button class="btn" style="margin-top:10px" id="cqGuardar">Guardar corrección</button>`;
+  const sum = () => { const o = {}; let t = 0; $('diaResumen').querySelectorAll('[data-cden]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('diaResumen').querySelector(`[data-cst="${i.dataset.cden}"]`).textContent = COP(n * i.dataset.cden); if (n) { o[i.dataset.cden] = n; t += n * i.dataset.cden; } }); $('cqSum').textContent = COP(t); return o; };
+  $('diaResumen').querySelectorAll('[data-cden]').forEach(i => i.oninput = sum);
+  $('cqVenta').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+  $('cqGuardar').onclick = async () => {
+    if (!$('cqComent').value.trim()) { $('cqErr').textContent = 'Escribe qué corriges.'; return; }
+    $('cqGuardar').disabled = true;
+    try {
+      const x = await rpc('arq_editar', { p_token: token, p_id: r.id, p_venta: Number($('cqVenta').value.replace(/\D/g, '')), p_conteo: sum(), p_comentario: $('cqComent').value.trim() });
+      $('diaResumen').innerHTML = '<h2 style="margin-top:10px">Corrección guardada ✓</h2>' + detalleArqueo(x); cargarMisArqueos();
+    } catch (e) { if (token) { $('cqErr').textContent = msgError(e); $('cqGuardar').disabled = false; } }
+  };
 }
 async function cargarMisArqueos() {
   try {
@@ -802,13 +825,17 @@ async function cargarMisArqueos() {
     $('arqMis').innerHTML = rows.length ? rows.map((r, i) => {
       const dif = r.cuadrado_admin ? 0 : Number(r.diferencia);
       return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
-        <b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : dif === 0 ? 'Cuadrada' : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
+        ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : dif === 0 ? 'Cuadrada' : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
     }).join('') : '<p class="muted">Aún no tienes arqueos.</p>';
     $('arqMis').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
       const r = rows[Number(b.dataset.m)];
       $('diaTitulo').textContent = 'Arqueo · ' + r.caja;
       $('diaVence').textContent = fechaTxt(r.fecha) + ' · ' + hora(r.creado);
       $('diaResumen').innerHTML = detalleArqueo(r);
+      if (r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta) {
+        $('diaResumen').insertAdjacentHTML('beforeend', `<div class="aviso" style="margin-top:14px">El administrador te autorizó a corregir este arqueo hasta las ${hora(r.edicion_hasta)}.</div><button class="btn" style="margin-top:10px" id="bCorregirArq">Corregir arqueo</button>`);
+        $('bCorregirArq').onclick = () => corregirArqueo(r);
+      }
       $('ovDia').classList.remove('hidden');
     });
   } catch (e) { /* silencioso */ }
