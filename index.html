@@ -255,6 +255,22 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
 <div class="toast hidden" id="toast"></div>
 
+<script>
+// Recarga automática cuando hay una versión nueva publicada
+(function () {
+  var V = '20261221082227';
+  try {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.v && d.v !== V) {
+        var k = 'recargado_' + d.v;
+        try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
+        var q = new URLSearchParams(location.search); q.set('v', d.v);
+        location.replace(location.pathname + '?' + q.toString() + location.hash);
+      }
+    }).catch(function () {});
+  } catch (e) {}
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
