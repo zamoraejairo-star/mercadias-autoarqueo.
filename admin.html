@@ -66,6 +66,19 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <label for="aPass">Contraseña</label><input id="aPass" type="password" autocomplete="current-password" required>
     <div class="error" id="aErr"></div>
     <button class="btn" style="width:100%" id="aBtn">Ingresar</button>
+    <div style="text-align:center;margin-top:12px"><button type="button" class="btn sec peq" id="aOlvido" style="border:0;text-decoration:underline">¿Olvidaste tu contraseña?</button></div>
+  </form>
+</section>
+
+<!-- NUEVA CONTRASEÑA -->
+<section id="vClave" class="hidden login">
+  <h1>Nueva contraseña</h1>
+  <p class="muted">Escribe la contraseña que usarás de ahora en adelante (mínimo 8 caracteres).</p>
+  <form class="card" id="fClave">
+    <label for="nPass">Nueva contraseña</label><input id="nPass" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="nPass2">Repítela</label><input id="nPass2" type="password" autocomplete="new-password" minlength="8" required>
+    <div class="error" id="nErr"></div>
+    <button class="btn" style="width:100%" id="nBtn">Guardar contraseña</button>
   </form>
 </section>
 
@@ -162,7 +175,28 @@ $('fLogin').addEventListener('submit', async ev => {
   entrar();
 });
 $('bSalir').onclick = async () => { await sb.auth.signOut(); clearInterval(timer); mostrar('vLogin'); };
-function mostrar(v) { ['vLogin', 'vPanel'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+$('aOlvido').onclick = async () => {
+  const email = $('aEmail').value.trim();
+  if (!email) { $('aErr').textContent = 'Escribe tu correo y vuelve a tocar "¿Olvidaste tu contraseña?".'; return; }
+  $('aOlvido').disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('aOlvido').disabled = false;
+  $('aErr').textContent = error ? 'No se pudo enviar el correo. Intenta de nuevo en unos minutos.' : '';
+  if (!error) toast('Si el correo está registrado, te llegará un enlace para cambiar la contraseña.');
+};
+$('fClave').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('nErr').textContent = '';
+  if ($('nPass').value !== $('nPass2').value) { $('nErr').textContent = 'Las contraseñas no coinciden.'; return; }
+  $('nBtn').disabled = true;
+  const { error } = await sb.auth.updateUser({ password: $('nPass').value });
+  $('nBtn').disabled = false;
+  if (error) { $('nErr').textContent = 'No se pudo guardar: ' + (error.message || 'intenta de nuevo.'); return; }
+  $('nPass').value = $('nPass2').value = '';
+  history.replaceState(null, '', location.pathname);
+  toast('Contraseña actualizada'); entrar();
+});
+let enRecuperacion = /type=recovery/.test(location.hash);
+function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
 
 async function entrar() {
   const { data } = await sb.auth.getSession();
@@ -367,8 +401,11 @@ function abrir(ent, id) {
   };
 }
 
-sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') mostrar('vLogin'); });
-entrar();
+sb.auth.onAuthStateChange((ev) => {
+  if (ev === 'SIGNED_OUT') mostrar('vLogin');
+  if (ev === 'PASSWORD_RECOVERY') { enRecuperacion = true; clearInterval(timer); mostrar('vClave'); }
+});
+if (enRecuperacion) mostrar('vClave'); else entrar();
 </script>
 </body>
 </html>
