@@ -215,7 +215,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221131240';
+  var V = '20261221132240';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -702,6 +702,19 @@ let arqRows = [];
 const difFinal = r => r.cuadrado_admin ? 0 : Number(r.diferencia);
 const difHtml = (d, sv, cuad) => cuad ? `<span class="cero" title="Diferencia original ${COP(d)}">Cuadrado por admin</span>` : sv ? '<span class="cero">Sin venta</span>' : Number(d) === 0 ? '<span class="cero">Cuadrada</span>' : `<span class="${d < 0 ? 'neg' : 'pos'}">${d < 0 ? 'Faltante ' : 'Sobrante '}${COP(Math.abs(d))}</span>`;
 const bd = c => (c.borrador && c.borrador.datos) || {};
+// resultado provisional de una caja sin arqueo: base + venta − movimientos, contra lo contado si ya hay conteo
+function resProv(c) {
+  const b = bd(c);
+  const base = c.sin_base ? Number(b.base || 0) : Number(c.base_auto || 0);
+  const movs = Number(c.movs_total) > 0 ? Number(c.movs_total) : Number(b.mov || 0);
+  if (b.venta == null) return `<div class="muted" style="font-size:12px">Movs. ${COP(movs)}</div><div class="muted" style="font-size:12px">Falta la venta</div>`;
+  const esperado = base + Number(b.venta) - movs;
+  const conteo = b.conteo || {};
+  const contado = b.totales && b.contado_total != null ? Number(b.contado_total) : Object.keys(conteo).length ? Object.entries(conteo).reduce((t, [d, n]) => t + Number(d) * Number(n), 0) : null;
+  return `<div class="muted" style="font-size:12px">Movs. ${COP(movs)} · Esperado <b style="color:var(--texto)">${COP(esperado)}</b></div>`
+    + (contado == null ? '<div class="muted" style="font-size:12px">Falta el conteo</div>'
+      : `<div>${difHtml(contado - esperado, false, false)} <span class="muted" style="font-size:11px">provisional</span></div>`);
+}
 async function cargarCajasAdm() {
   try {
     const fecha = $('qFecha').value;
@@ -730,7 +743,7 @@ async function cargarCajasAdm() {
       const probable = c.probable ? `<div class="muted" style="font-size:12px">Sugerido: ${esc(c.probable.nombre)} (${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>';
       return `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
         <td>${resp}${probable}</td><td>${base}</td><td>${venta}</td>
-        <td>${a ? (a.sin_venta ? '<span class="badge ok">Sin venta</span>' : `<span class="badge ok">Arqueada</span><div style="margin-top:4px">${difHtml(Number(a.diferencia), false, a.cuadrado_admin)}</div>`) : c.borrador ? `<span class="badge pendiente" title="Guardado ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}">Borrador</span>` : '<span class="badge">Pendiente</span>'}</td>
+        <td>${a ? (a.sin_venta ? '<span class="badge ok">Sin venta</span>' : `<span class="badge ok">Arqueada</span><div style="margin-top:4px">${difHtml(Number(a.diferencia), false, a.cuadrado_admin)}</div>`) : `<span class="badge ${c.borrador ? 'pendiente' : ''}">${c.borrador ? 'Borrador' : 'Pendiente'}</span><div data-res="${i}" style="margin-top:4px">${resProv(c)}</div>`}</td>
         <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>` : `<button class="btn peq" data-hacer="${i}">${c.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
     }).join('')}</table></div>`;
     $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.hacer)], false));
@@ -747,6 +760,7 @@ async function cargarCajasAdm() {
         try {
           await rpc('arq_admin_borrador', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_datos: datos });
           c.borrador = { datos, actualizado: new Date().toISOString() }; inp.classList.add('ok');
+          const rc = $('qCajas').querySelector(`[data-res="${inp.dataset.i}"]`); if (rc) rc.innerHTML = resProv(c);
           const est = inp.closest('tr').querySelector('.badge'); if (est) { est.className = 'badge pendiente'; est.textContent = 'Borrador'; }
           const btn = inp.closest('tr').querySelector('[data-hacer]'); if (btn) btn.textContent = 'Continuar arqueo';
         } catch (e) { toast(e.message); }
