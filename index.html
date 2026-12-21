@@ -194,6 +194,8 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div id="gProveedor" class="hidden"><label>Empresa que cobra</label>
         <input id="iBuscarProv" placeholder="Buscar…" class="hidden" style="margin-bottom:8px">
         <div class="chips" id="cProveedor"></div></div>
+      <div id="gComentario" class="hidden"><label for="iComentario" id="lComentario">Comentario</label>
+        <textarea id="iComentario" maxlength="300" rows="2" placeholder="¿Para qué fue? ej. compra de bolsas" style="width:100%;font:inherit;padding:12px 14px;border:1.5px solid var(--borde);border-radius:12px;resize:vertical"></textarea></div>
       <div id="gFoto" class="hidden"><label id="lFoto">Foto del soporte</label>
         <label class="foto-box" for="iFoto" id="fotoBox"><span id="fotoTxt">📷 Tomar o elegir foto</span></label>
         <input id="iFoto" type="file" accept="image/*" capture="environment" class="hidden"></div>
@@ -290,6 +292,7 @@ const ERRORES = {
   INVITACION_INVALIDA: 'Este enlace de registro ya fue usado o no es válido. Pide uno nuevo.',
   CEDULA_INVALIDA: 'Escribe tu número de cédula completo.',
   WHATSAPP_INVALIDO: 'Escribe tu WhatsApp de 10 dígitos.',
+  COMENTARIO_REQUERIDO: 'Escribe el comentario: para qué fue.',
   PROVEEDOR_REQUERIDO: 'Selecciona la empresa que cobra.',
   FOTO_REQUERIDA: 'Falta la foto. Si no se abrió la cámara, actualiza la página e intenta de nuevo.',
   FOTO_INVALIDA: 'La foto no se subió bien. Tómala de nuevo.',
@@ -371,7 +374,7 @@ function resumenHTML(filas) {
     + `<div class="tot final"><span>Total (${v.length})</span><span>${COP(total)}</span></div>`
     + `<div class="sub">Detalle</div>`
     + filas.map(r => `<div class="item ${r.anulado ? 'anulado' : ''}">
-        <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>
+        <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>${r.nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.nota)}</div>` : ''}
         ${r.verificacion && !r.anulado ? `<div style="margin-top:4px"><span class="badge ${r.verificacion}">${VERIF[r.verificacion]}</span></div>` : ''}</div>
         <div class="v">${COP(r.valor)}</div></div>`).join('');
 }
@@ -446,6 +449,8 @@ function pintarReceptor() {
   $('gReceptor').classList.toggle('hidden', !(t && t.pide === 'receptor'));
   $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
   $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no'));
+  $('gComentario').classList.toggle('hidden', !(t && t.comentario && t.comentario !== 'no'));
+  if (t) $('lComentario').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)');
   if (t) $('lFoto').textContent = 'Foto del soporte' + (t.foto === 'obligatoria' ? ' (obligatoria)' : ' (opcional)');
 }
 $('iBuscarProv').addEventListener('input', pintarProveedores);
@@ -496,7 +501,7 @@ $('bRegistrar').onclick = async () => {
   sel.proveedor = null; $('iBuscarProv').value = ''; $('iBuscarProv').classList.toggle('hidden', cfg.proveedores.length <= 8);
   pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
-  $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = '';
+  $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = '';
   $('chkAtrasado').checked = false; $('gFecha').classList.add('hidden');
   const hoyD = new Date(cfg.hoy + 'T12:00:00'), ayer = new Date(hoyD), min = new Date(hoyD);
   ayer.setDate(ayer.getDate() - 1); min.setDate(min.getDate() - 31);
@@ -518,6 +523,7 @@ $('bContinuar').onclick = () => {
   else if (valorNum() <= 0) err = 'Escribe el valor.';
   else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor) err = 'Selecciona la empresa que cobra.';
+  else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';
   else if (t.foto === 'obligatoria' && !fotoBlob) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
   else if ($('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
   $('fErr').textContent = err;
@@ -530,6 +536,7 @@ $('bContinuar').onclick = () => {
     ['Valor', COP(valorNum())],
     t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
     t.pide === 'proveedor' ? ['Empresa que cobra', nom(cfg.proveedores, sel.proveedor)] : null,
+    t.comentario && t.comentario !== 'no' && $('iComentario').value.trim() ? ['Comentario', $('iComentario').value.trim()] : null,
     t.foto !== 'no' ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
     fechaSel() ? ['Fecha', new Date(fechaSel() + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) + ' (por validar)'] : null,
     ['Reporta', cfg.nombre]
@@ -549,7 +556,8 @@ $('bConfirmar').onclick = async () => {
     const r = await rpc('mov_registrar', {
       p_token: token, p_empresa: sel.empresa, p_usuario_pos: emp.usuarios.length ? sel.usuario : null,
       p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.pide === 'receptor' ? sel.receptor : null,
-      p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel()
+      p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel(),
+      p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null
     });
     limpiarFoto();
     $('ovForm').classList.add('hidden');

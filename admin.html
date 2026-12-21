@@ -363,7 +363,7 @@ function tablaDetalle(rows, conFecha) {
   return `<div class="card"><h2>Detalle (${rows.length})</h2><div class="scroll"><table>
     <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
-      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
+      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}</td>
       <td class="n"><b>${COP(r.valor)}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
@@ -474,9 +474,9 @@ $('hEmpresa').onchange = () => { pintarFiltrosHist(); if ($('hUsuario').value &&
 $('hCsv').onclick = () => {
   const rows = filtradosHist();
   if (!rows.length) { toast('No hay datos para exportar'); return; }
-  const cab = ['Fecha', 'Hora', 'Empresa', 'Usuario', 'Tipo', 'Valor', 'Recibió', 'Verificación', 'Empresa que cobra', 'Reportante', 'Foto', 'Anulado', 'Motivo anulación'];
+  const cab = ['Fecha', 'Hora', 'Empresa', 'Usuario', 'Tipo', 'Comentario', 'Valor', 'Recibió', 'Verificación', 'Empresa que cobra', 'Reportante', 'Foto', 'Anulado', 'Motivo anulación'];
   const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-  const csv = [cab, ...rows.map(r => [r.fecha, hora(r.creado), r.empresa, r.usuario, r.tipo, r.valor, r.receptor, VERIF[r.verificacion] || '', r.proveedor, r.reportante, r.foto ? 'Sí' : 'No', r.anulado ? 'Sí' : 'No', r.anulado_motivo])]
+  const csv = [cab, ...rows.map(r => [r.fecha, hora(r.creado), r.empresa, r.usuario, r.tipo, r.nota, r.valor, r.receptor, VERIF[r.verificacion] || '', r.proveedor, r.reportante, r.foto ? 'Sí' : 'No', r.anulado ? 'Sí' : 'No', r.anulado_motivo])]
     .map(l => l.map(q).join(';')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
@@ -503,6 +503,7 @@ $('bCrearMov').onclick = () => {
     <label for="cmValor">Valor</label><input id="cmValor" inputmode="numeric" placeholder="$ 0">
     <div id="cmGRec" class="hidden"><label for="cmRec">¿Quién recibió?</label><select id="cmRec"><option value="">Selecciona…</option>${E.empleados.filter(e => e.puede_recibir).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
     <div id="cmGProv" class="hidden"><label for="cmProv">Empresa que cobra</label><select id="cmProv"><option value="">Selecciona…</option>${E.proveedores.filter(p => p.activo).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
+    <label for="cmNota">Comentario (opcional)</label><input id="cmNota" maxlength="300">
     <div id="cmGFoto"><label for="cmFoto">Foto del soporte (opcional)</label><input type="file" id="cmFoto" accept="image/*"></div>
     <div class="error" id="cmErr"></div>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="cmGuardar">Registrar</button></div>`);
@@ -525,7 +526,7 @@ $('bCrearMov').onclick = () => {
         const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
       }
       await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
-        p_tipo: t.id, p_valor: valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null, p_proveedor: t.pide === 'proveedor' ? $('cmProv').value : null, p_foto: foto, p_fecha: $('cmFecha').value });
+        p_tipo: t.id, p_valor: valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null, p_proveedor: t.pide === 'proveedor' ? $('cmProv').value : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
       cerrarModal(); toast('Movimiento registrado'); recargarTab();
     } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
   };
@@ -846,6 +847,7 @@ function abrirFicha(id) {
 // ---- Configuración ----
 const PIDE = { nada: '', receptor: 'Pide quién recibió (por verificar)', proveedor: 'Pide empresa que cobra' };
 const FOTO = { no: '', opcional: 'Foto opcional', obligatoria: 'Foto obligatoria' };
+const COMENT = { no: '', opcional: 'Comentario opcional', obligatorio: 'Comentario obligatorio' };
 function fila(nombre, sub, activo, ent, id) {
   return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
     <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
@@ -854,7 +856,7 @@ function pintarConfig() {
   const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
   $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
   $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
-  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto]].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
+  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto], COMENT[x.comentario]].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
   $('lProveedores').innerHTML = t(E.proveedores.map(x => fila(x.nombre, '', x.activo, 'proveedor', x.id)), 'Aún no hay empresas que cobran.');
   $('lPlantillas').innerHTML = t(E.plantillas.map(x => fila(x.nombre, esc(x.texto.slice(0, 70)) + (x.texto.length > 70 ? '…' : ''), x.activo, 'plantilla', x.id)), 'Sin mensajes.');
   const rec = E.empleados.filter(e => e.puede_recibir && e.activo);
@@ -872,7 +874,8 @@ function abrir(ent, id) {
   if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
   if (ent === 'tipo') h += `<label for="mPide">Además del valor, pedir</label><select id="mPide">
       <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
-    <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>`;
+    <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>
+    <label for="mComent">Comentario (ej. para qué fue el gasto)</label><select id="mComent"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatorio">Obligatorio</option></select>`;
   if (ent === 'plantilla') h += `<label for="mTexto">Mensaje</label><textarea id="mTexto">${esc(r.texto || '')}</textarea>
     <div class="muted" style="margin-top:6px">Puedes usar: {nombre} {nombre_completo} {usuario} {clave} {enlace} {empresas} {usuarios}. Para avisos de solicitudes: {usuario_pos} {fecha} {vence}.</div>`;
   if (['empresa', 'usuario_pos', 'tipo', 'plantilla'].includes(ent)) h += `<label for="mOrden">Orden en la lista</label><input id="mOrden" type="number" value="${r.orden ?? 0}">`;
@@ -880,14 +883,14 @@ function abrir(ent, id) {
     <div class="error" id="mErr"></div>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mGuardar">Guardar</button></div>`;
   abrirModal(h);
-  if (ent === 'tipo') { $('mPide').value = r.pide || 'nada'; $('mFoto').value = r.foto || 'no'; }
+  if (ent === 'tipo') { $('mPide').value = r.pide || 'nada'; $('mFoto').value = r.foto || 'no'; $('mComent').value = r.comentario || 'no'; }
   $('mNombre').focus();
   $('mGuardar').onclick = async () => {
     const p = { id: id || '', nombre: $('mNombre').value.trim() };
     if (!p.nombre) { $('mErr').textContent = 'Escribe el nombre.'; return; }
     p[ent === 'empresa' ? 'activa' : 'activo'] = $('mActivo').checked;
     if ($('mOrden')) p.orden = Number($('mOrden').value) || 0;
-    if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; }
+    if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; p.comentario = $('mComent').value; }
     if (ent === 'plantilla') { p.texto = $('mTexto').value.trim(); if (!p.texto) { $('mErr').textContent = 'Escribe el mensaje.'; return; } }
     if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
     $('mGuardar').disabled = true;
