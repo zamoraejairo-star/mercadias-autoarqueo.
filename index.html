@@ -764,7 +764,7 @@ $('iFotoAsis').addEventListener('change', async e => {
 const MONEDAS = [50, 100, 200, 500, 1000], BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
 let arq = null;
 function detalleArqueo(r) {
-  const dif = Number(r.diferencia), cls = dif === 0 ? 'ok' : dif < 0 ? 'mal' : 'mas';
+  const dif = r.cuadrado_admin ? 0 : Number(r.diferencia), cls = dif === 0 ? 'ok' : dif < 0 ? 'mal' : 'mas';
   if (r.sin_venta) return `<div class="resumen" style="margin-top:12px"><div><span>Sin venta (registrado por el administrador)</span></div><div><span>Base que se mantiene</span><b>${COP(r.base_inicial)}</b></div></div>`;
   const cont = r.conteo || {};
   const dens = Object.keys(cont).map(Number).sort((a, b) => a - b);
@@ -775,7 +775,8 @@ function detalleArqueo(r) {
       <div><span>= Efectivo esperado</span><b>${COP(r.esperado)}</b></div>
       <div><span>Efectivo contado</span><b>${COP(r.efectivo_contado)}</b></div>
     </div>
-    <div class="res-arq ${cls}"><div>${dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
+    <div class="res-arq ${cls}"><div>${r.cuadrado_admin ? 'Cuadrada por el administrador' : dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
+    ${r.cuadrado_admin && r.ajuste_comentario ? `<div class="muted" style="margin-top:6px">💬 ${esc(r.ajuste_comentario)}</div>` : ''}
     ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
     ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
 }
@@ -783,7 +784,7 @@ async function cargarMisArqueos() {
   try {
     const rows = await rpc('arq_mis', { p_token: token });
     $('arqMis').innerHTML = rows.length ? rows.map((r, i) => {
-      const dif = Number(r.diferencia);
+      const dif = r.cuadrado_admin ? 0 : Number(r.diferencia);
       return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
         <b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : dif === 0 ? 'Cuadrada' : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
     }).join('') : '<p class="muted">Aún no tienes arqueos.</p>';

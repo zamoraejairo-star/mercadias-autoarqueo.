@@ -677,7 +677,8 @@ function editarAsis(r) {
 // ---- Arqueos (admin) ----
 const DENS = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
 let arqRows = [];
-const difHtml = (d, sv) => sv ? '<span class="cero">Sin venta</span>' : Number(d) === 0 ? '<span class="cero">Cuadrada</span>' : `<span class="${d < 0 ? 'neg' : 'pos'}">${d < 0 ? 'Faltante ' : 'Sobrante '}${COP(Math.abs(d))}</span>`;
+const difFinal = r => r.cuadrado_admin ? 0 : Number(r.diferencia);
+const difHtml = (d, sv, cuad) => cuad ? `<span class="cero" title="Diferencia original ${COP(d)}">Cuadrado por admin</span>` : sv ? '<span class="cero">Sin venta</span>' : Number(d) === 0 ? '<span class="cero">Cuadrada</span>' : `<span class="${d < 0 ? 'neg' : 'pos'}">${d < 0 ? 'Faltante ' : 'Sobrante '}${COP(Math.abs(d))}</span>`;
 async function cargarCajasAdm() {
   try {
     const cajas = await rpc('arq_admin_cajas', { p_fecha: $('qFecha').value });
@@ -737,7 +738,7 @@ async function cargarArq() {
 function pintarArq() {
   const rows = arqRows.filter(r => !$('qEmpresa').value || r.empresa_id === $('qEmpresa').value);
   const v = rows.filter(r => !r.anulado && !r.sin_venta);
-  const falt = v.filter(r => r.diferencia < 0).reduce((s, r) => s + Number(r.diferencia), 0), sobr = v.filter(r => r.diferencia > 0).reduce((s, r) => s + Number(r.diferencia), 0);
+  const falt = v.filter(r => difFinal(r) < 0).reduce((s, r) => s + difFinal(r), 0), sobr = v.filter(r => difFinal(r) > 0).reduce((s, r) => s + difFinal(r), 0);
   $('arqContenido').innerHTML = `<div class="kpis"><div class="kpi"><div class="muted">Arqueos</div><div class="n">${v.length}</div></div>
     <div class="kpi"><div class="muted">Venta total</div><div class="n">${COP(v.reduce((s, r) => s + Number(r.venta_total), 0))}</div></div>
     <div class="kpi"><div class="muted">Faltantes</div><div class="n neg">${COP(Math.abs(falt))}</div></div><div class="kpi"><div class="muted">Sobrantes</div><div class="n pos">${COP(sobr)}</div></div></div>
@@ -746,7 +747,7 @@ function pintarArq() {
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? '<br><span class="badge pendiente">por validar</span>' : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
       <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
-      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta)}</td>
+      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
   $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));
 }
@@ -757,22 +758,68 @@ function verArqueo(r) {
     <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? 'sugerida · por validar' : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
       <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
-      <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta)}</td></tr></table>
+      <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}</td></tr>
+      ${r.cuadrado_admin ? `<tr><td colspan="2" class="muted">Diferencia original: ${difHtml(Number(r.diferencia), false, false)} · 💬 ${esc(r.ajuste_comentario || '')}</td></tr>` : ''}</table>
     ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
     ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
     ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
     ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>Validar base sugerida</h3><input id="vbBase" inputmode="numeric" value="${COP(r.base_inicial)}"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
     ${r.creado_por_admin && !r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
+    ${r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
+      const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado' }[h.accion] || 'Cambio';
+      const det = [a.venta_total != null ? 'venta ' + COP(a.venta_total) : '', a.base_inicial != null ? 'base ' + COP(a.base_inicial) : '', a.efectivo_contado != null ? 'contado ' + COP(a.efectivo_contado) : '', a.diferencia != null ? 'diferencia ' + COP(a.diferencia) : ''].filter(Boolean).join(', ');
+      return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ${acc} por ${esc(h.por)}${h.comentario ? ' · 💬 ' + esc(h.comentario) : ''}${det ? '. Antes: ' + det : ''}</div>`;
+    }).join('')}</div>` : ''}
     <div class="error" id="vErr"></div>
-    <div class="fila">${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>` : ''}${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
   const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
   if ($('vbBase')) {
     $('vbBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
     $('vbSi').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: true, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base validada y arqueo recalculado'); } catch (e) { $('vErr').textContent = e.message; } };
     $('vbNo').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: false, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base marcada como rechazada'); } catch (e) { $('vErr').textContent = e.message; } };
   }
+  if ($('vCuadrar')) $('vCuadrar').onclick = async () => {
+    const c = prompt(r.cuadrado_admin ? 'Comentario (obligatorio): ¿por qué quitas el cuadre?' : `Comentario (obligatorio): ¿por qué cuadras este arqueo? Diferencia actual ${COP(r.diferencia)}`);
+    if (c === null) return; if (!c.trim()) { $('vErr').textContent = 'El comentario es obligatorio.'; return; }
+    try { await rpc('arq_admin_cuadrar', { p_id: r.id, p_cuadrar: !r.cuadrado_admin, p_comentario: c }); listo(r.cuadrado_admin ? 'Cuadre eliminado' : 'Arqueo cuadrado en $0'); } catch (e) { $('vErr').textContent = e.message; }
+  };
+  if ($('vEditar')) $('vEditar').onclick = () => editarArqueo(r, listo);
   if ($('vAnular')) $('vAnular').onclick = async () => { const m = prompt('Motivo de la anulación (opcional):'); if (m === null) return; try { await rpc('arq_admin_anular', { p_id: r.id, p_motivo: m }); listo('Arqueo anulado'); } catch (e) { $('vErr').textContent = e.message; } };
   if ($('vResp')) $('vResp').onclick = async () => { try { await rpc('arq_admin_responsable', { p_id: r.id, p_empleado: $('vrResp').value || null }); listo('Responsable actualizado'); } catch (e) { $('vErr').textContent = e.message; } };
+}
+
+function editarArqueo(r, listo) {
+  const cont = r.conteo || {}; const tieneConteo = Object.keys(cont).length > 0;
+  const fmt = v => v ? COP(v) : '';
+  abrirModal(`<h2>Editar arqueo · ${esc(r.caja)}</h2><p class="muted">${fechaTxt(r.fecha)} · ${esc(r.empresa)}</p>
+    <div class="grid2" style="gap:0 12px">
+      <div><label for="eqVenta">Venta total</label><input id="eqVenta" inputmode="numeric" value="${fmt(r.venta_total)}"></div>
+      <div><label for="eqBase">Base inicial</label><input id="eqBase" inputmode="numeric" value="${fmt(r.base_inicial)}"></div>
+      ${r.mov_manual ? `<div><label for="eqMov">Total movimientos (manual)</label><input id="eqMov" inputmode="numeric" value="${fmt(r.movimientos_total)}"></div>` : `<div><label>Movimientos</label><div class="preview" style="background:#f6f8f7;border-color:var(--borde);margin-top:0">${COP(r.movimientos.total)} <span class="muted">(se toma de los movimientos registrados)</span></div></div>`}
+      <div><label for="eqResp">Responsable</label><select id="eqResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.id === r.empleado_id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
+    </div>
+    <label class="check"><input type="checkbox" id="eqTotal" ${tieneConteo ? '' : 'checked'}> Ingresar efectivo contado como total</label>
+    <div id="eqGTot" class="${tieneConteo ? 'hidden' : ''}"><label for="eqCont">Efectivo contado</label><input id="eqCont" inputmode="numeric" value="${fmt(r.efectivo_contado)}"></div>
+    <div id="eqGDen" class="${tieneConteo ? '' : 'hidden'}"><h3>Conteo</h3>${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" data-eden="${v}" value="${cont[v] || ''}" placeholder="0"><span class="st" data-est="${v}">${COP((cont[v] || 0) * v)}</span></div>`).join('')}
+      <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="eqSum">${COP(r.efectivo_contado)}</b></div></div>
+    <label for="eqComent">Comentario (obligatorio)</label><input id="eqComent" maxlength="500" placeholder="¿Por qué se corrige?">
+    <div class="error" id="eqErr"></div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="eqGuardar">Guardar cambios</button></div>`, true);
+  const f = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+  ['eqVenta', 'eqBase', 'eqMov', 'eqCont'].forEach(id => { if ($(id)) $(id).oninput = f; });
+  const num = id => Number(($(id).value || '').replace(/\D/g, ''));
+  const sumDen = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-eden]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-est="${i.dataset.eden}"]`).textContent = COP(n * i.dataset.eden); if (n) { o[i.dataset.eden] = n; t += n * i.dataset.eden; } }); $('eqSum').textContent = COP(t); return o; };
+  $('modal').querySelectorAll('[data-eden]').forEach(i => i.oninput = sumDen);
+  $('eqTotal').onchange = () => { $('eqGTot').classList.toggle('hidden', !$('eqTotal').checked); $('eqGDen').classList.toggle('hidden', $('eqTotal').checked); };
+  $('eqGuardar').onclick = async () => {
+    if (!$('eqComent').value.trim()) { $('eqErr').textContent = 'El comentario es obligatorio.'; return; }
+    const p = { venta_total: num('eqVenta'), base_inicial: num('eqBase'), responsable: $('eqResp').value };
+    if ($('eqMov')) p.movimientos_total = num('eqMov');
+    if ($('eqTotal').checked) p.efectivo_contado = num('eqCont'); else p.conteo = sumDen();
+    $('eqGuardar').disabled = true;
+    try { await rpc('arq_admin_editar', { p_id: r.id, p, p_comentario: $('eqComent').value.trim() }); listo('Arqueo actualizado'); }
+    catch (e) { $('eqErr').textContent = e.message; $('eqGuardar').disabled = false; }
+  };
 }
 
 // ---- WhatsApp y plantillas ----
