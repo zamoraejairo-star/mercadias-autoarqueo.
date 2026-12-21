@@ -120,6 +120,12 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     <div id="pMov">
     <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
 
+    <div class="card hidden" id="cardRechazados" style="background:#fef3f2;border-color:#fecdca">
+      <h2 style="color:var(--rojo)">Movimientos que debes corregir</h2>
+      <p class="muted" style="margin:6px 0 0">La persona que indicaste dice que <b>no recibió</b> el dinero. No suman hasta que corrijas quién lo recibió o el tipo de movimiento.</p>
+      <div id="listaRechazados" style="margin-top:6px"></div>
+    </div>
+
     <div class="card pend hidden" id="cardConfirmar">
       <h2>Por confirmar que recibiste</h2>
       <p class="muted" style="margin:6px 0 0">Te reportaron estas entregas. Confirma solo si de verdad recibiste el dinero.</p>
@@ -267,7 +273,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221134341';
+  var V = '20261221160900';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -401,7 +407,7 @@ async function iniciar() {
     $('nombre').textContent = cfg.nombre;
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio');
-    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados();
+    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados();
     if (panel === 'pAsis') cargarAsis(); if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
@@ -410,9 +416,9 @@ const empresasReporte = () => cfg.empresas.filter(e => !e.requiere_usuario || e.
 const multiEmpresa = () => empresasReporte().length > 1;
 
 // ---- Resumen (hoy y días autorizados) ----
-const editable = r => cfg && r.reportante_id === cfg.id && !r.anulado && r.registrado && (Date.now() - new Date(r.registrado).getTime()) < 15 * 60000;
+const editable = r => cfg && r.reportante_id === cfg.id && !r.anulado && (r.verificacion === 'rechazado' || (r.registrado && (Date.now() - new Date(r.registrado).getTime()) < 15 * 60000));
 function resumenHTML(filas, conEdicion) {
-  const v = filas.filter(r => !r.anulado && Number(r.valor) > 0);
+  const v = filas.filter(r => !r.anulado && r.verificacion !== 'rechazado' && Number(r.valor) > 0);
   if (!filas.length) return '<p class="muted">No hay movimientos.</p>';
   const porTipo = {}; let total = 0;
   v.forEach(r => { porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor); total += Number(r.valor); });
@@ -424,7 +430,8 @@ function resumenHTML(filas, conEdicion) {
         <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>${r.nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.nota)}</div>` : ''}
         ${r.verificacion && !r.anulado ? `<div style="margin-top:4px"><span class="badge ${r.verificacion}">${VERIF[r.verificacion]}</span></div>` : ''}</div>
         ${r.editado ? '<div class="muted" style="font-size:12px">editado</div>' : ''}
-        ${conEdicion && editable(r) ? `<button class="btn sec peq" style="margin-top:6px" data-editar="${r.id}">✏️ Editar · ${Math.max(1, 15 - Math.floor((Date.now() - new Date(r.registrado).getTime()) / 60000))} min</button>` : ''}</div>
+        ${r.verificacion === 'rechazado' && !r.anulado ? '<div style="font-size:12px;color:var(--rojo);font-weight:600">No suma: la persona dice que no lo recibió</div>' : ''}
+        ${conEdicion && editable(r) ? `<button class="btn sec peq" style="margin-top:6px" data-editar="${r.id}">✏️ ${r.verificacion === 'rechazado' ? 'Corregir' : 'Editar · ' + Math.max(1, 15 - Math.floor((Date.now() - new Date(r.registrado).getTime()) / 60000)) + ' min'}</button>` : ''}</div>
         <div class="v">${Number(r.valor) > 0 ? COP(r.valor) : ''}</div></div>`).join('');
 }
 async function cargarHoy() {
@@ -447,7 +454,18 @@ function pintarHoy() {
   });
 }
 setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
-$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); };
+$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); };
+async function cargarRechazados() {
+  try {
+    const rows = await rpc('mov_mis_rechazados', { p_token: token });
+    $('cardRechazados').classList.toggle('hidden', !rows.length);
+    $('listaRechazados').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap"><div><b>${esc(r.tipo)} · ${COP(r.valor)}</b>
+      <span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''} · indicaste que recibió ${esc(r.receptor || '—')}</span>
+      ${r.verificacion_nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.receptor || '')}: ${esc(r.verificacion_nota)}</div>` : ''}</div>
+      <button class="btn peq" style="margin-top:8px" data-corr="${r.id}">Corregir</button></div>`).join('');
+    $('listaRechazados').querySelectorAll('[data-corr]').forEach(b => b.onclick = () => abrirForm(rows.find(x => x.id === Number(b.dataset.corr))));
+  } catch (e) { /* silencioso */ }
+}
 async function cargarAtrasados() {
   try {
     const rows = await rpc('mov_mis_atrasados', { p_token: token });
@@ -627,11 +645,11 @@ $('bConfirmar').onclick = async () => {
     const t = tipoSel(), emp = empresaSel();
     if (editando) {
       b.textContent = 'Guardando…';
-      await rpc('mov_editar', { p_token: token, p_id: editando.id, p_tipo: sel.tipo, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
+      const re = await rpc('mov_editar', { p_token: token, p_id: editando.id, p_tipo: sel.tipo, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
         p_valor: t.pide_valor !== false ? valorNum() : null, p_receptor: t.pide === 'receptor' ? sel.receptor : null,
         p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null,
         p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null });
-      editando = null; $('ovForm').classList.add('hidden'); toast('✓ Cambios guardados'); cargarHoy(); cargarConfirmar();
+      editando = null; $('ovForm').classList.add('hidden'); toast(re && re.validacion ? '✓ Corregido. La caja ya fue arqueada: queda pendiente de validación del administrador.' : '✓ Cambios guardados'); cargarHoy(); cargarConfirmar(); cargarRechazados(); cargarAtrasados();
       return;
     }
     let foto = null;
@@ -1029,7 +1047,7 @@ $('fRegistro').addEventListener('submit', async ev => {
 
 // ---- Arranque ----
 if (inv) iniciarRegistro(); else if (token) iniciar(); else salir(false);
-setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); } }, 60000);
+setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); cargarRechazados(); } }, 60000);
 </script>
 </body>
 </html>

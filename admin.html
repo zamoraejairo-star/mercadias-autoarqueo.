@@ -215,7 +215,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221134341';
+  var V = '20261221160900';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -403,14 +403,14 @@ function tablaDetalle(rows, conFecha) {
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
       <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}</td>
       <td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
-      <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
+      <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>${r.verificacion === 'rechazado' && !r.anulado ? `<div style="font-size:11px;color:var(--rojo)">No suma hasta que el cajero corrija${r.verificacion_nota ? ' · 💬 ' + esc(r.verificacion_nota) : ''}</div>` : ''}` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
       <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> <button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
-  const v = rows.filter(r => !r.anulado);
+  const v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
   const total = v.reduce((s, r) => s + Number(r.valor), 0);
   const porVer = v.filter(r => r.verificacion === 'por_verificar').length;
   return `<div class="kpis"><div class="kpi"><div class="muted">Movimientos</div><div class="n">${v.length}</div></div>
@@ -469,7 +469,7 @@ function pintarHoy() {
   $('hoyUsuarios').innerHTML = us.length ? [{ id: '', nombre: 'Todos los usuarios' }, ...us].map(u => `<button class="chip ${hoyUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}${!hoyEmpresa && u.empresa_id ? ' · ' + esc(nomEmp(u.empresa_id)) : ''}</button>`).join('') : '';
   $('hoyUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { hoyUsuario = c.dataset.u; pintarHoy(); });
   const rows = hoyRows.filter(r => (!hoyEmpresa || r.empresa_id === hoyEmpresa) && (!hoyUsuario || r.usuario_id === hoyUsuario));
-  const v = rows.filter(r => !r.anulado);
+  const v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
   $('hoyContenido').innerHTML = kpis(rows) + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
     ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Entregas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}</div>` + tablaDetalle(rows, false);
   enlazarAcciones($('hoyContenido'), cargarHoy, hoyRows);
@@ -500,7 +500,7 @@ function filtradosHist() {
     && (!f('hTipo') || r.tipo_id === f('hTipo')) && (!f('hRep') || r.reportante_id === f('hRep')) && (!f('hVerif') || r.verificacion === f('hVerif')));
 }
 function pintarHist() {
-  const rows = filtradosHist(), v = rows.filter(r => !r.anulado);
+  const rows = filtradosHist(), v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
   const dias = {};
   v.forEach(r => { dias[r.fecha] = dias[r.fecha] || { n: 0, v: 0, t: {} }; dias[r.fecha].n++; dias[r.fecha].v += Number(r.valor); dias[r.fecha].t[r.tipo] = (dias[r.fecha].t[r.tipo] || 0) + Number(r.valor); });
   const tipos = [...new Set(v.map(r => r.tipo))];
