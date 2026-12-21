@@ -209,7 +209,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221095617';
+  var V = '20261221095853';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -352,7 +352,7 @@ function pintarAlertas() {
   if (E.rechazados) h += `<div class="alerta roja"><span>⚠️ ${E.rechazados} entrega${E.rechazados > 1 ? 's' : ''} marcada${E.rechazados > 1 ? 's' : ''} como NO recibida${E.rechazados > 1 ? 's' : ''}</span><button class="btn peq rojo" data-verrech>Ver</button></div>`;
   $('alertas').innerHTML = h;
   if (E.por_validar) h += `<div class="alerta"><span>🕓 ${E.por_validar} movimiento${E.por_validar > 1 ? 's' : ''} por validar (fecha atrasada o después del arqueo)</span><button class="btn peq" data-ir="val">Validar</button></div>`;
-  if (E.bases) h += `<div class="alerta"><span>🧮 ${E.bases} base${E.bases > 1 ? 's' : ''} inicial${E.bases > 1 ? 'es' : ''} sugerida${E.bases > 1 ? 's' : ''} por validar</span><button class="btn peq" data-ir="arq">Revisar</button></div>`;
+  if (E.bases) h += `<div class="alerta"><span>🧮 ${E.bases} base${E.bases > 1 ? 's' : ''} inicial${E.bases > 1 ? 'es' : ''} por validar o confirmar</span><button class="btn peq" data-ir="arq">Revisar</button></div>`;
   if (E.asisPend) h += `<div class="alerta"><span>🕘 ${E.asisPend} registro${E.asisPend > 1 ? 's' : ''} de asistencia con marcaciones por validar</span><button class="btn peq" data-ir="asis">Revisar</button></div>`;
   $('alertas').innerHTML = h;
   const num = (id, n) => { $(id).textContent = n; $(id).classList.toggle('hidden', !n); };
@@ -713,7 +713,8 @@ async function arqueoAdmin(c, sinVenta) {
   let d; try { d = await rpc('arq_admin_preparar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha }); } catch (e) { toast(e.message); return; }
   const mv = d.movimientos;
   abrirModal(`<h2>${sinVenta ? 'Marcar sin venta' : 'Arqueo'} · ${esc(c.nombre)}</h2><p class="muted">${fechaTxt(fecha)} · ${esc(c.empresa)}</p>
-    ${d.sin_base ? `<label for="maBase">Base inicial (no hay arqueos anteriores)</label><input id="maBase" inputmode="numeric" placeholder="$ 0">`
+    ${d.sin_base ? `<label for="maBase">Base inicial (no hay arqueos anteriores)</label><input id="maBase" inputmode="numeric" placeholder="Opcional">
+      <div class="muted" style="margin-top:4px">Si aún no la sabes, déjala vacía: el arqueo queda con "base por confirmar" ($0 mientras tanto) y la confirmas después desde el arqueo.</div>`
       : `<div class="preview" style="background:#f6f8f7;border-color:var(--borde)">Base inicial (último conteo): <b>${COP(d.base_inicial)}</b></div>`}
     ${sinVenta ? `<p class="muted" style="margin-top:10px">La caja queda cerrada ese día sin venta y la base se mantiene para el día siguiente.${mv.total ? ` Ojo: hay ${COP(mv.total)} en movimientos reportados ese día.` : ''}</p>` : `
     <label for="maVenta">Venta total del día</label><input id="maVenta" inputmode="numeric" placeholder="$ 0">
@@ -760,14 +761,13 @@ async function arqueoAdmin(c, sinVenta) {
   };
   $('maGuardar').onclick = async () => {
     const num = id => $(id) ? Number($(id).value.replace(/\D/g, '')) : null;
-    if (d.sin_base && !$('maBase').value) { $('maErr').textContent = 'Escribe la base inicial.'; return; }
     if (!sinVenta && !$('maVenta').value) { $('maErr').textContent = 'Escribe la venta total.'; return; }
     const tot = !sinVenta && $('maTotales').checked;
     if (tot && !$('maContTot').value) { $('maErr').textContent = 'Escribe el efectivo contado total.'; return; }
     $('maGuardar').disabled = true;
     try {
       const r = await rpc('arq_admin_guardar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_venta: sinVenta ? 0 : num('maVenta'), p_conteo: sinVenta ? {} : cont(),
-        p_base: d.sin_base ? num('maBase') : null, p_sin_venta: sinVenta, p_responsable: $('maResp').value || null,
+        p_base: d.sin_base && $('maBase').value ? num('maBase') : null, p_sin_venta: sinVenta, p_responsable: $('maResp').value || null,
         p_mov_manual: tot && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null });
       cerrarModal(); toast(sinVenta ? 'Caja marcada sin venta' : 'Arqueo guardado'); cargarCajasAdm(); cargarArq();
     } catch (e) { const m = e.message || ''; $('maErr').textContent = m.includes('YA_HECHO') ? 'Esa caja ya fue arqueada por ' + m.split('YA_HECHO:')[1] : m; $('maGuardar').disabled = false; }
@@ -788,7 +788,7 @@ function pintarArq() {
     <div class="card"><h2>Arqueos (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Caja</th><th>Responsable</th><th class="n">Base</th><th class="n">Venta</th><th class="n">Movs.</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Resultado</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
-      <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? '<br><span class="badge pendiente">por validar</span>' : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
+      <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
       <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
       <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
@@ -798,7 +798,7 @@ $('qBuscar').onclick = cargarArq; $('qEmpresa').onchange = pintarArq;
 function verArqueo(r) {
   const dens = Object.keys(r.conteo || {}).map(Number).sort((a, b) => a - b);
   abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2><p class="muted">${fechaTxt(r.fecha)} · ${hora(r.creado)} · ${esc(r.empresa)}${r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}</p>
-    <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? 'sugerida · por validar' : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
+    <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? (r.creado_por_admin ? 'por confirmar' : 'sugerida · por validar') : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
       <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
       <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}</td></tr>
@@ -806,7 +806,7 @@ function verArqueo(r) {
     ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
     ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
     ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
-    ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>Validar base sugerida</h3><input id="vbBase" inputmode="numeric" value="${COP(r.base_inicial)}"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
+    ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>${r.creado_por_admin ? 'Confirmar base inicial' : 'Validar base sugerida'}</h3><input id="vbBase" inputmode="numeric" value="${r.creado_por_admin && Number(r.base_inicial) === 0 ? '' : COP(r.base_inicial)}" placeholder="$ 0"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
     ${r.creado_por_admin && !r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
     ${r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
       const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado' }[h.accion] || 'Cambio';
