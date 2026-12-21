@@ -213,19 +213,35 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <div class="toast hidden" id="toast"></div>
 
 <script>
-// Recarga automática cuando hay una versión nueva publicada
+// Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221134151';
-  try {
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.v && d.v !== V) {
-        var k = 'recargado_' + d.v;
-        try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1'); } catch (e) {}
-        var q = new URLSearchParams(location.search); q.set('v', d.v);
-        location.replace(location.pathname + '?' + q.toString() + location.hash);
-      }
-    }).catch(function () {});
-  } catch (e) {}
+  var V = '20261221134341';
+  function recargar(v) {
+    var q = new URLSearchParams(location.search); q.set('v', v);
+    location.replace(location.pathname + '?' + q.toString() + location.hash);
+  }
+  function aviso(v) {
+    if (document.getElementById('avisoVersion')) return;
+    var b = document.createElement('button'); b.id = 'avisoVersion'; b.type = 'button';
+    b.textContent = '↻ Hay una versión nueva · Toca para actualizar';
+    b.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99;background:#14532d;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:600 14px system-ui;box-shadow:0 6px 20px #0004;cursor:pointer';
+    b.onclick = function () { recargar(v); }; document.body.appendChild(b);
+  }
+  function revisar(alAbrir) {
+    try {
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.v || d.v === V) return;
+        var k = 'recargado_' + d.v, ya = false;
+        try { ya = !!sessionStorage.getItem(k); } catch (e) {}
+        var ocupado = document.querySelector('.overlay:not(.hidden)') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+        if (alAbrir && !ya && !ocupado) { try { sessionStorage.setItem(k, '1'); } catch (e) {} recargar(d.v); }
+        else aviso(d.v);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  revisar(true);
+  setInterval(function () { if (!document.hidden) revisar(false); }, 180000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) revisar(true); });
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
