@@ -154,7 +154,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="reloj" id="asisReloj"></div>
         <div id="asisEmpresa" class="hidden"><label>Empresa donde trabajas hoy</label><div class="chips" id="cAsisEmp"></div></div>
         <div id="asisAcciones" style="margin-top:14px"></div>
-        <input id="iFotoAsis" type="file" accept="image/*" capture="user" class="hidden">
+        <input id="iFotoAsis" type="file" accept="image/*" capture="environment" class="hidden">
         <div class="muted centro" style="margin-top:8px;font-size:13px">📷 Cada marcación se registra con una foto tuya.</div>
         <div id="asisOtraBox" class="hidden">
           <label class="check" style="display:flex;align-items:center;gap:8px;margin-top:16px;font-weight:600"><input type="checkbox" id="chkOtraHora" style="width:auto;transform:scale(1.3)"> Registrar con otra hora</label>
@@ -281,7 +281,7 @@ const ERRORES = {
   CEDULA_INVALIDA: 'Escribe tu número de cédula completo.',
   WHATSAPP_INVALIDO: 'Escribe tu WhatsApp de 10 dígitos.',
   PROVEEDOR_REQUERIDO: 'Selecciona la empresa que cobra.',
-  FOTO_REQUERIDA: 'Este tipo de movimiento necesita foto.',
+  FOTO_REQUERIDA: 'Falta la foto. Si no se abrió la cámara, actualiza la página e intenta de nuevo.',
   FOTO_INVALIDA: 'La foto no se subió bien. Tómala de nuevo.',
   NO_PENDIENTE: 'Ese movimiento ya fue confirmado o no te corresponde.',
   DEMASIADAS_SOLICITUDES: 'Ya tienes 5 solicitudes pendientes. Espera a que las respondan.'
@@ -441,7 +441,7 @@ function pintarReceptor() {
 $('iBuscarProv').addEventListener('input', pintarProveedores);
 
 // ---- Foto: se reduce en el celular antes de subirla ----
-let fotoBlob = null, fotoUrl = null;
+let fotoBlob = null, fotoUrl = null, seguirTrasFoto = false;
 function limpiarFoto() { fotoBlob = null; if (fotoUrl) URL.revokeObjectURL(fotoUrl); fotoUrl = null; $('iFoto').value = ''; $('fotoBox').innerHTML = '<span>📷 Tomar o elegir foto</span>'; }
 $('iFoto').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -456,6 +456,7 @@ $('iFoto').addEventListener('change', async e => {
     fotoUrl = URL.createObjectURL(fotoBlob);
     $('fotoBox').innerHTML = `<img src="${fotoUrl}" alt="Foto del soporte"><span>Cambiar foto</span>`;
     $('fErr').textContent = '';
+    if (seguirTrasFoto) { seguirTrasFoto = false; $('bContinuar').click(); }
   } catch { toast('No se pudo leer la foto. Intenta con otra.'); limpiarFoto(); }
 });
 async function reducir(f, max = 1280, q = 0.7) {
@@ -507,7 +508,7 @@ $('bContinuar').onclick = () => {
   else if (valorNum() <= 0) err = 'Escribe el valor.';
   else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor) err = 'Selecciona la empresa que cobra.';
-  else if (t.foto === 'obligatoria' && !fotoBlob) err = 'Toma la foto del soporte.';
+  else if (t.foto === 'obligatoria' && !fotoBlob) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
   else if ($('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
   $('fErr').textContent = err;
   if (err) return;
