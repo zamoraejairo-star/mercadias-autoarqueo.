@@ -258,7 +258,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221123740';
+  var V = '20261221130012';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -875,7 +875,7 @@ async function abrirArqueo(c) {
       <div class="muted">${fechaTxt(d.fecha)}${c.usuario_id ? ' · ' + esc(c.empresa) : ''}</div>
       ${d.sin_base ? `<label for="arqBase">Base inicial sugerida</label><input id="arqBase" class="valor" inputmode="numeric" placeholder="$ 0">
         <div class="aviso">Esta caja no tiene arqueos anteriores. La base que escribas quedará pendiente de validación del administrador.</div>`
-        : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial (último conteo)</span><b>${COP(d.base_inicial)}</b></div></div>`}
+        : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial ${d.base_provisional ? '(provisional, la confirma el administrador)' : '(último conteo)'}</span><b>${COP(d.base_inicial)}</b></div></div>`}
       <label for="arqVenta">Venta total del día (según el sistema)</label>
       <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
     </div>
