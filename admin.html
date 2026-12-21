@@ -65,6 +65,10 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 .permisos .usuarios .check{margin-top:4px;font-weight:500}
 .preview{white-space:pre-wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;font-size:14px;margin-top:8px}
 .foto-grande{max-width:100%;max-height:75vh;border-radius:10px;display:block;margin:0 auto}
+.navfecha{display:flex;align-items:center;gap:6px}
+.navfecha button{border:1.5px solid var(--borde);background:#fff;border-radius:10px;width:38px;height:38px;font-size:20px;font-weight:700;cursor:pointer;color:var(--verde);flex:none}
+.navfecha button:disabled{opacity:.35;cursor:default}
+.navfecha .f{font-weight:700;min-width:150px;text-align:center}
 .subtabs{display:flex;gap:6px;margin-top:10px;overflow:auto}
 .den{display:grid;grid-template-columns:1fr 90px 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #eef2ef}
 .den input{padding:8px;text-align:center}.den .st{text-align:right;color:var(--gris);font-size:13px}
@@ -166,7 +170,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 
   <!-- ARQUEOS -->
   <div id="tArq" class="hidden">
-    <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><input type="date" id="qFecha" style="width:auto"></div>
+    <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
       <p class="muted">Haz el arqueo de una caja que nadie haya arqueado, o márcala "sin venta" para que su base pase igual al día siguiente.</p>
       <div id="qCajas"></div></div>
     <div class="card"><div class="filtros">
@@ -209,7 +213,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221100846';
+  var V = '20261221123740';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -297,7 +301,7 @@ async function entrar() {
   $('linkEmp').value = LINK_EMP;
   mostrar('vPanel');
   if (!$('hDesde').value) { $('hHasta').value = E.hoy; $('hDesde').value = sumar(E.hoy, -29); }
-  if (!$('aDesde').value) { $('aHasta').value = E.hoy; $('aDesde').value = sumar(E.hoy, -6); $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; }
+  if (!$('aDesde').value) { $('aHasta').value = E.hoy; $('aDesde').value = sumar(E.hoy, -6); $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
   await cargarHoy();
   limpiarFotos();
   clearInterval(timer);
@@ -702,17 +706,51 @@ async function cargarCajasAdm() {
     $('qCajas').innerHTML = `<div class="muted" style="margin-bottom:6px">${ids} de ${cajas.length} cajas arqueadas</div><table>${cajas.map((c, i) => `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
       <td>${c.probable ? `<span class="muted">Responsable probable:</span> <b>${esc(c.probable.nombre)}</b> <span class="muted">(${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</span>` : '<span class="muted">Sin reportes</span>'}</td>
       <td>${c.arqueo_id ? '<span class="badge ok">Arqueada</span>' : c.borrador ? `<span class="badge pendiente" title="Guardado ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}">Borrador</span>` : '<span class="badge">Pendiente</span>'}</td>
-      <td class="n">${c.arqueo_id ? '' : `<button class="btn peq" data-hacer="${i}">${c.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`).join('')}</table>`;
+      <td class="n">${c.arqueo_id ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>` : `<button class="btn peq" data-hacer="${i}">${c.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`).join('')}</table>`;
     $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.hacer)], false));
+    $('qCajas').querySelectorAll('[data-vercaja]').forEach(b => b.onclick = () => abrirCajaDia(cajas[Number(b.dataset.vercaja)], $('qFecha').value));
     $('qCajas').querySelectorAll('[data-sinventa]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.sinventa)], true));
   } catch (e) { $('qCajas').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
 }
-$('qFecha').onchange = cargarCajasAdm;
-async function arqueoAdmin(c, sinVenta) {
-  const fecha = $('qFecha').value;
+$('qFecha').onchange = () => { $('qNext').disabled = $('qFecha').value >= E.hoy; cargarCajasAdm(); };
+$('qPrev').onclick = () => { $('qFecha').value = sumar($('qFecha').value, -1); $('qFecha').onchange(); };
+$('qNext').onclick = () => { if ($('qFecha').value < E.hoy) { $('qFecha').value = sumar($('qFecha').value, 1); $('qFecha').onchange(); } };
+// barra ‹ fecha › dentro de un arqueo; navega por la misma caja
+function navCaja(c, fecha, extra = '') {
+  return `<div class="navfecha" style="justify-content:space-between;margin:6px 0 4px"><button data-navdia="-1" title="Día anterior">‹</button>
+    <span class="f">${fechaTxt(fecha)}<div class="muted" style="font-weight:400">${esc(c.empresa || '')}${extra}</div></span>
+    <button data-navdia="1" title="Día siguiente" ${fecha >= E.hoy ? 'disabled' : ''}>›</button></div>`;
+}
+function enlazarNav(c, fecha, avisar) {
+  $('modal').querySelectorAll('[data-navdia]').forEach(b => b.onclick = () => {
+    if (avisar && avisar() && !confirm('Tienes datos sin guardar en este arqueo. ¿Cambiar de día y descartarlos?')) return;
+    abrirCajaDia(c, sumar(fecha, Number(b.dataset.navdia)));
+  });
+}
+async function abrirCajaDia(c, fecha) {
+  if (fecha > E.hoy) return;
+  const caja = { empresa_id: c.empresa_id, usuario_id: c.usuario_id || null, nombre: c.nombre, empresa: c.empresa };
+  try {
+    const [rows, cajas] = await Promise.all([rpc('arq_admin', { p_desde: fecha, p_hasta: fecha }), rpc('arq_admin_cajas', { p_fecha: fecha })]);
+    const mismos = rows.filter(r => r.empresa_id === caja.empresa_id && (r.usuario_id || null) === caja.usuario_id);
+    const r = mismos.find(x => !x.anulado) || mismos[0];
+    if (r && !r.anulado) { verArqueo(r); return; }
+    const info = cajas.find(x => x.empresa_id === caja.empresa_id && (x.usuario_id || null) === caja.usuario_id) || caja;
+    const ci = { ...caja, probable: info.probable, borrador: info.borrador };
+    abrirModal(`<h2>Arqueo · ${esc(caja.nombre)}</h2>${navCaja(caja, fecha)}
+      <div class="preview" style="background:#f6f8f7;border-color:var(--borde);text-align:center">Esta caja no tiene arqueo este día${ci.borrador ? ' (hay un borrador guardado)' : ''}.${r ? '<br><span class="muted">Hay un arqueo anulado.</span>' : ''}</div>
+      ${ci.probable ? `<p class="muted">Responsable probable: <b>${esc(ci.probable.nombre)}</b> (${ci.probable.n} reporte${ci.probable.n > 1 ? 's' : ''})</p>` : ''}
+      <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button><button class="btn sec" id="cdSin">Sin venta</button><button class="btn" id="cdHacer">${ci.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button></div>`, true);
+    enlazarNav(caja, fecha);
+    $('cdHacer').onclick = () => arqueoAdmin(ci, false, fecha);
+    $('cdSin').onclick = () => arqueoAdmin(ci, true, fecha);
+  } catch (e) { toast(e.message); }
+}
+async function arqueoAdmin(c, sinVenta, fechaParam) {
+  const fecha = fechaParam || $('qFecha').value;
   let d; try { d = await rpc('arq_admin_preparar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha }); } catch (e) { toast(e.message); return; }
   const mv = d.movimientos;
-  abrirModal(`<h2>${sinVenta ? 'Marcar sin venta' : 'Arqueo'} · ${esc(c.nombre)}</h2><p class="muted">${fechaTxt(fecha)} · ${esc(c.empresa)}</p>
+  abrirModal(`<h2>${sinVenta ? 'Marcar sin venta' : 'Arqueo'} · ${esc(c.nombre)}</h2>${navCaja(c, fecha)}
     ${d.sin_base ? `<label for="maBase">Base inicial (no hay arqueos anteriores)</label><input id="maBase" inputmode="numeric" placeholder="Opcional">
       <div class="muted" style="margin-top:4px">Si aún no la sabes, déjala vacía: el arqueo queda con "base por confirmar" ($0 mientras tanto) y la confirmas después desde el arqueo.</div>`
       : `<div class="preview" style="background:#f6f8f7;border-color:var(--borde)">Base inicial (último conteo): <b>${COP(d.base_inicial)}</b></div>`}
@@ -734,6 +772,9 @@ async function arqueoAdmin(c, sinVenta) {
     <div class="error" id="maErr"></div>
     ${c.borrador && !sinVenta ? `<div class="muted" style="margin-top:8px">Continuando borrador guardado el ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}.</div>` : ''}
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${sinVenta ? '' : `${c.borrador ? '<button class="btn rojo" id="maDescartar">Descartar borrador</button>' : ''}<button class="btn sec" id="maBorrador">Guardar borrador</button>`}<button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
+  const inicial = () => [...$('modal').querySelectorAll('input:not([type=checkbox])')].map(i => i.value).join('|');
+  let snap = null; setTimeout(() => { snap = inicial(); }, 0);
+  enlazarNav(c, fecha, () => snap !== null && inicial() !== snap);
   // valores iniciales: borrador o responsable probable
   const bd = (c.borrador && c.borrador.datos) || {};
   $('maResp').value = bd.responsable !== undefined ? bd.responsable : (c.probable ? c.probable.id : '');
@@ -803,7 +844,7 @@ function pintarArq() {
 $('qBuscar').onclick = cargarArq; $('qEmpresa').onchange = pintarArq;
 function verArqueo(r) {
   const dens = Object.keys(r.conteo || {}).map(Number).sort((a, b) => a - b);
-  abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2><p class="muted">${fechaTxt(r.fecha)} · ${hora(r.creado)} · ${esc(r.empresa)}${r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}</p>
+  abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2>${navCaja({ empresa: r.empresa }, r.fecha, ' · ' + hora(r.creado) + (r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''))}
     <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? (r.creado_por_admin ? 'por confirmar' : 'sugerida · por validar') : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
       <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
@@ -822,6 +863,7 @@ function verArqueo(r) {
     }).join('')}</div>` : ''}
     <div class="error" id="vErr"></div>
     <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+  enlazarNav({ empresa_id: r.empresa_id, usuario_id: r.usuario_id, nombre: r.caja, empresa: r.empresa }, r.fecha);
   const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
   if ($('vbBase')) {
     $('vbBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
