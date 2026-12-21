@@ -1,78 +1,292 @@
-<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Autoarqueo Digital V4 · Imagen</title><style>*{box-sizing:border-box}body{margin:0;background:#eef2ef;color:#183025;font-family:system-ui,Arial,sans-serif;padding:12px}.wrap{max-width:750px;margin:auto;background:white;border-radius:14px;padding:20px;box-shadow:0 4px 22px #0001}header{text-align:center;border-bottom:2px dashed #91a29a;padding-bottom:13px}h1{margin:0;font-size:25px}header small{color:#60756a}.meta,.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:15px}.meta .full{grid-column:1/-1}label{display:block;font-size:12px;font-weight:700;margin-bottom:4px}input,select,textarea{width:100%;min-width:0;border:1px solid #cbd8d0;border-radius:8px;background:white;padding:10px;font-size:15px}input[type=number]{text-align:right}.tag{margin:14px 0;padding:10px;text-align:center;background:#e6f4ed;border-radius:8px;font-weight:750}.panel{border:1px solid #d9e1db;border-radius:10px;padding:11px;min-width:0}.panel h2{text-align:center;font-size:15px;margin:0}.panel p{text-align:center;margin:3px 0 13px;font-size:11px;color:#68786f}.field{margin-bottom:10px}.auto{border-radius:8px;padding:11px 6px;background:#edf4ef;text-align:right;font-weight:800;font-size:18px}.summary{border-top:2px dashed #91a29a;margin-top:18px;padding-top:14px}.line{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:13px}.line strong{font-variant-numeric:tabular-nums}.status{border-radius:10px;padding:14px;text-align:center;font-size:22px;font-weight:850;background:#e2f5e9;color:#126038;margin-top:10px}.status.missing{background:#fcebe8;color:#a42626}.status.surplus{background:#fff0d1;color:#875307}.advice{font-size:13px;margin-top:9px;line-height:1.45}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:17px}button{background:#13694d;color:white;padding:13px;border:none;border-radius:9px;font-weight:750;font-size:14px;cursor:pointer}.secondary{background:#294b40}.err{color:#b42323;font-size:13px;margin-top:8px}.ledger{margin-top:18px;padding:16px;border:1px solid #d9e1db;border-radius:12px}.ledger h2{font-size:17px;margin:0 0 5px}.explainer{font-size:12px;color:#60756a;margin:0 0 14px;line-height:1.5}.movegrid{display:grid;grid-template-columns:1.5fr 1fr 1fr auto;gap:9px;align-items:end}.movegrid button{padding:12px}.ledgerhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:15px 0 7px;font-size:13px}.movementlist{max-height:280px;overflow:auto;border-top:1px solid #dde6e0}.movement{display:grid;grid-template-columns:75px 1fr auto 35px;gap:9px;align-items:center;padding:9px 3px;border-bottom:1px solid #edf1ee;font-size:13px}.movement button{padding:7px 0;background:#fbe7e6;color:#9d2020}.empty{font-size:12px;color:#6a7770}.totalreadonly{background:#edf4ef;border-radius:7px;padding:9px 7px;text-align:right;font-weight:750;font-variant-numeric:tabular-nums}.foot{color:#66776c;font-size:12px;line-height:1.5;margin-top:12px}@media(max-width:620px){.movegrid{grid-template-columns:1fr 1fr}.movegrid>div:first-child{grid-column:1/-1}.movegrid button{grid-column:1/-1}.movement{grid-template-columns:55px 1fr auto 30px;gap:5px;font-size:12px}}@media(max-width:460px){.wrap{padding:12px}.cols{gap:7px}.panel{padding:7px}.panel h2{font-size:13px}.buttons{grid-template-columns:1fr}.panel input{padding:8px 5px;font-size:13px}}</style></head><body><main class="wrap"><header><h1 id="brand">AUTOARQUEO</h1><b>COMPROBANTE DE CAJA</b><div><small>Sistema POS frente a valores del cajero · V3</small></div></header><section class="meta"><div><label for="cashier">Nombre del cajero</label><input id="cashier" placeholder="Nombre y apellido"></div><div><label for="user">Usuario POS</label><select id="user"><option value="">Seleccionar</option><option>02</option><option>04</option><option>05</option><option>06</option><option>08</option><option>09</option><option>10</option><option>11</option><option>12</option></select></div><div><label for="date">Fecha</label><input type="date" id="date"></div><div><label for="base">Base inicial</label><input type="number" min="0" step="1" id="base" placeholder="0" inputmode="numeric"></div><div class="full"><label for="sales">Venta bruta del día</label><input type="number" min="0" step="1" id="sales" placeholder="0" inputmode="numeric"></div></section><div class="tag" id="biz">Selecciona el usuario para identificar el negocio</div><section class="cols"><div class="panel"><h2>SISTEMA POS</h2><p>Valores del sistema</p><div class="field"><label>EFECTIVO AUTOMÁTICO</label><div class="auto" id="poscash">$ 0</div></div><div id="pos"></div></div><div class="panel"><h2>CAJERO</h2><p>Valores registrados</p><div id="cash"></div><div class="field"><label for="note">Descripción de Otros (opcional)</label><textarea id="note" rows="2" placeholder="Ej. Sodexo Pass"></textarea></div></div></section><section class="ledger"><h2>Registrar movimientos del cajero</h2><p class="explainer">Agrega cada transacción con su hora. Los totales del cajero se actualizan automáticamente. El historial solo existe mientras esta página permanezca abierta.</p><div class="movegrid"><div><label for="movtype">Forma de pago o movimiento</label><select id="movtype"></select></div><div><label for="movamount">Valor ($)</label><input type="number" id="movamount" min="1" step="1" inputmode="numeric" placeholder="Ej. 5000"></div><div><label for="movtime">Hora de movimiento</label><input type="time" id="movtime"></div><button type="button" id="addmove">+ Agregar movimiento ↵</button></div><div id="ledgerError" class="err" role="alert"></div><div class="ledgerhead"><strong>Historial de esta sesión</strong><span id="movcount">0 movimientos</span></div><div id="movementList" class="movementlist"><p class="empty">Todavía no has registrado movimientos.</p></div></section><section class="summary"><div class="line"><span>Efectivo POS + base</span><strong id="expectedcash">$ 0</strong></div><div class="line"><span>Monedas + billetes</span><strong id="countcash">$ 0</strong></div><div class="line"><span>Total esperado (base + venta)</span><strong id="expected">$ 0</strong></div><div class="line"><span>Total evidenciado</span><strong id="counted">$ 0</strong></div><div class="status" id="status">CUADRADO · $ 0</div><div class="advice" id="advice">Completa los datos del cajero para generar la imagen.</div><div class="err" id="error"></div><div class="buttons"><button id="preview" type="button">Vista previa</button><button id="save" type="button">Guardar imagen PNG</button><button id="share" class="secondary" type="button">Compartir imagen por WhatsApp</button></div><div class="foot">Los importes vacíos se interpretan como cero. El envío por WhatsApp necesita confirmación del cajero y selección del contacto +57 350 260 3341. Si el celular no permite compartir archivos, se descargará la imagen PNG para adjuntarla manualmente.</div><div id="previewBox" hidden style="margin-top:22px"><h2>Vista previa del comprobante</h2><img id="receiptPreview" alt="Vista previa del recibo de autoarqueo" style="display:block;width:100%;max-width:450px;margin:auto;border:1px solid #ddd;box-shadow:0 4px 12px #0002"></div></section></main><script>
-const $=id=>document.getElementById(id),cat=[['bancolombia','Bancolombia'],['redeban','Redeban'],['nequi','Nequi'],['recogida','Recogida'],['gastos','Gastos'],['facturas','Facturas'],['otros','Otros']],all=[['monedas','Monedas'],['billetes','Billetes'],...cat],money=n=>(n<0?'−':'')+'$ '+Math.abs(Math.round(n)).toLocaleString('es-CO'),v=id=>Number($(id).value||0),vet=new Set(['05','10','12']),business=()=>!$('user').value?'':vet.has($('user').value)?'VET MI REBAÑO':'MERCADÍAS';function field(prefix,k,label){let d=document.createElement('div');d.className='field';let l=document.createElement('label');l.textContent=label;l.htmlFor=prefix+k;let i=document.createElement('input');i.type='number';i.min='0';i.step='1';i.inputMode='numeric';i.placeholder='0';i.id=prefix+k;d.append(l,i);return d}for(const [k,n] of cat)$('pos').append(field('p_',k,n));
-for(const [k,n] of all){if(k==='monedas'||k==='billetes'){$('cash').append(field('c_',k,n))}else{const d=document.createElement('div');d.className='field';const l=document.createElement('label');l.textContent=n;const output=document.createElement('div');output.className='totalreadonly';output.id='c_'+k;output.textContent='$ 0';d.append(l,output);$('cash').append(d)}}
-for(const [k,n] of cat){const opt=document.createElement('option');opt.value=k;opt.textContent=n;$('movtype').append(opt)}
-const movements=[];
-function timestamp(){const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
-$('movtime').value=timestamp();
-function totalFor(k){return movements.filter(m=>m.type===k).reduce((a,m)=>a+m.amount,0)}
-function drawLedger(){const list=$('movementList');list.replaceChildren();$('movcount').textContent=movements.length+' movimiento'+(movements.length===1?'':'s');if(!movements.length){const p=document.createElement('p');p.className='empty';p.textContent='Todavía no has registrado movimientos.';list.append(p)}for(let ix=movements.length-1;ix>=0;ix--){const m=movements[ix];const r=document.createElement('div');r.className='movement';const time=document.createElement('span');time.textContent=m.time;const name=document.createElement('span');name.textContent=cat.find(x=>x[0]===m.type)[1];const amount=document.createElement('strong');amount.textContent=money(m.amount);const del=document.createElement('button');del.type='button';del.textContent='×';del.title='Eliminar movimiento';del.setAttribute('aria-label','Eliminar movimiento '+name.textContent+' '+amount.textContent);del.onclick=()=>{movements.splice(ix,1);drawLedger();render()};r.append(time,name,amount,del);list.append(r)}for(const [k] of cat)$('c_'+k).textContent=money(totalFor(k))}
-function addMovement(){const amount=Number($('movamount').value),time=$('movtime').value,type=$('movtype').value;if(!Number.isSafeInteger(amount)||amount<=0){$('ledgerError').textContent='Ingresa un valor entero mayor que cero.';return}if(!time){$('ledgerError').textContent='Selecciona la hora del movimiento.';return}movements.push({type,amount,time});$('ledgerError').textContent='';$('movamount').value='';$('movtime').value=timestamp();drawLedger();render();$('movamount').focus()}
-$('addmove').onclick=addMovement;
-for(const id of ['movamount','movtime','movtype'])$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addMovement()}});
-$('date').value=new Date().toLocaleDateString('en-CA');function calc(){const base=v('base'),sales=v('sales'),posOther=cat.reduce((s,[k])=>s+v('p_'+k),0),posCash=sales-posOther,physical=v('c_monedas')+v('c_billetes'),evidenced=physical+cat.reduce((s,[k])=>s+totalFor(k),0),expected=base+sales;return {base,sales,posCash,physical,evidenced,expected,diff:evidenced-expected}}function render(){const b=business(),r=calc();$('brand').textContent=b||'AUTOARQUEO';$('biz').textContent=b?'NEGOCIO: '+b:'Selecciona el usuario para identificar el negocio';$('poscash').textContent=money(r.posCash);$('poscash').style.color=r.posCash<0?'#ae2222':'';$('expectedcash').textContent=money(r.posCash+r.base);$('countcash').textContent=money(r.physical);$('expected').textContent=money(r.expected);$('counted').textContent=money(r.evidenced);$('status').className='status'+(r.diff<0?' missing':r.diff>0?' surplus':'');$('status').textContent=(r.diff<0?'FALTANTE':r.diff>0?'SOBRANTE':'CUADRADO')+' · '+money(Math.abs(r.diff));$('advice').textContent=r.diff<0?'Revisa monedas y billetes, medios de pago, recogidas, gastos, facturas o soportes faltantes.':r.diff>0?'Revisa ventas no registradas, duplicados, base inicial y clasificación de medios de pago.':'Sin diferencia general. Verifica igualmente los soportes y valores de cada categoría.';$('error').textContent=''}document.addEventListener('input',render);document.addEventListener('change',render);render();function valid(){if(!$('cashier').value.trim())return 'Ingresa el nombre del cajero.';if(!business())return 'Selecciona el usuario POS.';if(!$('date').value)return 'Selecciona la fecha.';for(const i of document.querySelectorAll('input[type=number]:not(#movamount)')){const n=Number(i.value||0);if(!Number.isSafeInteger(n)||n<0)return 'Los importes deben ser enteros no negativos.'}if(calc().posCash<0)return 'Las formas de pago y salidas del POS superan la venta del día.';return ''}
-function receiptCanvas(){
- const err=valid();if(err){$('error').textContent=err;return null}
- const r=calc(),W=900,M=38,C=450,R=W-M, note=$('note').value.trim();
- const canvas=document.createElement('canvas');canvas.width=W;canvas.height=2050;
- const g=canvas.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,canvas.height);
- let y=67;const ink='#191919',sub='#555';
- const font=(size=22,bold=false)=>`${bold?'700':'400'} ${size}px "Courier New",monospace`;
- function write(str,x,yy,size=22,bold=false,align='left',color=ink){g.font=font(size,bold);g.fillStyle=color;g.textAlign=align;g.textBaseline='alphabetic';g.fillText(String(str),x,yy)}
- function rule(extra=17){g.save();g.strokeStyle='#aaa';g.lineWidth=1.4;g.setLineDash([7,6]);g.beginPath();g.moveTo(M,y);g.lineTo(R,y);g.stroke();g.restore();y+=extra}
- function record(label,value,bold=false){write(label,M,y,21,bold);write(money(value),R,y,23,bold,'right');y+=34}
- function compare(label,left,right){
-   // One common baseline: category name and value are aligned across both columns.
-   write(label.toUpperCase(),M,y,19,false,'left',ink);
-   write(money(left),C-28,y,21,true,'right');
-   write(label.toUpperCase(),C+19,y,19,false,'left',ink);
-   write(money(right),R,y,21,true,'right');
-   y+=42;
- }
- function specialized(leftLabel,leftValue,rightLabel,rightValue){
-   write(leftLabel,M,y,19,false);write(money(leftValue),C-28,y,21,true,'right');
-   write(rightLabel,C+19,y,19,false);write(money(rightValue),R,y,21,true,'right');
-   y+=42;
- }
- write(business(),W/2,y,42,true,'center');y+=41;
- write('AUTOARQUEO DE CAJA',W/2,y,25,true,'center');y+=24;rule(33);
- write('CAJERO',M,y,21);write(': '+$('cashier').value.trim().slice(0,32),235,y,21);y+=29;
- write('USUARIO POS',M,y,21);write(': '+$('user').value,235,y,21);y+=29;
- write('FECHA',M,y,21);write(': '+$('date').value.split('-').reverse().join('/'),235,y,21);y+=39;
- record('BASE INICIAL',r.base);record('VENTA DEL DIA',r.sales);y+=5;rule(30);
- write('SISTEMA POS',C/2,y,26,true,'center');write('CAJERO',(C+W)/2,y,26,true,'center');y+=29;
- write('(VALOR ESPERADO)',C/2,y,18,false,'center',sub);
- write('(VALOR EVIDENCIADO)',(C+W)/2,y,18,false,'center',sub);y+=36;
- // The first two rows are intentionally asymmetrical: POS cash vs cashier's physical cash denominations.
- specialized('EFECTIVO (AUTO)',r.posCash,'MONEDAS',v('c_monedas'));
- write('BILLETES',C+19,y,19);write(money(v('c_billetes')),R,y,21,true,'right');y+=42;
- for(const [key,label] of cat)compare(label,v('p_'+key),totalFor(key));
- y+=3;rule(29);
- record('TOTAL ESPERADO',r.expected,true);record('TOTAL EVIDENCIADO',r.evidenced,true);y+=4;rule(28);
- const label=r.diff<0?'FALTANTE':r.diff>0?'SOBRANTE':'CUADRADO';const color=r.diff<0?'#b92323':r.diff>0?'#a24517':'#176746';
- g.fillStyle='#f3f3f3';g.fillRect(M,y-19,W-M*2,110);
- write(label,W/2,y+17,30,true,'center',color);
- write(money(Math.abs(r.diff)),W/2,y+68,48,true,'center',color);
- y+=116;rule(27);
- write('DETALLE DE CALCULO',M,y,23,true);y+=38;
- record('Base inicial',r.base);record('Venta del dia',r.sales);
- record('Total esperado (Base + Venta)',r.expected,true);
- record('Total evidenciado',r.evidenced,true);
- g.fillStyle='#f1f1f1';g.fillRect(M-4,y-24,W-2*M+8,34);
- record('Diferencia',r.diff,true);
- if(note){y+=5;rule(27);write('OBSERVACION - OTROS',M,y,20,true);y+=30;g.font=font(19);const maxWidth=W-2*M;let line='';for(const word of note.split(/\s+/)){if(g.measureText(line+' '+word).width>maxWidth&&line){write(line,M,y,19);y+=27;line=word}else line+=(line?' ':'')+word}if(line){write(line,M,y,19);y+=25}}
- y+=8;rule(27);
- const advice=r.diff<0?'Revisar efectivo, pagos y salidas.':r.diff>0?'Revisar ventas, duplicados y base.':'Sin diferencia global.';
- write(advice,W/2,y,19,false,'center',sub);y+=37;
- write(business()+' | Autoarqueo Digital',W/2,y,20,true,'center');y+=29;
- write('Generado: '+new Date().toLocaleString('es-CO'),W/2,y,18,false,'center',sub);y+=40;
- const out=document.createElement('canvas');out.width=W;out.height=Math.ceil(y);
- out.getContext('2d').drawImage(canvas,0,0);return out;
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<title>Reporte de movimientos</title>
+<style>
+:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+.app{max-width:520px;margin:0 auto;min-height:100vh;padding:16px 16px 40px}
+h1{font-size:22px;margin:0}
+.muted{color:var(--gris);font-size:14px}
+.card{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:18px;margin-top:14px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,select{width:100%;font:inherit;padding:13px 14px;border:1.5px solid var(--borde);border-radius:12px;background:#fff;color:var(--texto)}
+input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #16653422}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;cursor:pointer;background:var(--verde);color:#fff}
+.btn:disabled{opacity:.55}
+.btn.sec{background:#fff;color:var(--verde);border:1.5px solid var(--borde)}
+.btn.grande{font-size:19px;padding:20px;border-radius:18px;box-shadow:0 6px 18px #14532d33}
+.link{background:none;border:0;color:var(--gris);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.error{color:var(--rojo);font-size:14px;margin-top:10px;min-height:18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:10px 14px;font:inherit;font-size:15px;cursor:pointer;color:var(--texto)}
+.chip.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.valor{font-size:26px;font-weight:700;text-align:right}
+.item{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #eef2ef}
+.item:first-child{border-top:0}
+.item b{display:block}
+.item .v{font-weight:700;white-space:nowrap}
+.anulado{text-decoration:line-through;opacity:.5}
+.tot{display:flex;justify-content:space-between;padding:6px 0;font-size:15px}
+.tot.final{border-top:1.5px solid var(--borde);margin-top:6px;padding-top:10px;font-weight:700}
+.overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:#fff;width:100%;max-width:520px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
+.resumen{background:var(--claro);border-radius:14px;padding:14px;margin-top:6px}
+.resumen div{display:flex;justify-content:space-between;padding:4px 0;gap:10px}
+.resumen span{color:var(--gris)}
+.fila{display:flex;gap:10px;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:13px 18px;border-radius:12px;font-weight:600;z-index:20;box-shadow:0 8px 24px #0003;max-width:90%}
+.hidden{display:none!important}
+.logo{width:54px;height:54px;border-radius:16px;background:var(--verde);color:#fff;display:grid;place-items:center;font-size:26px;margin:30px auto 10px}
+.centro{text-align:center}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- LOGIN -->
+  <section id="vLogin" class="hidden">
+    <div class="logo">⇄</div>
+    <h1 class="centro">Reporte de movimientos</h1>
+    <p class="muted centro">Ingresa con tu usuario y los últimos 4 dígitos de tu cédula</p>
+    <form class="card" id="fLogin" autocomplete="off">
+      <label for="lUsuario">Usuario</label>
+      <input id="lUsuario" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <label for="lPin">Clave</label>
+      <input id="lPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
+      <div class="error" id="lErr"></div>
+      <button class="btn" id="lBtn">Ingresar</button>
+    </form>
+  </section>
+
+  <!-- INICIO -->
+  <section id="vInicio" class="hidden">
+    <div class="top">
+      <div><div class="muted">Hola,</div><h1 id="nombre"></h1></div>
+      <button class="link" id="bSalir">Salir</button>
+    </div>
+    <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
+    <div class="card">
+      <div class="top"><b>Mis movimientos de hoy</b><span class="muted" id="hoyFecha"></span></div>
+      <div id="totales" style="margin-top:10px"></div>
+      <div id="lista" style="margin-top:6px"></div>
+    </div>
+  </section>
+</div>
+
+<!-- FORMULARIO -->
+<div class="overlay hidden" id="ovForm">
+  <div class="sheet">
+    <div id="paso1">
+      <div class="top"><h1>Registrar movimiento</h1><button class="link" data-cerrar>Cancelar</button></div>
+      <div id="gEmpresa"><label>Empresa</label><div class="chips" id="cEmpresa"></div></div>
+      <div id="gUsuario"><label for="sUsuario">Usuario</label><select id="sUsuario"></select></div>
+      <label>Tipo de movimiento</label><div class="chips" id="cTipo"></div>
+      <label for="iValor">Valor</label>
+      <input id="iValor" class="valor" inputmode="numeric" placeholder="$ 0">
+      <div id="gReceptor" class="hidden"><label for="sReceptor">¿Quién recibió?</label><select id="sReceptor"></select></div>
+      <div class="error" id="fErr"></div>
+      <button class="btn" id="bContinuar" style="margin-top:8px">Continuar</button>
+    </div>
+    <div id="paso2" class="hidden">
+      <h1>Confirma el movimiento</h1>
+      <p class="muted">La fecha y la hora se registran automáticamente al confirmar.</p>
+      <div class="resumen" id="resumen"></div>
+      <div class="error" id="cErr"></div>
+      <div class="fila"><button class="btn sec" id="bVolver">Corregir</button><button class="btn" id="bConfirmar">Confirmar</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+const $ = id => document.getElementById(id);
+const COP = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+const hora = iso => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const ERRORES = {
+  SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
+  EMPRESA_NO_PERMITIDA: 'No tienes permiso para reportar en esa empresa.',
+  TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
+  VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
+  USUARIO_POS_INVALIDO: 'Selecciona el usuario.',
+  RECEPTOR_REQUERIDO: 'Selecciona quién recibió.'
+};
+function msgError(e) {
+  const m = (e && (e.message || e)) + '';
+  const k = Object.keys(ERRORES).find(k => m.includes(k));
+  return k ? ERRORES[k] : 'No se pudo completar. Revisa tu conexión e intenta de nuevo.';
 }
-function filename(){return 'Autoarqueo_'+(business()==='MERCADÍAS'?'Mercadias':'Vet_Mi_Rebano')+'_Usuario_'+$('user').value+'_'+$('date').value+'.png'}
-function pngBlob(canvas){return new Promise(resolve=>canvas.toBlob(resolve,'image/png'))}
-function download(blob){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=filename();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-$('preview').onclick=()=>{const canvas=receiptCanvas();if(!canvas)return;const image=$('receiptPreview');image.src=canvas.toDataURL('image/png');$('previewBox').hidden=false;$('previewBox').scrollIntoView({behavior:'smooth',block:'start'})};
-$('save').onclick=async()=>{const canvas=receiptCanvas();if(!canvas)return;const blob=await pngBlob(canvas);if(blob)download(blob)};
-$('share').onclick=async()=>{const canvas=receiptCanvas();if(!canvas)return;const blob=await pngBlob(canvas);if(!blob)return;const file=new File([blob],filename(),{type:'image/png'});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Autoarqueo '+business()});return}catch(e){if(e.name==='AbortError')return}}download(blob);$('error').textContent='Imagen descargada. En WhatsApp, selecciona el chat +57 350 260 3341 y adjúntala.'};
-</script></body></html>
+
+let token = store.get('mov_token');
+let cfg = null;
+let sel = {};
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3500); }
+function vista(v) { ['vLogin', 'vInicio'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) {
+    if ((error.message || '').includes('SESION_INVALIDA')) { salir(true); }
+    throw error;
+  }
+  return data;
+}
+
+// ---- Login ----
+$('fLogin').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  $('lErr').textContent = ''; $('lBtn').disabled = true;
+  try {
+    const r = await rpc('mov_login', { p_usuario: $('lUsuario').value, p_pin: $('lPin').value });
+    if (r.error === 'BLOQUEADO') throw new Error(`Demasiados intentos. Espera ${r.minutos} min.`);
+    if (r.error) throw new Error(`Usuario o clave incorrectos.${r.restantes ? ` Te quedan ${r.restantes} intentos.` : ''}`);
+    token = r.token; store.set('mov_token', token); store.set('mov_usuario', $('lUsuario').value.trim());
+    $('lPin').value = '';
+    await iniciar();
+  } catch (e) {
+    $('lErr').textContent = e.message && !e.code ? e.message : msgError(e);
+  } finally { $('lBtn').disabled = false; }
+});
+
+function salir(expirada) {
+  if (token && !expirada) sb.rpc('mov_logout', { p_token: token });
+  token = null; store.del('mov_token');
+  $('ovForm').classList.add('hidden');
+  $('lUsuario').value = store.get('mov_usuario') || '';
+  vista('vLogin');
+  if (expirada) $('lErr').textContent = ERRORES.SESION_INVALIDA;
+}
+$('bSalir').onclick = () => salir(false);
+
+async function iniciar() {
+  if (!token) { salir(false); return; }
+  try {
+    cfg = await rpc('mov_config', { p_token: token });
+    $('nombre').textContent = cfg.nombre;
+    $('hoyFecha').textContent = new Date().toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
+    vista('vInicio');
+    cargarResumen();
+  } catch (e) {
+    if (!token) return;
+    vista('vLogin'); $('lErr').textContent = msgError(e);
+  }
+}
+
+async function cargarResumen() {
+  try {
+    const rows = await rpc('mov_mi_resumen', { p_token: token });
+    if (!rows.length) { $('lista').innerHTML = '<p class="muted">Aún no has registrado movimientos hoy.</p>'; $('totales').innerHTML = ''; return; }
+    const porTipo = {};
+    let total = 0;
+    rows.filter(r => !r.anulado).forEach(r => { porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor); total += Number(r.valor); });
+    $('totales').innerHTML = Object.entries(porTipo).map(([t, v]) => `<div class="tot"><span>${esc(t)}</span><span>${COP(v)}</span></div>`).join('')
+      + `<div class="tot final"><span>Total (${rows.filter(r => !r.anulado).length})</span><span>${COP(total)}</span></div>`;
+    $('lista').innerHTML = rows.map(r => `
+      <div class="item ${r.anulado ? 'anulado' : ''}">
+        <div><b>${esc(r.tipo)}</b><span class="muted">${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.anulado ? ' · anulado' : ''}</span></div>
+        <div class="v">${COP(r.valor)}</div>
+      </div>`).join('');
+  } catch (e) { $('lista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
+}
+
+// ---- Formulario ----
+function chips(cont, items, key, onPick) {
+  $(cont).innerHTML = items.map(i => `<button type="button" class="chip ${sel[key] === i.id ? 'on' : ''}" data-id="${i.id}">${esc(i.nombre)}</button>`).join('');
+  $(cont).querySelectorAll('.chip').forEach(b => b.onclick = () => { sel[key] = b.dataset.id; chips(cont, items, key, onPick); onPick && onPick(); });
+}
+function empresaSel() { return cfg.empresas.find(e => e.id === sel.empresa); }
+function tipoSel() { return cfg.tipos.find(t => t.id === sel.tipo); }
+
+function pintarUsuarios() {
+  const emp = empresaSel();
+  const us = emp ? emp.usuarios : [];
+  $('gUsuario').classList.toggle('hidden', !emp || !us.length);
+  $('sUsuario').innerHTML = '<option value="">Selecciona…</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
+}
+function pintarReceptor() {
+  const t = tipoSel();
+  $('gReceptor').classList.toggle('hidden', !(t && t.requiere_receptor));
+}
+
+$('bRegistrar').onclick = async () => {
+  try { cfg = await rpc('mov_config', { p_token: token }); } catch (e) { if (token) toast(msgError(e)); return; }
+  if (!cfg.empresas.length) { toast('No tienes empresas asignadas. Avísale al administrador.'); return; }
+  if (!cfg.tipos.length) { toast('No hay tipos de movimiento habilitados.'); return; }
+  sel = { empresa: cfg.empresas.length === 1 ? cfg.empresas[0].id : null, tipo: null };
+  $('gEmpresa').classList.toggle('hidden', cfg.empresas.length === 1);
+  chips('cEmpresa', cfg.empresas, 'empresa', pintarUsuarios);
+  chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
+  pintarUsuarios(); pintarReceptor();
+  $('sReceptor').innerHTML = '<option value="">Selecciona…</option>' + cfg.receptores.map(r => `<option value="${r.id}">${esc(r.nombre)}</option>`).join('');
+  $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = '';
+  $('paso1').classList.remove('hidden'); $('paso2').classList.add('hidden');
+  $('ovForm').classList.remove('hidden');
+};
+document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => $('ovForm').classList.add('hidden'));
+
+$('iValor').addEventListener('input', e => {
+  const d = e.target.value.replace(/\D/g, '').slice(0, 12);
+  e.target.value = d ? COP(d) : '';
+});
+const valorNum = () => Number($('iValor').value.replace(/\D/g, '')) || 0;
+
+$('bContinuar').onclick = () => {
+  const emp = empresaSel(), t = tipoSel();
+  let err = '';
+  if (!emp) err = 'Selecciona la empresa.';
+  else if (emp.usuarios.length && !$('sUsuario').value) err = 'Selecciona el usuario.';
+  else if (!t) err = 'Selecciona el tipo de movimiento.';
+  else if (valorNum() <= 0) err = 'Escribe el valor.';
+  else if (t.requiere_receptor && !$('sReceptor').value) err = 'Selecciona quién recibió.';
+  $('fErr').textContent = err;
+  if (err) return;
+  const filas = [
+    ['Empresa', emp.nombre],
+    emp.usuarios.length ? ['Usuario', $('sUsuario').selectedOptions[0].text] : null,
+    ['Tipo', t.nombre],
+    ['Valor', COP(valorNum())],
+    t.requiere_receptor ? ['Recibió', $('sReceptor').selectedOptions[0].text] : null,
+    ['Reporta', cfg.nombre]
+  ].filter(Boolean);
+  $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
+  $('paso1').classList.add('hidden'); $('paso2').classList.remove('hidden');
+};
+$('bVolver').onclick = () => { $('paso2').classList.add('hidden'); $('paso1').classList.remove('hidden'); };
+
+$('bConfirmar').onclick = async () => {
+  const b = $('bConfirmar'); b.disabled = true; $('cErr').textContent = '';
+  try {
+    const t = tipoSel();
+    const r = await rpc('mov_registrar', {
+      p_token: token, p_empresa: sel.empresa, p_usuario_pos: $('sUsuario').value || null,
+      p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.requiere_receptor ? $('sReceptor').value : null
+    });
+    $('ovForm').classList.add('hidden');
+    toast(`✓ Movimiento registrado a las ${hora(r.creado)}`);
+    cargarResumen();
+  } catch (e) { if (token) $('cErr').textContent = msgError(e); }
+  finally { b.disabled = false; }
+};
+
+// ---- Arranque ----
+if (token) iniciar(); else salir(false);
+</script>
+</body>
+</html>

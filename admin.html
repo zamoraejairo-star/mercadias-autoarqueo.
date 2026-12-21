@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<title>Panel de movimientos · Administrador</title>
+<style>
+:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px}
+.app{max-width:1150px;margin:0 auto;padding:16px 14px 50px}
+h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 10px}
+.muted{color:var(--gris);font-size:13px}
+.card{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:16px;margin-top:14px}
+label{display:block;font-weight:600;font-size:13px;margin:10px 0 5px}
+input,select{font:inherit;padding:10px 12px;border:1.5px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto);width:100%}
+input[type=checkbox]{width:auto;transform:scale(1.25)}
+.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--verde);color:#fff;white-space:nowrap}
+.btn.sec{background:#fff;color:var(--verde);border:1.5px solid var(--borde)}
+.btn.peq{padding:6px 10px;font-size:13px}
+.btn.rojo{background:#fff;color:var(--rojo);border:1.5px solid #f4c7c3}
+.btn:disabled{opacity:.55}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin-top:14px;overflow:auto}
+.tab{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--texto);white-space:nowrap}
+.tab.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--texto)}
+.chip.on{background:var(--claro);border-color:var(--verde2);color:var(--verde);font-weight:700}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.kpi{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:14px}
+.kpi .n{font-size:22px;font-weight:800;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:780px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--gris);font-weight:600;padding:8px 6px;border-bottom:1.5px solid var(--borde);white-space:nowrap}
+td{padding:9px 6px;border-bottom:1px solid #eef2ef;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.anulado td{opacity:.45;text-decoration:line-through}
+tr.anulado td.acc{text-decoration:none;opacity:1}
+.scroll{overflow:auto}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.error{color:var(--rojo);font-size:13px;min-height:16px;margin-top:8px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ef;color:var(--gris);font-weight:600}
+.badge.ok{background:var(--claro);color:var(--verde)}
+.overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:10;padding:14px}
+.modal{background:#fff;width:100%;max-width:460px;max-height:92vh;overflow:auto;border-radius:16px;padding:20px}
+.fila{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.check{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:20}
+.hidden{display:none!important}
+.login{max-width:380px;margin:60px auto}
+.bar{height:8px;border-radius:5px;background:var(--verde2);min-width:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- LOGIN -->
+<section id="vLogin" class="hidden login">
+  <h1>Panel administrativo</h1>
+  <p class="muted">Reporte de movimientos · ingresa con tu cuenta de administrador</p>
+  <form class="card" id="fLogin">
+    <label for="aEmail">Correo</label><input id="aEmail" type="email" autocomplete="username" required>
+    <label for="aPass">Contraseña</label><input id="aPass" type="password" autocomplete="current-password" required>
+    <div class="error" id="aErr"></div>
+    <button class="btn" style="width:100%" id="aBtn">Ingresar</button>
+  </form>
+</section>
+
+<!-- PANEL -->
+<section id="vPanel" class="hidden">
+  <div class="top">
+    <div><h1>Movimientos</h1><div class="muted" id="adminEmail"></div></div>
+    <div style="display:flex;gap:8px"><button class="btn sec" id="bRefrescar">↻ Actualizar</button><button class="btn sec" id="bSalir">Salir</button></div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" data-tab="hoy">Hoy</button>
+    <button class="tab" data-tab="hist">Histórico</button>
+    <button class="tab" data-tab="conf">Configuración</button>
+  </div>
+
+  <!-- HOY -->
+  <div id="tHoy">
+    <div class="card"><div class="top"><b id="hoyTitulo">Hoy</b><span class="muted" id="hoyAct"></span></div>
+      <div class="chips" id="hoyEmpresas" style="margin-top:10px"></div></div>
+    <div id="hoyContenido"></div>
+  </div>
+
+  <!-- HISTÓRICO -->
+  <div id="tHist" class="hidden">
+    <div class="card">
+      <div class="filtros">
+        <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
+        <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
+        <div><label for="hEmpresa">Empresa</label><select id="hEmpresa"></select></div>
+        <div><label for="hTipo">Tipo</label><select id="hTipo"></select></div>
+        <div><label for="hRep">Reportante</label><select id="hRep"></select></div>
+        <div style="display:flex;gap:8px"><button class="btn" id="hBuscar">Consultar</button><button class="btn sec" id="hCsv">CSV</button></div>
+      </div>
+    </div>
+    <div id="histContenido"></div>
+  </div>
+
+  <!-- CONFIGURACIÓN -->
+  <div id="tConf" class="hidden">
+    <div class="grid2">
+      <div class="card"><div class="top"><h2>Empleados (reportantes)</h2><button class="btn peq" data-nuevo="empleado">＋ Nuevo</button></div>
+        <p class="muted">La clave de cada empleado son los últimos 4 dígitos de su cédula.</p><div id="lEmpleados"></div></div>
+      <div class="card"><div class="top"><h2>Empresas</h2><button class="btn peq" data-nuevo="empresa">＋ Nueva</button></div><div id="lEmpresas"></div></div>
+      <div class="card"><div class="top"><h2>Usuarios (caja POS)</h2><button class="btn peq" data-nuevo="usuario_pos">＋ Nuevo</button></div>
+        <p class="muted">Se piden al reportar en la empresa a la que pertenecen. Si una empresa no tiene usuarios, no se pregunta.</p><div id="lUsuarios"></div></div>
+      <div class="card"><div class="top"><h2>Tipos de movimiento</h2><button class="btn peq" data-nuevo="tipo">＋ Nuevo</button></div><div id="lTipos"></div></div>
+      <div class="card"><div class="top"><h2>Personas autorizadas para recibir</h2><button class="btn peq" data-nuevo="receptor">＋ Nueva</button></div><div id="lReceptores"></div></div>
+      <div class="card"><h2>Enlace para empleados</h2><p class="muted">Compárteles esta dirección; ahí ingresan con su usuario y clave.</p>
+        <input id="linkEmp" readonly onclick="this.select()"></div>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="overlay hidden" id="ovModal"><div class="modal" id="modal"></div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: 'mov-admin-auth' } });
+const $ = id => document.getElementById(id);
+const COP = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hora = iso => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+const fechaTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const sumar = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+
+let E = null;          // estado de configuración
+let hoyRows = [], histRows = [];
+let hoyEmpresa = '';
+let timer = null;
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3000); }
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) {
+    if ((error.message || '').includes('NO_ADMIN')) throw new Error('Esta cuenta no es administradora del sistema de movimientos.');
+    const m = { CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.' };
+    const k = Object.keys(m).find(k => (error.message || '').includes(k));
+    throw new Error(k ? m[k] : (error.message || 'Error de conexión'));
+  }
+  return data;
+}
+
+// ---- Sesión ----
+$('fLogin').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('aErr').textContent = ''; $('aBtn').disabled = true;
+  const { error } = await sb.auth.signInWithPassword({ email: $('aEmail').value.trim(), password: $('aPass').value });
+  $('aBtn').disabled = false;
+  if (error) { $('aErr').textContent = 'Correo o contraseña incorrectos.'; return; }
+  $('aPass').value = '';
+  entrar();
+});
+$('bSalir').onclick = async () => { await sb.auth.signOut(); clearInterval(timer); mostrar('vLogin'); };
+function mostrar(v) { ['vLogin', 'vPanel'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+
+async function entrar() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) { mostrar('vLogin'); return; }
+  try {
+    E = await rpc('mov_admin_estado');
+  } catch (e) { mostrar('vLogin'); $('aErr').textContent = e.message; await sb.auth.signOut(); return; }
+  $('adminEmail').textContent = data.session.user.email;
+  $('linkEmp').value = location.href.replace(/admin\.html.*$/, '');
+  mostrar('vPanel');
+  if (!$('hDesde').value) { $('hHasta').value = E.hoy; $('hDesde').value = sumar(E.hoy, -29); }
+  pintarConfig(); pintarFiltrosHist();
+  await cargarHoy();
+  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$('tHoy').classList.contains('hidden')) cargarHoy(); }, 60000);
+}
+
+// ---- Tabs ----
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  $('tHoy').classList.toggle('hidden', t.dataset.tab !== 'hoy');
+  $('tHist').classList.toggle('hidden', t.dataset.tab !== 'hist');
+  $('tConf').classList.toggle('hidden', t.dataset.tab !== 'conf');
+  if (t.dataset.tab === 'hist' && !histRows.length) cargarHist();
+});
+$('bRefrescar').onclick = async () => {
+  try { E = await rpc('mov_admin_estado'); pintarConfig(); pintarFiltrosHist(); } catch (e) { toast(e.message); }
+  if (!$('tHist').classList.contains('hidden')) cargarHist(); else cargarHoy();
+};
+
+// ---- Resúmenes ----
+function agrupar(rows, key) {
+  const m = {};
+  rows.forEach(r => { const k = r[key] || '—'; m[k] = m[k] || { n: 0, v: 0 }; m[k].n++; m[k].v += Number(r.valor); });
+  return Object.entries(m).sort((a, b) => b[1].v - a[1].v);
+}
+function tablaGrupo(titulo, grupos) {
+  const max = Math.max(1, ...grupos.map(g => g[1].v));
+  return `<div class="card"><h2>${titulo}</h2>${grupos.length ? `<table><tr><th></th><th class="n">Cant.</th><th class="n">Valor</th></tr>${grupos.map(([k, g]) =>
+    `<tr><td>${esc(k)}<div class="bar" style="width:${(g.v / max * 100).toFixed(1)}%;margin-top:5px"></div></td><td class="n">${g.n}</td><td class="n"><b>${COP(g.v)}</b></td></tr>`).join('')}</table>` : '<p class="muted">Sin datos</p>'}</div>`;
+}
+function tablaDetalle(rows, conFecha) {
+  if (!rows.length) return '<div class="card"><p class="muted">No hay movimientos.</p></div>';
+  return `<div class="card"><h2>Detalle (${rows.length})</h2><div class="scroll"><table>
+    <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió</th><th>Reportante</th><th></th></tr>
+    ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
+      <td>${conFecha ? r.fecha.slice(5) + ' ' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
+      <td class="n"><b>${COP(r.valor)}</b></td><td>${esc(r.receptor || '')}</td><td>${esc(r.reportante)}</td>
+      <td class="acc"><button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
+  </table></div></div>`;
+}
+function kpis(rows) {
+  const v = rows.filter(r => !r.anulado);
+  const total = v.reduce((s, r) => s + Number(r.valor), 0);
+  const tipos = agrupar(v, 'tipo').slice(0, 3);
+  return `<div class="kpis"><div class="kpi"><div class="muted">Movimientos</div><div class="n">${v.length}</div></div>
+    <div class="kpi"><div class="muted">Valor total</div><div class="n">${COP(total)}</div></div>
+    ${tipos.map(([k, g]) => `<div class="kpi"><div class="muted">${esc(k)} (${g.n})</div><div class="n">${COP(g.v)}</div></div>`).join('')}</div>`;
+}
+function enlazarAnular(cont, recargar) {
+  cont.querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
+    const anular = b.dataset.estado === '0';
+    let motivo = null;
+    if (anular) { motivo = prompt('Motivo de la anulación (opcional):'); if (motivo === null) return; }
+    try { await rpc('mov_admin_anular', { p_id: Number(b.dataset.anular), p_anular: anular, p_motivo: motivo }); toast(anular ? 'Movimiento anulado' : 'Movimiento restaurado'); recargar(); }
+    catch (e) { toast(e.message); }
+  });
+}
+
+// ---- Hoy ----
+async function cargarHoy() {
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) { mostrar('vLogin'); return; }
+    const r = await rpc('mov_admin_estado'); E.hoy = r.hoy;
+    hoyRows = await rpc('mov_admin_movimientos', { p_desde: E.hoy, p_hasta: E.hoy });
+    $('hoyTitulo').textContent = 'Hoy · ' + fechaTxt(E.hoy);
+    $('hoyAct').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+    pintarHoy();
+  } catch (e) { $('hoyContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+}
+function pintarHoy() {
+  $('hoyEmpresas').innerHTML = [{ id: '', nombre: 'Todas' }, ...E.empresas].map(e => `<button class="chip ${hoyEmpresa === e.id ? 'on' : ''}" data-e="${e.id}">${esc(e.nombre)}</button>`).join('');
+  $('hoyEmpresas').querySelectorAll('.chip').forEach(c => c.onclick = () => { hoyEmpresa = c.dataset.e; pintarHoy(); });
+  const rows = hoyRows.filter(r => !hoyEmpresa || r.empresa_id === hoyEmpresa);
+  const v = rows.filter(r => !r.anulado);
+  $('hoyContenido').innerHTML = kpis(rows) + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}
+    ${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}${tablaGrupo('Recogidas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}</div>` + tablaDetalle(rows, false);
+  enlazarAnular($('hoyContenido'), cargarHoy);
+}
+
+// ---- Histórico ----
+function opciones(sel, items, todos) {
+  const cur = $(sel).value;
+  $(sel).innerHTML = `<option value="">${todos}</option>` + items.map(i => `<option value="${i.id}">${esc(i.nombre)}</option>`).join('');
+  $(sel).value = cur;
+}
+function pintarFiltrosHist() {
+  opciones('hEmpresa', E.empresas, 'Todas');
+  opciones('hTipo', E.tipos, 'Todos');
+  opciones('hRep', E.empleados, 'Todos');
+}
+async function cargarHist() {
+  if ($('hDesde').value > $('hHasta').value) { toast('La fecha inicial es mayor que la final'); return; }
+  $('histContenido').innerHTML = '<div class="card muted">Cargando…</div>';
+  try { histRows = await rpc('mov_admin_movimientos', { p_desde: $('hDesde').value, p_hasta: $('hHasta').value }); pintarHist(); }
+  catch (e) { $('histContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+}
+function filtradosHist() {
+  return histRows.filter(r => (!$('hEmpresa').value || r.empresa_id === $('hEmpresa').value)
+    && (!$('hTipo').value || r.tipo_id === $('hTipo').value) && (!$('hRep').value || r.reportante_id === $('hRep').value));
+}
+function pintarHist() {
+  const rows = filtradosHist(), v = rows.filter(r => !r.anulado);
+  const dias = {};
+  v.forEach(r => { dias[r.fecha] = dias[r.fecha] || { n: 0, v: 0, t: {} }; dias[r.fecha].n++; dias[r.fecha].v += Number(r.valor); dias[r.fecha].t[r.tipo] = (dias[r.fecha].t[r.tipo] || 0) + Number(r.valor); });
+  const tipos = [...new Set(v.map(r => r.tipo))];
+  const porDia = `<div class="card"><h2>Por día</h2><div class="scroll"><table><tr><th>Fecha</th>${tipos.map(t => `<th class="n">${esc(t)}</th>`).join('')}<th class="n">Cant.</th><th class="n">Total</th></tr>
+    ${Object.keys(dias).sort().reverse().map(d => `<tr><td>${fechaTxt(d)}</td>${tipos.map(t => `<td class="n">${dias[d].t[t] ? COP(dias[d].t[t]) : ''}</td>`).join('')}<td class="n">${dias[d].n}</td><td class="n"><b>${COP(dias[d].v)}</b></td></tr>`).join('') || '<tr><td class="muted">Sin datos</td></tr>'}
+  </table></div></div>`;
+  $('histContenido').innerHTML = kpis(rows) + porDia + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}
+    ${tablaGrupo('Por empresa', agrupar(v, 'empresa'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}</div>` + tablaDetalle(rows, true);
+  enlazarAnular($('histContenido'), cargarHist);
+}
+$('hBuscar').onclick = cargarHist;
+['hEmpresa', 'hTipo', 'hRep'].forEach(id => $(id).onchange = () => histRows.length && pintarHist());
+$('hCsv').onclick = () => {
+  const rows = filtradosHist();
+  if (!rows.length) { toast('No hay datos para exportar'); return; }
+  const cab = ['Fecha', 'Hora', 'Empresa', 'Usuario', 'Tipo', 'Valor', 'Recibió', 'Reportante', 'Anulado', 'Motivo anulación'];
+  const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+  const csv = [cab, ...rows.map(r => [r.fecha, hora(r.creado), r.empresa, r.usuario, r.tipo, r.valor, r.receptor, r.reportante, r.anulado ? 'Sí' : 'No', r.anulado_motivo])]
+    .map(l => l.map(q).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `movimientos_${$('hDesde').value}_a_${$('hHasta').value}.csv`; a.click();
+};
+
+// ---- Configuración ----
+const nomEmpresa = id => (E.empresas.find(e => e.id === id) || {}).nombre || '—';
+function fila(nombre, sub, activo, ent, id) {
+  return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
+    <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
+}
+function pintarConfig() {
+  const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
+  $('lEmpleados').innerHTML = t(E.empleados.map(e => fila(e.nombre, `Usuario: <b>${esc(e.usuario)}</b> · CC ••${esc(e.cedula.slice(-4))} · ${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'}`, e.activo, 'empleado', e.id)), 'Aún no hay empleados.');
+  $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
+  $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
+  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, x.requiere_receptor ? 'Pide quién recibió' : '', x.activo, 'tipo', x.id)), 'Sin tipos.');
+  $('lReceptores').innerHTML = t(E.receptores.map(x => fila(x.nombre, '', x.activo, 'receptor', x.id)), 'Sin personas autorizadas.');
+  document.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => abrir(b.dataset.editar, b.dataset.id));
+}
+document.querySelectorAll('[data-nuevo]').forEach(b => b.onclick = () => abrir(b.dataset.nuevo, null));
+
+const TITULOS = { empleado: 'empleado', empresa: 'empresa', usuario_pos: 'usuario POS', tipo: 'tipo de movimiento', receptor: 'persona autorizada' };
+const LISTA = { empleado: 'empleados', empresa: 'empresas', usuario_pos: 'usuarios_pos', tipo: 'tipos', receptor: 'receptores' };
+function abrir(ent, id) {
+  const r = id ? E[LISTA[ent]].find(x => x.id === id) : {};
+  const activo = ent === 'empresa' ? (r.activa ?? true) : (r.activo ?? true);
+  let h = `<h2>${id ? 'Editar' : 'Nuevo'} ${TITULOS[ent]}</h2>
+    <label for="mNombre">Nombre</label><input id="mNombre" value="${esc(r.nombre || '')}">`;
+  if (ent === 'empleado') {
+    h += `<label for="mUsuario">Usuario para ingresar</label><input id="mUsuario" autocapitalize="none" value="${esc(r.usuario || '')}" placeholder="ej. maria">
+      <label for="mCedula">Cédula</label><input id="mCedula" inputmode="numeric" value="${esc(r.cedula || '')}">
+      <div class="muted" style="margin-top:4px">Su clave será los últimos 4 dígitos.</div>
+      <label>Puede reportar en</label>${E.empresas.map(e => `<label class="check" style="margin-top:6px"><input type="checkbox" class="mEmp" value="${e.id}" ${(r.empresas || (E.empresas.length === 1 ? [e.id] : [])).includes(e.id) ? 'checked' : ''}> ${esc(e.nombre)}</label>`).join('')}`;
+  }
+  if (ent === 'usuario_pos') {
+    h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
+  }
+  if (['empresa', 'usuario_pos', 'tipo'].includes(ent)) {
+    h += `<label for="mOrden">Orden en la lista</label><input id="mOrden" type="number" value="${r.orden ?? 0}">`;
+  }
+  if (ent === 'tipo') {
+    h += `<label class="check"><input type="checkbox" id="mReceptor" ${r.requiere_receptor ? 'checked' : ''}> Pedir quién recibió (como en "Recogida")</label>`;
+  }
+  h += `<label class="check"><input type="checkbox" id="mActivo" ${activo ? 'checked' : ''}> Habilitado</label>
+    <div class="error" id="mErr"></div>
+    <div class="fila"><button class="btn sec" id="mCancelar">Cancelar</button><button class="btn" id="mGuardar">Guardar</button></div>`;
+  $('modal').innerHTML = h; $('ovModal').classList.remove('hidden'); $('mNombre').focus();
+  $('mCancelar').onclick = () => $('ovModal').classList.add('hidden');
+  $('mGuardar').onclick = async () => {
+    const p = { id: id || '', nombre: $('mNombre').value.trim() };
+    if (!p.nombre) { $('mErr').textContent = 'Escribe el nombre.'; return; }
+    p[ent === 'empresa' ? 'activa' : 'activo'] = $('mActivo').checked;
+    if ($('mOrden')) p.orden = Number($('mOrden').value) || 0;
+    if (ent === 'tipo') p.requiere_receptor = $('mReceptor').checked;
+    if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
+    if (ent === 'empleado') {
+      p.usuario = $('mUsuario').value.trim().toLowerCase(); p.cedula = $('mCedula').value.replace(/\D/g, '');
+      p.empresas = [...document.querySelectorAll('.mEmp:checked')].map(c => c.value);
+      if (!p.usuario) { $('mErr').textContent = 'Escribe el usuario.'; return; }
+      if (p.cedula.length < 4) { $('mErr').textContent = 'La cédula debe tener al menos 4 dígitos.'; return; }
+      if (!p.empresas.length) { $('mErr').textContent = 'Marca al menos una empresa.'; return; }
+    }
+    $('mGuardar').disabled = true;
+    try {
+      await rpc('mov_admin_guardar', { p_entidad: ent, p });
+      E = await rpc('mov_admin_estado'); pintarConfig(); pintarFiltrosHist();
+      $('ovModal').classList.add('hidden'); toast('Guardado');
+    } catch (e) { $('mErr').textContent = e.message; $('mGuardar').disabled = false; }
+  };
+}
+
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') mostrar('vLogin'); });
+entrar();
+</script>
+</body>
+</html>
