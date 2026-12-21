@@ -6,26 +6,29 @@
 <meta name="theme-color" content="#14532d">
 <title>Reporte de movimientos</title>
 <style>
-:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4}
+:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4;--ambar:#b54708;--ambarc:#fffaeb}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
 .app{max-width:520px;margin:0 auto;min-height:100vh;padding:16px 16px 40px}
-h1{font-size:22px;margin:0}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:0}
 .muted{color:var(--gris);font-size:14px}
 .card{background:#fff;border:1px solid var(--borde);border-radius:16px;padding:18px;margin-top:14px}
-label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 8px}
 input,select{width:100%;font:inherit;padding:13px 14px;border:1.5px solid var(--borde);border-radius:12px;background:#fff;color:var(--texto)}
-input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #16653422}
+input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #16653422}
 .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:inherit;font-weight:700;cursor:pointer;background:var(--verde);color:#fff}
 .btn:disabled{opacity:.55}
 .btn.sec{background:#fff;color:var(--verde);border:1.5px solid var(--borde)}
+.btn.peq{display:inline-block;width:auto;padding:8px 14px;font-size:14px;border-radius:10px}
 .btn.grande{font-size:19px;padding:20px;border-radius:18px;box-shadow:0 6px 18px #14532d33}
 .link{background:none;border:0;color:var(--gris);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .error{color:var(--rojo);font-size:14px;margin-top:10px;min-height:18px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:10px 14px;font:inherit;font-size:15px;cursor:pointer;color:var(--texto)}
+.chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:11px 15px;font:inherit;font-size:15px;cursor:pointer;color:var(--texto)}
 .chip.on{background:var(--verde);border-color:var(--verde);color:#fff}
+.chips.filtro .chip{padding:8px 13px;font-size:14px}
+.chips.filtro .chip.on{background:var(--claro);color:var(--verde);border-color:var(--verde2);font-weight:700}
 .valor{font-size:26px;font-weight:700;text-align:right}
 .item{display:flex;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid #eef2ef}
 .item:first-child{border-top:0}
@@ -34,6 +37,7 @@ input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 
 .anulado{text-decoration:line-through;opacity:.5}
 .tot{display:flex;justify-content:space-between;padding:6px 0;font-size:15px}
 .tot.final{border-top:1.5px solid var(--borde);margin-top:6px;padding-top:10px;font-weight:700}
+.sub{font-size:13px;font-weight:700;color:var(--gris);text-transform:uppercase;letter-spacing:.03em;margin:16px 0 4px}
 .overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{background:#fff;width:100%;max-width:520px;max-height:94vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
 .resumen{background:var(--claro);border-radius:14px;padding:14px;margin-top:6px}
@@ -41,9 +45,20 @@ input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 
 .resumen span{color:var(--gris)}
 .fila{display:flex;gap:10px;margin-top:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:13px 18px;border-radius:12px;font-weight:600;z-index:20;box-shadow:0 8px 24px #0003;max-width:90%}
+.badge{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;font-weight:700;background:#eef2ef;color:var(--gris)}
+.badge.pendiente{background:var(--ambarc);color:var(--ambar)}
+.badge.aprobada{background:var(--claro);color:var(--verde)}
+.badge.rechazada{background:#fef3f2;color:var(--rojo)}
+.aviso{background:var(--ambarc);color:var(--ambar);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin-top:10px}
 .hidden{display:none!important}
 .logo{width:54px;height:54px;border-radius:16px;background:var(--verde);color:#fff;display:grid;place-items:center;font-size:26px;margin:30px auto 10px}
 .centro{text-align:center}
+.badge.por_verificar{background:var(--ambarc);color:var(--ambar)}.badge.confirmado{background:var(--claro);color:var(--verde)}
+.foto-box{border:2px dashed var(--borde);border-radius:14px;padding:16px;text-align:center;cursor:pointer;color:var(--gris);font-weight:600;display:block}
+.foto-box img{max-width:100%;max-height:220px;border-radius:10px;display:block;margin:0 auto 8px}
+.pend{background:var(--ambarc);border:1px solid #fedf89}
+.datos{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media print{body{display:none!important}}
 </style>
 </head>
 <body>
@@ -71,25 +86,46 @@ input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 
       <button class="link" id="bSalir">Salir</button>
     </div>
     <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
+
+    <div class="card pend hidden" id="cardConfirmar">
+      <h2>Por confirmar que recibiste</h2>
+      <p class="muted" style="margin:6px 0 0">Te reportaron estas entregas. Confirma solo si de verdad recibiste el dinero.</p>
+      <div id="listaConfirmar" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card datos">
+      <div class="top"><h2>Movimientos de hoy</h2><button class="link" id="bActualizar">↻ Actualizar</button></div>
+      <div class="muted" id="hoyFecha" style="margin-top:2px"></div>
+      <div class="chips filtro" id="fUsuarios" style="margin-top:12px"></div>
+      <div id="hoyResumen"></div>
+    </div>
+
     <div class="card">
-      <div class="top"><b>Mis movimientos de hoy</b><span class="muted" id="hoyFecha"></span></div>
-      <div id="totales" style="margin-top:10px"></div>
-      <div id="lista" style="margin-top:6px"></div>
+      <div class="top"><h2>Ver otro día</h2><button class="btn sec peq" id="bSolicitar">Solicitar</button></div>
+      <p class="muted" style="margin:6px 0 0">Pide autorización indicando la fecha y el usuario. Cuando la autoricen, podrás verlo por tiempo limitado.</p>
+      <div id="misSolicitudes" style="margin-top:6px"></div>
     </div>
   </section>
 </div>
 
-<!-- FORMULARIO -->
+<!-- FORMULARIO REGISTRAR -->
 <div class="overlay hidden" id="ovForm">
   <div class="sheet">
     <div id="paso1">
-      <div class="top"><h1>Registrar movimiento</h1><button class="link" data-cerrar>Cancelar</button></div>
+      <div class="top"><h1>Registrar movimiento</h1><button class="link" data-cerrar="ovForm">Cancelar</button></div>
       <div id="gEmpresa"><label>Empresa</label><div class="chips" id="cEmpresa"></div></div>
-      <div id="gUsuario"><label for="sUsuario">Usuario</label><select id="sUsuario"></select></div>
+      <div id="gUsuario"><label>Usuario</label><div class="chips" id="cUsuario"></div></div>
       <label>Tipo de movimiento</label><div class="chips" id="cTipo"></div>
       <label for="iValor">Valor</label>
       <input id="iValor" class="valor" inputmode="numeric" placeholder="$ 0">
-      <div id="gReceptor" class="hidden"><label for="sReceptor">¿Quién recibió?</label><select id="sReceptor"></select></div>
+      <div id="gReceptor" class="hidden"><label>¿Quién recibió?</label><div class="chips" id="cReceptor"></div>
+        <div class="muted" style="margin-top:6px">Quedará por verificar hasta que esa persona confirme.</div></div>
+      <div id="gProveedor" class="hidden"><label>Empresa que cobra</label>
+        <input id="iBuscarProv" placeholder="Buscar…" class="hidden" style="margin-bottom:8px">
+        <div class="chips" id="cProveedor"></div></div>
+      <div id="gFoto" class="hidden"><label id="lFoto">Foto del soporte</label>
+        <label class="foto-box" for="iFoto" id="fotoBox"><span id="fotoTxt">📷 Tomar o elegir foto</span></label>
+        <input id="iFoto" type="file" accept="image/*" capture="environment" class="hidden"></div>
       <div class="error" id="fErr"></div>
       <button class="btn" id="bContinuar" style="margin-top:8px">Continuar</button>
     </div>
@@ -103,6 +139,28 @@ input:focus,select:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 
   </div>
 </div>
 
+<!-- FORMULARIO SOLICITUD -->
+<div class="overlay hidden" id="ovSol">
+  <div class="sheet">
+    <div class="top"><h1>Solicitar ver otro día</h1><button class="link" data-cerrar="ovSol">Cancelar</button></div>
+    <div id="sgEmpresa"><label>Empresa</label><div class="chips" id="sEmpresa"></div></div>
+    <div id="sgUsuario"><label>Usuario</label><div class="chips" id="sUsuario"></div></div>
+    <label for="sFecha">Fecha</label><input id="sFecha" type="date">
+    <label for="sMotivo">Motivo (opcional)</label><input id="sMotivo" maxlength="200" placeholder="ej. revisar arqueo">
+    <div class="error" id="sErr"></div>
+    <button class="btn" id="bEnviarSol" style="margin-top:8px">Enviar solicitud</button>
+  </div>
+</div>
+
+<!-- VER DÍA AUTORIZADO -->
+<div class="overlay hidden" id="ovDia">
+  <div class="sheet datos">
+    <div class="top"><h1 id="diaTitulo"></h1><button class="link" data-cerrar="ovDia">Cerrar</button></div>
+    <div class="aviso" id="diaVence"></div>
+    <div id="diaResumen"></div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -113,6 +171,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSe
 const $ = id => document.getElementById(id);
 const COP = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO');
 const hora = iso => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+const fechaTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
@@ -121,11 +180,18 @@ const store = {
 };
 const ERRORES = {
   SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
-  EMPRESA_NO_PERMITIDA: 'No tienes permiso para reportar en esa empresa.',
+  EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
-  USUARIO_POS_INVALIDO: 'Selecciona el usuario.',
-  RECEPTOR_REQUERIDO: 'Selecciona quién recibió.'
+  USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
+  RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
+  ACCESO_VENCIDO: 'Ese acceso ya venció o no está autorizado.',
+  FECHA_INVALIDA: 'La fecha debe ser anterior a hoy.',
+  PROVEEDOR_REQUERIDO: 'Selecciona la empresa que cobra.',
+  FOTO_REQUERIDA: 'Este tipo de movimiento necesita foto.',
+  FOTO_INVALIDA: 'La foto no se subió bien. Tómala de nuevo.',
+  NO_PENDIENTE: 'Ese movimiento ya fue confirmado o no te corresponde.',
+  DEMASIADAS_SOLICITUDES: 'Ya tienes 5 solicitudes pendientes. Espera a que las respondan.'
 };
 function msgError(e) {
   const m = (e && (e.message || e)) + '';
@@ -133,19 +199,18 @@ function msgError(e) {
   return k ? ERRORES[k] : 'No se pudo completar. Revisa tu conexión e intenta de nuevo.';
 }
 
+const VERIF = { por_verificar: 'Por verificar', confirmado: 'Recibido confirmado', rechazado: 'No confirmado' };
 let token = store.get('mov_token');
-let cfg = null;
-let sel = {};
+let cfg = null, sel = {}, hoyFilas = [], filtroUsuario = '';
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3500); }
 function vista(v) { ['vLogin', 'vInicio'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => $(b.dataset.cerrar).classList.add('hidden'));
+document.addEventListener('contextmenu', e => { if (e.target.closest('.datos')) e.preventDefault(); });
 
 async function rpc(fn, args) {
   const { data, error } = await sb.rpc(fn, args);
-  if (error) {
-    if ((error.message || '').includes('SESION_INVALIDA')) { salir(true); }
-    throw error;
-  }
+  if (error) { if ((error.message || '').includes('SESION_INVALIDA')) salir(true); throw error; }
   return data;
 }
 
@@ -160,15 +225,14 @@ $('fLogin').addEventListener('submit', async ev => {
     token = r.token; store.set('mov_token', token); store.set('mov_usuario', $('lUsuario').value.trim());
     $('lPin').value = '';
     await iniciar();
-  } catch (e) {
-    $('lErr').textContent = e.message && !e.code ? e.message : msgError(e);
-  } finally { $('lBtn').disabled = false; }
+  } catch (e) { $('lErr').textContent = e.message && !e.code ? e.message : msgError(e); }
+  finally { $('lBtn').disabled = false; }
 });
 
 function salir(expirada) {
   if (token && !expirada) sb.rpc('mov_logout', { p_token: token });
   token = null; store.del('mov_token');
-  $('ovForm').classList.add('hidden');
+  ['ovForm', 'ovSol', 'ovDia'].forEach(x => $(x).classList.add('hidden'));
   $('lUsuario').value = store.get('mov_usuario') || '';
   vista('vLogin');
   if (expirada) $('lErr').textContent = ERRORES.SESION_INVALIDA;
@@ -180,113 +244,244 @@ async function iniciar() {
   try {
     cfg = await rpc('mov_config', { p_token: token });
     $('nombre').textContent = cfg.nombre;
-    $('hoyFecha').textContent = new Date().toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'America/Bogota' });
+    $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio');
-    cargarResumen();
-  } catch (e) {
-    if (!token) return;
-    vista('vLogin'); $('lErr').textContent = msgError(e);
-  }
+    cargarHoy(); cargarSolicitudes(); cargarConfirmar();
+  } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
+// Empresas donde puede reportar: sin usuarios POS, o con al menos uno permitido
+const empresasReporte = () => cfg.empresas.filter(e => !e.requiere_usuario || e.usuarios.length);
+const multiEmpresa = () => empresasReporte().length > 1;
 
-async function cargarResumen() {
+// ---- Resumen (hoy y días autorizados) ----
+function resumenHTML(filas) {
+  const v = filas.filter(r => !r.anulado);
+  if (!filas.length) return '<p class="muted">No hay movimientos.</p>';
+  const porTipo = {}; let total = 0;
+  v.forEach(r => { porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor); total += Number(r.valor); });
+  return `<div class="sub">Resumen</div>`
+    + Object.entries(porTipo).map(([t, x]) => `<div class="tot"><span>${esc(t)}</span><span>${COP(x)}</span></div>`).join('')
+    + `<div class="tot final"><span>Total (${v.length})</span><span>${COP(total)}</span></div>`
+    + `<div class="sub">Detalle</div>`
+    + filas.map(r => `<div class="item ${r.anulado ? 'anulado' : ''}">
+        <div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b><span class="muted">${hora(r.creado)}${multiEmpresa() ? ' · ' + esc(r.empresa) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''} · reportó ${esc(r.reportante)}${r.tiene_foto ? ' · 📷' : ''}${r.anulado ? ' · anulado' : ''}</span>
+        ${r.verificacion && !r.anulado ? `<div style="margin-top:4px"><span class="badge ${r.verificacion}">${VERIF[r.verificacion]}</span></div>` : ''}</div>
+        <div class="v">${COP(r.valor)}</div></div>`).join('');
+}
+async function cargarHoy() {
   try {
-    const rows = await rpc('mov_mi_resumen', { p_token: token });
-    if (!rows.length) { $('lista').innerHTML = '<p class="muted">Aún no has registrado movimientos hoy.</p>'; $('totales').innerHTML = ''; return; }
-    const porTipo = {};
-    let total = 0;
-    rows.filter(r => !r.anulado).forEach(r => { porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor); total += Number(r.valor); });
-    $('totales').innerHTML = Object.entries(porTipo).map(([t, v]) => `<div class="tot"><span>${esc(t)}</span><span>${COP(v)}</span></div>`).join('')
-      + `<div class="tot final"><span>Total (${rows.filter(r => !r.anulado).length})</span><span>${COP(total)}</span></div>`;
-    $('lista').innerHTML = rows.map(r => `
-      <div class="item ${r.anulado ? 'anulado' : ''}">
-        <div><b>${esc(r.tipo)}</b><span class="muted">${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.anulado ? ' · anulado' : ''}</span></div>
-        <div class="v">${COP(r.valor)}</div>
-      </div>`).join('');
-  } catch (e) { $('lista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
+    const r = await rpc('mov_dia', { p_token: token });
+    hoyFilas = r.filas; pintarHoy();
+  } catch (e) { if (token) $('hoyResumen').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
+}
+function pintarHoy() {
+  const us = [];
+  cfg.empresas.forEach(e => e.usuarios.forEach(u => us.push({ id: u.id, nombre: multiEmpresa() ? `${u.nombre} (${e.nombre})` : u.nombre })));
+  if (filtroUsuario && !us.some(u => u.id === filtroUsuario)) filtroUsuario = '';
+  $('fUsuarios').classList.toggle('hidden', us.length < 2);
+  $('fUsuarios').innerHTML = [{ id: '', nombre: 'Todos' }, ...us].map(u => `<button class="chip ${filtroUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}</button>`).join('');
+  $('fUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { filtroUsuario = c.dataset.u; pintarHoy(); });
+  $('hoyResumen').innerHTML = resumenHTML(hoyFilas.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario));
+}
+$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); };
+
+// ---- Confirmar recibidos ----
+async function cargarConfirmar() {
+  if (!cfg.puede_recibir) { $('cardConfirmar').classList.add('hidden'); return; }
+  try {
+    const rows = await rpc('mov_por_confirmar', { p_token: token });
+    $('cardConfirmar').classList.toggle('hidden', !rows.length);
+    $('listaConfirmar').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap">
+      <div><b>${esc(r.tipo)} · ${COP(r.valor)}</b><span class="muted">${r.fecha !== cfg.hoy ? new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + ' ' : ''}${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''} · reportó ${esc(r.reportante)}</span></div>
+      <div class="fila" style="width:100%;margin-top:8px"><button class="btn sec peq" style="flex:1" data-conf="${r.id}" data-ok="0">No lo recibí</button><button class="btn peq" style="flex:1" data-conf="${r.id}" data-ok="1">Sí, recibí</button></div></div>`).join('');
+    $('listaConfirmar').querySelectorAll('[data-conf]').forEach(b => b.onclick = async () => {
+      const ok = b.dataset.ok === '1'; let nota = null;
+      if (!ok) { nota = prompt('¿Qué pasó? (opcional)'); if (nota === null) return; }
+      b.disabled = true;
+      try { await rpc('mov_confirmar', { p_token: token, p_id: Number(b.dataset.conf), p_ok: ok, p_nota: nota }); toast(ok ? '✓ Recibido confirmado' : 'Marcado como no recibido; se avisó al administrador'); cargarConfirmar(); cargarHoy(); }
+      catch (e) { if (token) toast(msgError(e)); b.disabled = false; }
+    });
+  } catch (e) { /* silencioso */ }
 }
 
-// ---- Formulario ----
+// ---- Chips genéricos ----
 function chips(cont, items, key, onPick) {
   $(cont).innerHTML = items.map(i => `<button type="button" class="chip ${sel[key] === i.id ? 'on' : ''}" data-id="${i.id}">${esc(i.nombre)}</button>`).join('');
   $(cont).querySelectorAll('.chip').forEach(b => b.onclick = () => { sel[key] = b.dataset.id; chips(cont, items, key, onPick); onPick && onPick(); });
 }
-function empresaSel() { return cfg.empresas.find(e => e.id === sel.empresa); }
-function tipoSel() { return cfg.tipos.find(t => t.id === sel.tipo); }
 
+// ---- Registrar ----
+const empresaSel = () => cfg.empresas.find(e => e.id === sel.empresa);
+const tipoSel = () => cfg.tipos.find(t => t.id === sel.tipo);
 function pintarUsuarios() {
-  const emp = empresaSel();
-  const us = emp ? emp.usuarios : [];
+  const emp = empresaSel(); const us = emp ? emp.usuarios : [];
+  if (us.length === 1) sel.usuario = us[0].id; else if (!us.some(u => u.id === sel.usuario)) sel.usuario = null;
   $('gUsuario').classList.toggle('hidden', !emp || !us.length);
-  $('sUsuario').innerHTML = '<option value="">Selecciona…</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
+  chips('cUsuario', us, 'usuario');
+}
+function pintarProveedores() {
+  const q = $('iBuscarProv').value.trim().toLowerCase();
+  const lista = cfg.proveedores.filter(p => !q || p.nombre.toLowerCase().includes(q) || p.id === sel.proveedor);
+  chips('cProveedor', lista, 'proveedor');
 }
 function pintarReceptor() {
   const t = tipoSel();
-  $('gReceptor').classList.toggle('hidden', !(t && t.requiere_receptor));
+  $('gReceptor').classList.toggle('hidden', !(t && t.pide === 'receptor'));
+  $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
+  $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no'));
+  if (t) $('lFoto').textContent = 'Foto del soporte' + (t.foto === 'obligatoria' ? ' (obligatoria)' : ' (opcional)');
+}
+$('iBuscarProv').addEventListener('input', pintarProveedores);
+
+// ---- Foto: se reduce en el celular antes de subirla ----
+let fotoBlob = null, fotoUrl = null;
+function limpiarFoto() { fotoBlob = null; if (fotoUrl) URL.revokeObjectURL(fotoUrl); fotoUrl = null; $('iFoto').value = ''; $('fotoBox').innerHTML = '<span>📷 Tomar o elegir foto</span>'; }
+$('iFoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(f); });
+    const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    fotoBlob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.7));
+    if (fotoUrl) URL.revokeObjectURL(fotoUrl);
+    fotoUrl = URL.createObjectURL(fotoBlob);
+    $('fotoBox').innerHTML = `<img src="${fotoUrl}" alt="Foto del soporte"><span>Cambiar foto</span>`;
+    $('fErr').textContent = '';
+  } catch { toast('No se pudo leer la foto. Intenta con otra.'); limpiarFoto(); }
+});
+async function subirFoto() {
+  const path = await rpc('mov_foto_ticket', { p_token: token });
+  const { error } = await sb.storage.from('movimientos').upload(path, fotoBlob, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new Error('FOTO_INVALIDA');
+  return path;
 }
 
 $('bRegistrar').onclick = async () => {
   try { cfg = await rpc('mov_config', { p_token: token }); } catch (e) { if (token) toast(msgError(e)); return; }
-  if (!cfg.empresas.length) { toast('No tienes empresas asignadas. Avísale al administrador.'); return; }
+  const emps = empresasReporte();
+  if (!emps.length) { toast('No tienes empresas ni usuarios asignados. Avísale al administrador.'); return; }
   if (!cfg.tipos.length) { toast('No hay tipos de movimiento habilitados.'); return; }
-  sel = { empresa: cfg.empresas.length === 1 ? cfg.empresas[0].id : null, tipo: null };
-  $('gEmpresa').classList.toggle('hidden', cfg.empresas.length === 1);
-  chips('cEmpresa', cfg.empresas, 'empresa', pintarUsuarios);
+  sel = { empresa: emps.length === 1 ? emps[0].id : null, usuario: null, tipo: null, receptor: null };
+  $('gEmpresa').classList.toggle('hidden', emps.length === 1);
+  chips('cEmpresa', emps, 'empresa', pintarUsuarios);
   chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
+  chips('cReceptor', cfg.receptores, 'receptor');
+  sel.proveedor = null; $('iBuscarProv').value = ''; $('iBuscarProv').classList.toggle('hidden', cfg.proveedores.length <= 8);
+  pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
-  $('sReceptor').innerHTML = '<option value="">Selecciona…</option>' + cfg.receptores.map(r => `<option value="${r.id}">${esc(r.nombre)}</option>`).join('');
   $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = '';
   $('paso1').classList.remove('hidden'); $('paso2').classList.add('hidden');
   $('ovForm').classList.remove('hidden');
 };
-document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => $('ovForm').classList.add('hidden'));
-
-$('iValor').addEventListener('input', e => {
-  const d = e.target.value.replace(/\D/g, '').slice(0, 12);
-  e.target.value = d ? COP(d) : '';
-});
+$('iValor').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? COP(d) : ''; });
 const valorNum = () => Number($('iValor').value.replace(/\D/g, '')) || 0;
 
 $('bContinuar').onclick = () => {
   const emp = empresaSel(), t = tipoSel();
   let err = '';
   if (!emp) err = 'Selecciona la empresa.';
-  else if (emp.usuarios.length && !$('sUsuario').value) err = 'Selecciona el usuario.';
+  else if (emp.usuarios.length && !sel.usuario) err = 'Selecciona el usuario.';
   else if (!t) err = 'Selecciona el tipo de movimiento.';
   else if (valorNum() <= 0) err = 'Escribe el valor.';
-  else if (t.requiere_receptor && !$('sReceptor').value) err = 'Selecciona quién recibió.';
+  else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
+  else if (t.pide === 'proveedor' && !sel.proveedor) err = 'Selecciona la empresa que cobra.';
+  else if (t.foto === 'obligatoria' && !fotoBlob) err = 'Toma la foto del soporte.';
   $('fErr').textContent = err;
   if (err) return;
+  const nom = (arr, id) => (arr.find(x => x.id === id) || {}).nombre;
   const filas = [
     ['Empresa', emp.nombre],
-    emp.usuarios.length ? ['Usuario', $('sUsuario').selectedOptions[0].text] : null,
+    emp.usuarios.length ? ['Usuario', nom(emp.usuarios, sel.usuario)] : null,
     ['Tipo', t.nombre],
     ['Valor', COP(valorNum())],
-    t.requiere_receptor ? ['Recibió', $('sReceptor').selectedOptions[0].text] : null,
+    t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
+    t.pide === 'proveedor' ? ['Empresa que cobra', nom(cfg.proveedores, sel.proveedor)] : null,
+    t.foto !== 'no' ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
     ['Reporta', cfg.nombre]
   ].filter(Boolean);
-  $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('');
+  $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('') + (fotoUrl && t.foto !== 'no' ? `<img src="${fotoUrl}" alt="" style="max-width:100%;max-height:160px;border-radius:10px;margin-top:8px">` : '');
   $('paso1').classList.add('hidden'); $('paso2').classList.remove('hidden');
 };
 $('bVolver').onclick = () => { $('paso2').classList.add('hidden'); $('paso1').classList.remove('hidden'); };
-
 $('bConfirmar').onclick = async () => {
   const b = $('bConfirmar'); b.disabled = true; $('cErr').textContent = '';
   try {
-    const t = tipoSel();
+    const t = tipoSel(), emp = empresaSel();
+    let foto = null;
+    if (fotoBlob && t.foto !== 'no') { b.textContent = 'Subiendo foto…'; foto = await subirFoto(); }
+    b.textContent = 'Guardando…';
     const r = await rpc('mov_registrar', {
-      p_token: token, p_empresa: sel.empresa, p_usuario_pos: $('sUsuario').value || null,
-      p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.requiere_receptor ? $('sReceptor').value : null
+      p_token: token, p_empresa: sel.empresa, p_usuario_pos: emp.usuarios.length ? sel.usuario : null,
+      p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.pide === 'receptor' ? sel.receptor : null,
+      p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto
     });
+    limpiarFoto();
     $('ovForm').classList.add('hidden');
     toast(`✓ Movimiento registrado a las ${hora(r.creado)}`);
-    cargarResumen();
+    cargarHoy();
   } catch (e) { if (token) $('cErr').textContent = msgError(e); }
+  finally { b.disabled = false; b.textContent = 'Confirmar'; }
+};
+
+// ---- Solicitudes ----
+async function cargarSolicitudes() {
+  try {
+    const rows = await rpc('mov_mis_solicitudes', { p_token: token });
+    const txt = { pendiente: 'Pendiente', aprobada: 'Autorizada', rechazada: 'Rechazada', vencida: 'Vencida' };
+    $('misSolicitudes').innerHTML = rows.map(s => `<div class="item">
+      <div><b>${new Date(s.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })} · ${esc(s.usuario || s.empresa)}</b>
+        <span class="muted">${s.estado === 'aprobada' ? 'Hasta las ' + hora(s.vence) : esc(s.empresa)}</span></div>
+      <div style="text-align:right">${s.estado === 'aprobada' ? `<button class="btn peq" data-ver="${s.id}">Ver</button>` : `<span class="badge ${s.estado}">${txt[s.estado]}</span>`}</div></div>`).join('');
+    $('misSolicitudes').querySelectorAll('[data-ver]').forEach(b => b.onclick = () => verDia(Number(b.dataset.ver)));
+  } catch (e) { /* silencioso */ }
+}
+async function verDia(id) {
+  try {
+    const r = await rpc('mov_dia', { p_token: token, p_solicitud: id });
+    $('diaTitulo').textContent = fechaTxt(r.fecha);
+    $('diaVence').textContent = 'Disponible hasta las ' + hora(r.vence);
+    $('diaResumen').innerHTML = resumenHTML(r.filas);
+    $('ovDia').classList.remove('hidden');
+  } catch (e) { if (token) { toast(msgError(e)); cargarSolicitudes(); } }
+}
+function pintarSolUsuarios() {
+  const emp = cfg.empresas.find(e => e.id === sel.sEmpresa); const us = emp ? emp.usuarios : [];
+  if (us.length === 1) sel.sUsuario = us[0].id; else if (!us.some(u => u.id === sel.sUsuario)) sel.sUsuario = null;
+  $('sgUsuario').classList.toggle('hidden', !us.length);
+  chips('sUsuario', us, 'sUsuario');
+}
+$('bSolicitar').onclick = async () => {
+  try { cfg = await rpc('mov_config', { p_token: token }); } catch (e) { if (token) toast(msgError(e)); return; }
+  const emps = empresasReporte();
+  if (!emps.length) { toast('No tienes empresas ni usuarios asignados.'); return; }
+  sel.sEmpresa = emps.length === 1 ? emps[0].id : null; sel.sUsuario = null;
+  $('sgEmpresa').classList.toggle('hidden', emps.length === 1);
+  chips('sEmpresa', emps, 'sEmpresa', pintarSolUsuarios); pintarSolUsuarios();
+  const ayer = new Date(cfg.hoy + 'T12:00:00'); ayer.setDate(ayer.getDate() - 1);
+  $('sFecha').max = ayer.toISOString().slice(0, 10); $('sFecha').value = $('sFecha').max;
+  $('sMotivo').value = ''; $('sErr').textContent = '';
+  $('ovSol').classList.remove('hidden');
+};
+$('bEnviarSol').onclick = async () => {
+  const emp = cfg.empresas.find(e => e.id === sel.sEmpresa);
+  let err = '';
+  if (!emp) err = 'Selecciona la empresa.';
+  else if (emp.usuarios.length && !sel.sUsuario) err = 'Selecciona el usuario.';
+  else if (!$('sFecha').value || $('sFecha').value >= cfg.hoy) err = 'Elige una fecha anterior a hoy.';
+  $('sErr').textContent = err; if (err) return;
+  const b = $('bEnviarSol'); b.disabled = true;
+  try {
+    await rpc('mov_solicitar', { p_token: token, p_empresa: emp.id, p_usuario_pos: emp.usuarios.length ? sel.sUsuario : null, p_fecha: $('sFecha').value, p_motivo: $('sMotivo').value });
+    $('ovSol').classList.add('hidden'); toast('Solicitud enviada. Te avisarán cuando la autoricen.'); cargarSolicitudes();
+  } catch (e) { if (token) $('sErr').textContent = msgError(e); }
   finally { b.disabled = false; }
 };
 
 // ---- Arranque ----
 if (token) iniciar(); else salir(false);
+setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); } }, 60000);
 </script>
 </body>
 </html>
