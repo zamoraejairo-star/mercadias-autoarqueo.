@@ -6,25 +6,28 @@
 <meta name="theme-color" content="#14532d">
 <title>Panel de movimientos · Administrador</title>
 <style>
-:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4}
+:root{--verde:#14532d;--verde2:#166534;--claro:#ecfdf3;--borde:#d7e3dc;--texto:#14241b;--gris:#5f7268;--rojo:#b42318;--fondo:#f3f6f4;--ambar:#b54708;--ambarc:#fffaeb}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px}
-.app{max-width:1150px;margin:0 auto;padding:16px 14px 50px}
-h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 10px}
+.app{max-width:1180px;margin:0 auto;padding:16px 14px 50px}
+h1{font-size:21px;margin:0}h2{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:16px 0 6px;color:var(--gris);text-transform:uppercase;letter-spacing:.03em}
 .muted{color:var(--gris);font-size:13px}
 .card{background:#fff;border:1px solid var(--borde);border-radius:14px;padding:16px;margin-top:14px}
 label{display:block;font-weight:600;font-size:13px;margin:10px 0 5px}
-input,select{font:inherit;padding:10px 12px;border:1.5px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto);width:100%}
+input,select,textarea{font:inherit;padding:10px 12px;border:1.5px solid var(--borde);border-radius:10px;background:#fff;color:var(--texto);width:100%}
+textarea{min-height:120px;resize:vertical}
 input[type=checkbox]{width:auto;transform:scale(1.25)}
-.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--verde);color:#fff;white-space:nowrap}
+.btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:700;cursor:pointer;background:var(--verde);color:#fff;white-space:nowrap;text-decoration:none;display:inline-block;text-align:center}
 .btn.sec{background:#fff;color:var(--verde);border:1.5px solid var(--borde)}
 .btn.peq{padding:6px 10px;font-size:13px}
 .btn.rojo{background:#fff;color:var(--rojo);border:1.5px solid #f4c7c3}
+.btn.wa{background:#1f9d55}
 .btn:disabled{opacity:.55}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .tabs{display:flex;gap:6px;margin-top:14px;overflow:auto}
 .tab{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer;color:var(--texto);white-space:nowrap}
 .tab.on{background:var(--verde);color:#fff;border-color:var(--verde)}
+.tab .num{background:var(--rojo);color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--texto)}
 .chip.on{background:var(--claro);border-color:var(--verde2);color:var(--verde);font-weight:700}
@@ -42,16 +45,27 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 .scroll{overflow:auto}
 .filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 .error{color:var(--rojo);font-size:13px;min-height:16px;margin-top:8px}
-.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ef;color:var(--gris);font-weight:600}
-.badge.ok{background:var(--claro);color:var(--verde)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#eef2ef;color:var(--gris);font-weight:700;white-space:nowrap}
+.badge.ok,.badge.confirmado,.badge.aprobada{background:var(--claro);color:var(--verde)}
+.badge.por_verificar,.badge.pendiente{background:var(--ambarc);color:var(--ambar)}
+.badge.rechazado,.badge.rechazada{background:#fef3f2;color:var(--rojo)}
+.alerta{background:var(--ambarc);border:1px solid #fedf89;color:var(--ambar);border-radius:12px;padding:10px 14px;font-weight:600;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.alerta.roja{background:#fef3f2;border-color:#fecdca;color:var(--rojo)}
 .overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:10;padding:14px}
-.modal{background:#fff;width:100%;max-width:460px;max-height:92vh;overflow:auto;border-radius:16px;padding:20px}
-.fila{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-.check{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;font-size:14px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:20}
+.modal{background:#fff;width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:16px;padding:20px}
+.modal.ancho{max-width:760px}
+.fila{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--verde);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:30}
 .hidden{display:none!important}
 .login{max-width:380px;margin:60px auto}
 .bar{height:8px;border-radius:5px;background:var(--verde2);min-width:2px}
+.permisos{border:1px solid var(--borde);border-radius:12px;padding:10px 12px;margin-top:8px}
+.permisos .usuarios{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0 28px}
+.permisos .usuarios .check{margin-top:4px;font-weight:500}
+.preview{white-space:pre-wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;font-size:14px;margin-top:8px}
+.foto-grande{max-width:100%;max-height:75vh;border-radius:10px;display:block;margin:0 auto}
+.ficha-sec{border-top:1px solid var(--borde);margin-top:18px;padding-top:6px}
 </style>
 </head>
 <body>
@@ -88,16 +102,20 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div><h1>Movimientos</h1><div class="muted" id="adminEmail"></div></div>
     <div style="display:flex;gap:8px"><button class="btn sec" id="bRefrescar">↻ Actualizar</button><button class="btn sec" id="bSalir">Salir</button></div>
   </div>
+  <div id="alertas"></div>
   <div class="tabs">
     <button class="tab on" data-tab="hoy">Hoy</button>
     <button class="tab" data-tab="hist">Histórico</button>
+    <button class="tab" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
+    <button class="tab" data-tab="emp">Empleados</button>
     <button class="tab" data-tab="conf">Configuración</button>
   </div>
 
   <!-- HOY -->
   <div id="tHoy">
     <div class="card"><div class="top"><b id="hoyTitulo">Hoy</b><span class="muted" id="hoyAct"></span></div>
-      <div class="chips" id="hoyEmpresas" style="margin-top:10px"></div></div>
+      <div class="chips" id="hoyEmpresas" style="margin-top:10px"></div>
+      <div class="chips" id="hoyUsuarios" style="margin-top:8px"></div></div>
     <div id="hoyContenido"></div>
   </div>
 
@@ -108,26 +126,39 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
         <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
         <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
         <div><label for="hEmpresa">Empresa</label><select id="hEmpresa"></select></div>
+        <div><label for="hUsuario">Usuario</label><select id="hUsuario"></select></div>
         <div><label for="hTipo">Tipo</label><select id="hTipo"></select></div>
         <div><label for="hRep">Reportante</label><select id="hRep"></select></div>
+        <div><label for="hVerif">Verificación</label><select id="hVerif"><option value="">Todas</option><option value="por_verificar">Por verificar</option><option value="confirmado">Confirmado</option><option value="rechazado">No confirmado</option></select></div>
         <div style="display:flex;gap:8px"><button class="btn" id="hBuscar">Consultar</button><button class="btn sec" id="hCsv">CSV</button></div>
       </div>
     </div>
     <div id="histContenido"></div>
   </div>
 
+  <!-- SOLICITUDES -->
+  <div id="tSol" class="hidden"><div class="card"><h2>Solicitudes para ver otros días</h2><div id="lSol"></div></div></div>
+
+  <!-- EMPLEADOS -->
+  <div id="tEmp" class="hidden">
+    <div class="card"><div class="top"><h2>Empleados</h2><button class="btn peq" id="bNuevoEmp">＋ Nuevo empleado</button></div>
+      <p class="muted">Toca un empleado para abrir su ficha: datos, permisos, rol de recibir y mensajes por WhatsApp. La clave es los últimos 4 dígitos de la cédula.</p>
+      <div id="lEmpleados"></div></div>
+  </div>
+
   <!-- CONFIGURACIÓN -->
   <div id="tConf" class="hidden">
     <div class="grid2">
-      <div class="card"><div class="top"><h2>Empleados (reportantes)</h2><button class="btn peq" data-nuevo="empleado">＋ Nuevo</button></div>
-        <p class="muted">La clave de cada empleado son los últimos 4 dígitos de su cédula.</p><div id="lEmpleados"></div></div>
       <div class="card"><div class="top"><h2>Empresas</h2><button class="btn peq" data-nuevo="empresa">＋ Nueva</button></div><div id="lEmpresas"></div></div>
       <div class="card"><div class="top"><h2>Usuarios (caja POS)</h2><button class="btn peq" data-nuevo="usuario_pos">＋ Nuevo</button></div>
-        <p class="muted">Se piden al reportar en la empresa a la que pertenecen. Si una empresa no tiene usuarios, no se pregunta.</p><div id="lUsuarios"></div></div>
+        <p class="muted">Cada empleado solo ve y reporta los usuarios que le habilites en su ficha.</p><div id="lUsuarios"></div></div>
       <div class="card"><div class="top"><h2>Tipos de movimiento</h2><button class="btn peq" data-nuevo="tipo">＋ Nuevo</button></div><div id="lTipos"></div></div>
-      <div class="card"><div class="top"><h2>Personas autorizadas para recibir</h2><button class="btn peq" data-nuevo="receptor">＋ Nueva</button></div><div id="lReceptores"></div></div>
-      <div class="card"><h2>Enlace para empleados</h2><p class="muted">Compárteles esta dirección; ahí ingresan con su usuario y clave.</p>
-        <input id="linkEmp" readonly onclick="this.select()"></div>
+      <div class="card"><div class="top"><h2>Empresas que cobran (proveedores)</h2><button class="btn peq" data-nuevo="proveedor">＋ Nueva</button></div>
+        <p class="muted">Se eligen en los tipos configurados para pedir proveedor (ej. Factura / Proveedor).</p><div id="lProveedores"></div></div>
+      <div class="card"><div class="top"><h2>Mensajes predefinidos</h2><button class="btn peq" data-nuevo="plantilla">＋ Nuevo</button></div>
+        <p class="muted">Se envían por WhatsApp desde la ficha del empleado.</p><div id="lPlantillas"></div></div>
+      <div class="card"><h2>Personas que reciben</h2><p class="muted">Ahora son empleados con el rol "Puede recibir dinero", que se activa en su ficha. Lo que les reporten queda por verificar hasta que lo confirmen en su perfil.</p><div id="lReceptores"></div></div>
+      <div class="card"><h2>Enlace para empleados</h2><p class="muted">Ahí ingresan con su usuario y clave.</p><input id="linkEmp" readonly onclick="this.select()"></div>
     </div>
   </div>
 </section>
@@ -146,24 +177,28 @@ const COP = n => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-CO');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hora = iso => new Date(iso).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
 const fechaTxt = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const fechaCorta = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
 const sumar = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+const VERIF = { por_verificar: 'Por verificar', confirmado: 'Confirmado', rechazado: 'No confirmado' };
+const LINK_EMP = location.href.replace(/admin\.html.*$/, '');
 
-let E = null;          // estado de configuración
-let hoyRows = [], histRows = [];
-let hoyEmpresa = '';
-let timer = null;
+let E = null, hoyRows = [], histRows = [], solRows = [];
+let hoyEmpresa = '', hoyUsuario = '', timer = null;
 
-function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3000); }
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3200); }
 async function rpc(fn, args) {
   const { data, error } = await sb.rpc(fn, args);
   if (error) {
     if ((error.message || '').includes('NO_ADMIN')) throw new Error('Esta cuenta no es administradora del sistema de movimientos.');
-    const m = { CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.' };
+    const m = { CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.', HORAS_INVALIDAS: 'Elige entre 1 y 6 horas.' };
     const k = Object.keys(m).find(k => (error.message || '').includes(k));
     throw new Error(k ? m[k] : (error.message || 'Error de conexión'));
   }
   return data;
 }
+function cerrarModal() { $('ovModal').classList.add('hidden'); }
+function abrirModal(html, ancho) { $('modal').className = 'modal' + (ancho ? ' ancho' : ''); $('modal').innerHTML = html; $('ovModal').classList.remove('hidden'); }
+$('ovModal').addEventListener('click', e => { if (e.target.id === 'ovModal') cerrarModal(); });
 
 // ---- Sesión ----
 $('fLogin').addEventListener('submit', async ev => {
@@ -171,8 +206,7 @@ $('fLogin').addEventListener('submit', async ev => {
   const { error } = await sb.auth.signInWithPassword({ email: $('aEmail').value.trim(), password: $('aPass').value });
   $('aBtn').disabled = false;
   if (error) { $('aErr').textContent = 'Correo o contraseña incorrectos.'; return; }
-  $('aPass').value = '';
-  entrar();
+  $('aPass').value = ''; entrar();
 });
 $('bSalir').onclick = async () => { await sb.auth.signOut(); clearInterval(timer); mostrar('vLogin'); };
 $('aOlvido').onclick = async () => {
@@ -198,33 +232,64 @@ $('fClave').addEventListener('submit', async ev => {
 let enRecuperacion = /type=recovery/.test(location.hash);
 function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
 
+async function cargarEstado() { E = await rpc('mov_admin_estado'); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); }
 async function entrar() {
   const { data } = await sb.auth.getSession();
   if (!data.session) { mostrar('vLogin'); return; }
-  try {
-    E = await rpc('mov_admin_estado');
-  } catch (e) { mostrar('vLogin'); $('aErr').textContent = e.message; await sb.auth.signOut(); return; }
+  try { await cargarEstado(); }
+  catch (e) { mostrar('vLogin'); $('aErr').textContent = e.message; await sb.auth.signOut(); return; }
   $('adminEmail').textContent = data.session.user.email;
-  $('linkEmp').value = location.href.replace(/admin\.html.*$/, '');
+  $('linkEmp').value = LINK_EMP;
   mostrar('vPanel');
   if (!$('hDesde').value) { $('hHasta').value = E.hoy; $('hDesde').value = sumar(E.hoy, -29); }
-  pintarConfig(); pintarFiltrosHist();
   await cargarHoy();
-  clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !$('tHoy').classList.contains('hidden')) cargarHoy(); }, 60000);
+  limpiarFotos();
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    if (document.hidden) return;
+    try { await cargarEstado(); } catch { return; }
+    if (!$('tHoy').classList.contains('hidden')) cargarHoy();
+    if (!$('tSol').classList.contains('hidden')) cargarSol();
+  }, 60000);
+}
+
+// ---- Limpieza: fotos de más de 30 días y fotos huérfanas (el movimiento se conserva) ----
+async function limpiarFotos() {
+  try {
+    const paths = await rpc('mov_admin_fotos_vencidas');
+    if (!paths.length) return;
+    const { error } = await sb.storage.from('movimientos').remove(paths);
+    if (error) return;
+    await rpc('mov_admin_fotos_borradas', { p_paths: paths });
+  } catch { /* se reintenta la próxima vez */ }
 }
 
 // ---- Tabs ----
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  $('tHoy').classList.toggle('hidden', t.dataset.tab !== 'hoy');
-  $('tHist').classList.toggle('hidden', t.dataset.tab !== 'hist');
-  $('tConf').classList.toggle('hidden', t.dataset.tab !== 'conf');
-  if (t.dataset.tab === 'hist' && !histRows.length) cargarHist();
-});
+function irTab(nombre) {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
+  ['hoy', 'hist', 'sol', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  if (nombre === 'hist' && !histRows.length) cargarHist();
+  if (nombre === 'sol') cargarSol();
+  if (nombre === 'hoy') cargarHoy();
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => irTab(t.dataset.tab));
 $('bRefrescar').onclick = async () => {
-  try { E = await rpc('mov_admin_estado'); pintarConfig(); pintarFiltrosHist(); } catch (e) { toast(e.message); }
-  if (!$('tHist').classList.contains('hidden')) cargarHist(); else cargarHoy();
+  try { await cargarEstado(); } catch (e) { toast(e.message); }
+  if (!$('tHist').classList.contains('hidden')) cargarHist();
+  else if (!$('tSol').classList.contains('hidden')) cargarSol();
+  else cargarHoy();
 };
+function pintarAlertas() {
+  let h = '';
+  if (E.pendientes) h += `<div class="alerta"><span>🔔 ${E.pendientes} solicitud${E.pendientes > 1 ? 'es' : ''} para ver otros días esperando tu respuesta</span><button class="btn peq" data-ir="sol">Revisar</button></div>`;
+  if (E.rechazados) h += `<div class="alerta roja"><span>⚠️ ${E.rechazados} entrega${E.rechazados > 1 ? 's' : ''} marcada${E.rechazados > 1 ? 's' : ''} como NO recibida${E.rechazados > 1 ? 's' : ''}</span><button class="btn peq rojo" data-verrech>Ver</button></div>`;
+  $('alertas').innerHTML = h;
+  $('numSol').textContent = E.pendientes; $('numSol').classList.toggle('hidden', !E.pendientes);
+  $('alertas').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irTab(b.dataset.ir));
+  $('alertas').querySelectorAll('[data-verrech]').forEach(b => b.onclick = () => {
+    $('hVerif').value = 'rechazado'; $('hDesde').value = sumar(E.hoy, -89); $('hHasta').value = E.hoy; histRows = []; irTab('hist'); cargarHist();
+  });
+}
 
 // ---- Resúmenes ----
 function agrupar(rows, key) {
@@ -240,29 +305,44 @@ function tablaGrupo(titulo, grupos) {
 function tablaDetalle(rows, conFecha) {
   if (!rows.length) return '<div class="card"><p class="muted">No hay movimientos.</p></div>';
   return `<div class="card"><h2>Detalle (${rows.length})</h2><div class="scroll"><table>
-    <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió</th><th>Reportante</th><th></th></tr>
+    <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
-      <td>${conFecha ? r.fecha.slice(5) + ' ' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
-      <td class="n"><b>${COP(r.valor)}</b></td><td>${esc(r.receptor || '')}</td><td>${esc(r.reportante)}</td>
-      <td class="acc"><button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
+      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
+      <td class="n"><b>${COP(r.valor)}</b></td>
+      <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
+      <td>${esc(r.reportante)}</td>
+      <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
+      <td class="acc" style="white-space:nowrap">${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
   const v = rows.filter(r => !r.anulado);
   const total = v.reduce((s, r) => s + Number(r.valor), 0);
-  const tipos = agrupar(v, 'tipo').slice(0, 3);
+  const porVer = v.filter(r => r.verificacion === 'por_verificar').length;
   return `<div class="kpis"><div class="kpi"><div class="muted">Movimientos</div><div class="n">${v.length}</div></div>
     <div class="kpi"><div class="muted">Valor total</div><div class="n">${COP(total)}</div></div>
-    ${tipos.map(([k, g]) => `<div class="kpi"><div class="muted">${esc(k)} (${g.n})</div><div class="n">${COP(g.v)}</div></div>`).join('')}</div>`;
+    ${agrupar(v, 'tipo').slice(0, 3).map(([k, g]) => `<div class="kpi"><div class="muted">${esc(k)} (${g.n})</div><div class="n">${COP(g.v)}</div></div>`).join('')}
+    ${porVer ? `<div class="kpi"><div class="muted">Recibidos por verificar</div><div class="n" style="color:var(--ambar)">${porVer}</div></div>` : ''}</div>`;
 }
-function enlazarAnular(cont, recargar) {
+function enlazarAcciones(cont, recargar) {
   cont.querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
-    const anular = b.dataset.estado === '0';
-    let motivo = null;
+    const anular = b.dataset.estado === '0'; let motivo = null;
     if (anular) { motivo = prompt('Motivo de la anulación (opcional):'); if (motivo === null) return; }
     try { await rpc('mov_admin_anular', { p_id: Number(b.dataset.anular), p_anular: anular, p_motivo: motivo }); toast(anular ? 'Movimiento anulado' : 'Movimiento restaurado'); recargar(); }
     catch (e) { toast(e.message); }
   });
+  cont.querySelectorAll('[data-verif]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Marcar esta entrega como recibida (confirmada por el administrador)?')) return;
+    try { await rpc('mov_admin_verificar', { p_id: Number(b.dataset.verif), p_estado: 'confirmado' }); toast('Marcado como recibido'); await cargarEstado(); recargar(); }
+    catch (e) { toast(e.message); }
+  });
+  cont.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
+}
+async function verFoto(path) {
+  abrirModal('<p class="muted">Cargando foto…</p>', true);
+  const { data, error } = await sb.storage.from('movimientos').createSignedUrl(path, 300);
+  if (error) { $('modal').innerHTML = `<p class="error">No se pudo cargar la foto.</p><div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div>`; return; }
+  $('modal').innerHTML = `<img class="foto-grande" src="${data.signedUrl}" alt="Soporte"><div class="fila"><a class="btn sec" href="${data.signedUrl}" target="_blank" rel="noopener">Abrir en otra pestaña</a><button class="btn" onclick="cerrarModal()">Cerrar</button></div>`;
 }
 
 // ---- Hoy ----
@@ -270,7 +350,6 @@ async function cargarHoy() {
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) { mostrar('vLogin'); return; }
-    const r = await rpc('mov_admin_estado'); E.hoy = r.hoy;
     hoyRows = await rpc('mov_admin_movimientos', { p_desde: E.hoy, p_hasta: E.hoy });
     $('hoyTitulo').textContent = 'Hoy · ' + fechaTxt(E.hoy);
     $('hoyAct').textContent = 'Actualizado ' + new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
@@ -278,13 +357,17 @@ async function cargarHoy() {
   } catch (e) { $('hoyContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
 function pintarHoy() {
-  $('hoyEmpresas').innerHTML = [{ id: '', nombre: 'Todas' }, ...E.empresas].map(e => `<button class="chip ${hoyEmpresa === e.id ? 'on' : ''}" data-e="${e.id}">${esc(e.nombre)}</button>`).join('');
-  $('hoyEmpresas').querySelectorAll('.chip').forEach(c => c.onclick = () => { hoyEmpresa = c.dataset.e; pintarHoy(); });
-  const rows = hoyRows.filter(r => !hoyEmpresa || r.empresa_id === hoyEmpresa);
+  $('hoyEmpresas').innerHTML = [{ id: '', nombre: 'Todas las empresas' }, ...E.empresas].map(e => `<button class="chip ${hoyEmpresa === e.id ? 'on' : ''}" data-e="${e.id}">${esc(e.nombre)}</button>`).join('');
+  $('hoyEmpresas').querySelectorAll('.chip').forEach(c => c.onclick = () => { hoyEmpresa = c.dataset.e; hoyUsuario = ''; pintarHoy(); });
+  const us = E.usuarios_pos.filter(u => !hoyEmpresa || u.empresa_id === hoyEmpresa);
+  const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre;
+  $('hoyUsuarios').innerHTML = us.length ? [{ id: '', nombre: 'Todos los usuarios' }, ...us].map(u => `<button class="chip ${hoyUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}${!hoyEmpresa && u.empresa_id ? ' · ' + esc(nomEmp(u.empresa_id)) : ''}</button>`).join('') : '';
+  $('hoyUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { hoyUsuario = c.dataset.u; pintarHoy(); });
+  const rows = hoyRows.filter(r => (!hoyEmpresa || r.empresa_id === hoyEmpresa) && (!hoyUsuario || r.usuario_id === hoyUsuario));
   const v = rows.filter(r => !r.anulado);
-  $('hoyContenido').innerHTML = kpis(rows) + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}
-    ${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}${tablaGrupo('Recogidas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}</div>` + tablaDetalle(rows, false);
-  enlazarAnular($('hoyContenido'), cargarHoy);
+  $('hoyContenido').innerHTML = kpis(rows) + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
+    ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Entregas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}</div>` + tablaDetalle(rows, false);
+  enlazarAcciones($('hoyContenido'), cargarHoy);
 }
 
 // ---- Histórico ----
@@ -295,6 +378,8 @@ function opciones(sel, items, todos) {
 }
 function pintarFiltrosHist() {
   opciones('hEmpresa', E.empresas, 'Todas');
+  const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre;
+  opciones('hUsuario', E.usuarios_pos.filter(u => !$('hEmpresa').value || u.empresa_id === $('hEmpresa').value).map(u => ({ id: u.id, nombre: u.nombre + ($('hEmpresa').value ? '' : ' · ' + nomEmp(u.empresa_id)) })), 'Todos');
   opciones('hTipo', E.tipos, 'Todos');
   opciones('hRep', E.empleados, 'Todos');
 }
@@ -305,8 +390,9 @@ async function cargarHist() {
   catch (e) { $('histContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
 function filtradosHist() {
-  return histRows.filter(r => (!$('hEmpresa').value || r.empresa_id === $('hEmpresa').value)
-    && (!$('hTipo').value || r.tipo_id === $('hTipo').value) && (!$('hRep').value || r.reportante_id === $('hRep').value));
+  const f = id => $(id).value;
+  return histRows.filter(r => (!f('hEmpresa') || r.empresa_id === f('hEmpresa')) && (!f('hUsuario') || r.usuario_id === f('hUsuario'))
+    && (!f('hTipo') || r.tipo_id === f('hTipo')) && (!f('hRep') || r.reportante_id === f('hRep')) && (!f('hVerif') || r.verificacion === f('hVerif')));
 }
 function pintarHist() {
   const rows = filtradosHist(), v = rows.filter(r => !r.anulado);
@@ -316,88 +402,201 @@ function pintarHist() {
   const porDia = `<div class="card"><h2>Por día</h2><div class="scroll"><table><tr><th>Fecha</th>${tipos.map(t => `<th class="n">${esc(t)}</th>`).join('')}<th class="n">Cant.</th><th class="n">Total</th></tr>
     ${Object.keys(dias).sort().reverse().map(d => `<tr><td>${fechaTxt(d)}</td>${tipos.map(t => `<td class="n">${dias[d].t[t] ? COP(dias[d].t[t]) : ''}</td>`).join('')}<td class="n">${dias[d].n}</td><td class="n"><b>${COP(dias[d].v)}</b></td></tr>`).join('') || '<tr><td class="muted">Sin datos</td></tr>'}
   </table></div></div>`;
-  $('histContenido').innerHTML = kpis(rows) + porDia + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}
-    ${tablaGrupo('Por empresa', agrupar(v, 'empresa'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}</div>` + tablaDetalle(rows, true);
-  enlazarAnular($('histContenido'), cargarHist);
+  $('histContenido').innerHTML = kpis(rows) + porDia + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
+    ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Por empresa que cobra', agrupar(v.filter(r => r.proveedor), 'proveedor'))}</div>` + tablaDetalle(rows, true);
+  enlazarAcciones($('histContenido'), cargarHist);
 }
 $('hBuscar').onclick = cargarHist;
-['hEmpresa', 'hTipo', 'hRep'].forEach(id => $(id).onchange = () => histRows.length && pintarHist());
+$('hEmpresa').onchange = () => { pintarFiltrosHist(); if ($('hUsuario').value && !E.usuarios_pos.some(u => u.id === $('hUsuario').value && u.empresa_id === $('hEmpresa').value)) $('hUsuario').value = ''; histRows.length && pintarHist(); };
+['hUsuario', 'hTipo', 'hRep', 'hVerif'].forEach(id => $(id).onchange = () => histRows.length && pintarHist());
 $('hCsv').onclick = () => {
   const rows = filtradosHist();
   if (!rows.length) { toast('No hay datos para exportar'); return; }
-  const cab = ['Fecha', 'Hora', 'Empresa', 'Usuario', 'Tipo', 'Valor', 'Recibió', 'Reportante', 'Anulado', 'Motivo anulación'];
+  const cab = ['Fecha', 'Hora', 'Empresa', 'Usuario', 'Tipo', 'Valor', 'Recibió', 'Verificación', 'Empresa que cobra', 'Reportante', 'Foto', 'Anulado', 'Motivo anulación'];
   const q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
-  const csv = [cab, ...rows.map(r => [r.fecha, hora(r.creado), r.empresa, r.usuario, r.tipo, r.valor, r.receptor, r.reportante, r.anulado ? 'Sí' : 'No', r.anulado_motivo])]
+  const csv = [cab, ...rows.map(r => [r.fecha, hora(r.creado), r.empresa, r.usuario, r.tipo, r.valor, r.receptor, VERIF[r.verificacion] || '', r.proveedor, r.reportante, r.foto ? 'Sí' : 'No', r.anulado ? 'Sí' : 'No', r.anulado_motivo])]
     .map(l => l.map(q).join(';')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
   a.download = `movimientos_${$('hDesde').value}_a_${$('hHasta').value}.csv`; a.click();
 };
 
-// ---- Configuración ----
+// ---- WhatsApp y plantillas ----
+const waLink = (num, texto) => `https://wa.me/${num}?text=${encodeURIComponent(texto)}`;
+function llenarPlantilla(texto, emp, extra = {}) {
+  const usuarios = E.usuarios_pos.filter(u => emp.usuarios.includes(u.id)).map(u => u.nombre + ' (' + ((E.empresas.find(e => e.id === u.empresa_id) || {}).nombre || '') + ')');
+  const vals = {
+    nombre: emp.nombre.split(' ')[0], nombre_completo: emp.nombre, usuario: emp.usuario, clave: (emp.cedula || '').slice(-4), enlace: LINK_EMP,
+    empresas: emp.empresas.map(id => (E.empresas.find(e => e.id === id) || {}).nombre).filter(Boolean).join(', '),
+    usuarios: usuarios.join(', ') || 'sin usuarios asignados', usuario_pos: '', fecha: '', vence: '', ...extra
+  };
+  return texto.replace(/\{(\w+)\}/g, (m, k) => k in vals ? vals[k] : m);
+}
+
+// ---- Solicitudes ----
+async function cargarSol() {
+  try { solRows = await rpc('mov_admin_solicitudes'); pintarSol(); }
+  catch (e) { $('lSol').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+function pintarSol() {
+  const txt = { pendiente: 'Pendiente', aprobada: 'Autorizada', rechazada: 'Rechazada', vencida: 'Vencida' };
+  if (!solRows.length) { $('lSol').innerHTML = '<p class="muted">No hay solicitudes.</p>'; return; }
+  $('lSol').innerHTML = `<div class="scroll"><table><tr><th>Pedida</th><th>Empleado</th><th>Quiere ver</th><th>Motivo</th><th>Estado</th><th></th></tr>
+    ${solRows.map(s => `<tr><td>${fechaCorta(s.creado.slice(0, 10))}<br><span class="muted">${hora(s.creado)}</span></td><td><b>${esc(s.empleado)}</b></td>
+      <td>${fechaTxt(s.fecha)}<br><span class="muted">${esc(s.empresa)}${s.usuario ? ' · ' + esc(s.usuario) : ''}</span></td><td>${esc(s.motivo || '')}</td>
+      <td><span class="badge ${s.estado}">${txt[s.estado]}</span>${s.estado === 'aprobada' ? `<div class="muted">hasta ${hora(s.vence)}</div>` : ''}</td>
+      <td style="white-space:nowrap">${s.estado === 'pendiente' ? `<select data-horas="${s.id}" style="width:auto;padding:6px 8px">${[1, 2, 3, 4, 5, 6].map(h => `<option ${h === 6 ? 'selected' : ''} value="${h}">${h} h</option>`).join('')}</select>
+        <button class="btn peq" data-aprobar="${s.id}">Autorizar</button> <button class="btn peq rojo" data-rechazar="${s.id}">Rechazar</button>` : ''}
+        ${s.estado === 'aprobada' && s.whatsapp ? `<button class="btn peq wa" data-avisar="${s.id}">Avisar por WhatsApp</button>` : ''}</td></tr>`).join('')}
+  </table></div>`;
+  $('lSol').querySelectorAll('[data-aprobar]').forEach(b => b.onclick = async () => {
+    const id = Number(b.dataset.aprobar), horas = Number($('lSol').querySelector(`[data-horas="${id}"]`).value);
+    try { await rpc('mov_admin_resolver', { p_id: id, p_aprobar: true, p_horas: horas }); toast(`Autorizado por ${horas} h`); await cargarEstado(); await cargarSol(); avisarSol(id); }
+    catch (e) { toast(e.message); }
+  });
+  $('lSol').querySelectorAll('[data-rechazar]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Rechazar esta solicitud?')) return;
+    try { await rpc('mov_admin_resolver', { p_id: Number(b.dataset.rechazar), p_aprobar: false }); toast('Solicitud rechazada'); await cargarEstado(); cargarSol(); }
+    catch (e) { toast(e.message); }
+  });
+  $('lSol').querySelectorAll('[data-avisar]').forEach(b => b.onclick = () => avisarSol(Number(b.dataset.avisar)));
+}
+function avisarSol(id) {
+  const s = solRows.find(x => x.id === id); const emp = s && E.empleados.find(e => e.id === s.empleado_id);
+  if (!s || !emp || !emp.whatsapp) return;
+  const pl = E.plantillas.find(p => p.activo && /autoriz/i.test(p.nombre)) || { texto: 'Hola {nombre}, ya puedes ver los movimientos de {usuario_pos} del {fecha} hasta las {vence} en {enlace}' };
+  const texto = llenarPlantilla(pl.texto, emp, { usuario_pos: s.usuario || s.empresa, fecha: fechaCorta(s.fecha), vence: hora(s.vence) });
+  abrirModal(`<h2>Avisar a ${esc(emp.nombre)}</h2><div class="preview">${esc(texto)}</div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Ahora no</button><a class="btn wa" target="_blank" rel="noopener" href="${waLink(emp.whatsapp, texto)}" onclick="cerrarModal()">Abrir WhatsApp</a></div>`);
+}
+
+// ---- Empleados y ficha ----
 const nomEmpresa = id => (E.empresas.find(e => e.id === id) || {}).nombre || '—';
+function pintarEmpleados() {
+  if (!E.empleados.length) { $('lEmpleados').innerHTML = '<p class="muted">Aún no hay empleados.</p>'; return; }
+  $('lEmpleados').innerHTML = `<div class="scroll"><table><tr><th>Empleado</th><th>Usuario</th><th>Empresas / usuarios</th><th>WhatsApp</th><th>Estado</th><th></th></tr>
+    ${E.empleados.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.puede_recibir ? ' <span class="badge ok">Recibe</span>' : ''}${e.por_confirmar ? ` <span class="badge por_verificar">${e.por_confirmar} por confirmar</span>` : ''}</td>
+      <td>${esc(e.usuario)}</td><td class="muted">${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'} · ${e.usuarios.length} usuario${e.usuarios.length === 1 ? '' : 's'}</td>
+      <td>${e.whatsapp ? '+' + esc(e.whatsapp) : '<span class="muted">—</span>'}</td><td><span class="badge ${e.activo ? 'ok' : ''}">${e.activo ? 'Activo' : 'Inactivo'}</span></td>
+      <td class="n"><button class="btn peq sec" data-ficha="${e.id}">Abrir ficha</button></td></tr>`).join('')}</table></div>`;
+  $('lEmpleados').querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha));
+}
+$('bNuevoEmp').onclick = () => abrirFicha(null);
+
+function abrirFicha(id) {
+  const r = id ? E.empleados.find(x => x.id === id) : { empresas: E.empresas.length === 1 ? [E.empresas[0].id] : [], usuarios: [], activo: true, puede_recibir: false };
+  const permisos = E.empresas.map(em => {
+    const us = E.usuarios_pos.filter(u => u.empresa_id === em.id);
+    return `<div class="permisos"><label class="check" style="margin-top:0"><input type="checkbox" class="fEmp" value="${em.id}" ${r.empresas.includes(em.id) ? 'checked' : ''}> ${esc(em.nombre)}${em.activa ? '' : ' <span class="badge">inactiva</span>'}</label>
+      ${us.length ? `<div class="usuarios" data-de="${em.id}">${us.map(u => `<label class="check"><input type="checkbox" class="fUsu" data-emp="${em.id}" value="${u.id}" ${r.usuarios.includes(u.id) ? 'checked' : ''}> ${esc(u.nombre)}${u.activo ? '' : ' (inactivo)'}</label>`).join('')}
+        <button type="button" class="btn peq sec" data-todos="${em.id}" style="margin-top:4px">Todos</button></div>` : '<div class="muted" style="margin-left:28px">Sin usuarios POS: reporta sin elegir usuario.</div>'}</div>`;
+  }).join('');
+  const plantillas = E.plantillas.filter(p => p.activo);
+  abrirModal(`<div class="top"><h2 style="margin:0">${id ? esc(r.nombre) : 'Nuevo empleado'}</h2><button class="btn sec peq" onclick="cerrarModal()">Cerrar</button></div>
+    ${id && r.por_confirmar ? `<div class="alerta" style="margin-top:10px">Tiene ${r.por_confirmar} entrega${r.por_confirmar > 1 ? 's' : ''} por confirmar.</div>` : ''}
+    <h3>Datos</h3>
+    <div class="grid2" style="gap:0 14px">
+      <div><label for="fNombre">Nombre completo</label><input id="fNombre" value="${esc(r.nombre || '')}"></div>
+      <div><label for="fUsuario">Usuario para ingresar</label><input id="fUsuario" autocapitalize="none" value="${esc(r.usuario || '')}" placeholder="ej. maria"></div>
+      <div><label for="fCedula">Cédula</label><input id="fCedula" inputmode="numeric" value="${esc(r.cedula || '')}"><div class="muted" style="margin-top:4px">Clave = últimos 4 dígitos${r.cedula ? ': <b>' + esc(r.cedula.slice(-4)) + '</b>' : ''}</div></div>
+      <div><label for="fWa">WhatsApp</label><input id="fWa" inputmode="tel" value="${esc(r.whatsapp || '')}" placeholder="300 123 4567"><div class="muted" style="margin-top:4px">Se agrega el 57 si escribes 10 dígitos.</div></div>
+    </div>
+    <label class="check"><input type="checkbox" id="fRecibe" ${r.puede_recibir ? 'checked' : ''}> Puede recibir dinero (aparece en "¿Quién recibió?" y debe confirmar lo que le entregan)</label>
+    <label class="check"><input type="checkbox" id="fActivo" ${r.activo ? 'checked' : ''}> Activo (puede ingresar)</label>
+    <h3>Puede reportar y ver</h3>
+    <div class="muted">Marca la empresa y los usuarios POS que puede usar.</div>
+    ${permisos || '<p class="muted">Primero crea una empresa.</p>'}
+    <div class="error" id="fErr"></div>
+    <div class="fila"><button class="btn" id="fGuardar">Guardar ficha</button></div>
+    ${id ? `<div class="ficha-sec"><h3>Enviar mensaje por WhatsApp</h3>
+      ${r.whatsapp ? `<select id="fPlantilla">${plantillas.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}<option value="">Mensaje libre…</option></select>
+        <textarea id="fMensaje" style="margin-top:8px"></textarea>
+        <div class="fila"><a class="btn wa" id="fEnviarWa" target="_blank" rel="noopener">Abrir WhatsApp con este mensaje</a></div>`
+      : '<p class="muted">Registra su número de WhatsApp y guarda la ficha para poder enviarle mensajes.</p>'}</div>` : ''}`, true);
+
+  $('modal').querySelectorAll('[data-todos]').forEach(b => b.onclick = () => {
+    const cajas = $('modal').querySelectorAll(`.fUsu[data-emp="${b.dataset.todos}"]`); const todas = [...cajas].every(c => c.checked);
+    cajas.forEach(c => c.checked = !todas); $('modal').querySelector(`.fEmp[value="${b.dataset.todos}"]`).checked = true;
+  });
+  $('modal').querySelectorAll('.fUsu').forEach(c => c.onchange = () => { if (c.checked) $('modal').querySelector(`.fEmp[value="${c.dataset.emp}"]`).checked = true; });
+  $('modal').querySelectorAll('.fEmp').forEach(c => c.onchange = () => {
+    if (!c.checked) $('modal').querySelectorAll(`.fUsu[data-emp="${c.value}"]`).forEach(u => u.checked = false);
+    else if (!id) $('modal').querySelectorAll(`.fUsu[data-emp="${c.value}"]`).forEach(u => u.checked = true);
+  });
+  if (id && r.whatsapp) {
+    const actualizar = () => { $('fEnviarWa').href = waLink(r.whatsapp, $('fMensaje').value); };
+    const cargarTexto = () => { const p = E.plantillas.find(x => x.id === $('fPlantilla').value); $('fMensaje').value = p ? llenarPlantilla(p.texto, r) : ''; actualizar(); };
+    $('fPlantilla').onchange = cargarTexto; $('fMensaje').oninput = actualizar; cargarTexto();
+  }
+  $('fGuardar').onclick = async () => {
+    const p = {
+      id: id || '', nombre: $('fNombre').value.trim(), usuario: $('fUsuario').value.trim().toLowerCase(), cedula: $('fCedula').value.replace(/\D/g, ''),
+      whatsapp: $('fWa').value, puede_recibir: $('fRecibe').checked, activo: $('fActivo').checked,
+      empresas: [...$('modal').querySelectorAll('.fEmp:checked')].map(c => c.value),
+      usuarios: [...$('modal').querySelectorAll('.fUsu:checked')].map(c => c.value)
+    };
+    let err = '';
+    if (!p.nombre) err = 'Escribe el nombre.'; else if (!p.usuario) err = 'Escribe el usuario.'; else if (p.cedula.length < 4) err = 'La cédula debe tener al menos 4 dígitos.';
+    else if (!p.empresas.length) err = 'Marca al menos una empresa.';
+    else if (p.empresas.some(eid => E.usuarios_pos.some(u => u.empresa_id === eid && u.activo) && !p.usuarios.some(uid => E.usuarios_pos.find(u => u.id === uid && u.empresa_id === eid)))) err = 'En cada empresa con usuarios POS marca al menos un usuario.';
+    const wa = p.whatsapp.replace(/\D/g, ''); if (wa && wa.length !== 10 && wa.length !== 12) err = 'El WhatsApp debe tener 10 dígitos (o 12 con el 57).';
+    $('fErr').textContent = err; if (err) return;
+    $('fGuardar').disabled = true;
+    try { const nuevo = await rpc('mov_admin_guardar', { p_entidad: 'empleado', p }); await cargarEstado(); toast('Ficha guardada'); abrirFicha(nuevo); }
+    catch (e) { $('fErr').textContent = e.message; $('fGuardar').disabled = false; }
+  };
+}
+
+// ---- Configuración ----
+const PIDE = { nada: '', receptor: 'Pide quién recibió (por verificar)', proveedor: 'Pide empresa que cobra' };
+const FOTO = { no: '', opcional: 'Foto opcional', obligatoria: 'Foto obligatoria' };
 function fila(nombre, sub, activo, ent, id) {
   return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
     <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
 }
 function pintarConfig() {
   const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
-  $('lEmpleados').innerHTML = t(E.empleados.map(e => fila(e.nombre, `Usuario: <b>${esc(e.usuario)}</b> · CC ••${esc(e.cedula.slice(-4))} · ${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'}`, e.activo, 'empleado', e.id)), 'Aún no hay empleados.');
   $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
   $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
-  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, x.requiere_receptor ? 'Pide quién recibió' : '', x.activo, 'tipo', x.id)), 'Sin tipos.');
-  $('lReceptores').innerHTML = t(E.receptores.map(x => fila(x.nombre, '', x.activo, 'receptor', x.id)), 'Sin personas autorizadas.');
+  $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto]].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
+  $('lProveedores').innerHTML = t(E.proveedores.map(x => fila(x.nombre, '', x.activo, 'proveedor', x.id)), 'Aún no hay empresas que cobran.');
+  $('lPlantillas').innerHTML = t(E.plantillas.map(x => fila(x.nombre, esc(x.texto.slice(0, 70)) + (x.texto.length > 70 ? '…' : ''), x.activo, 'plantilla', x.id)), 'Sin mensajes.');
+  const rec = E.empleados.filter(e => e.puede_recibir && e.activo);
+  $('lReceptores').innerHTML = rec.length ? rec.map(e => `<span class="badge ok" style="margin:2px">${esc(e.nombre)}</span>`).join('') : '<p class="muted">Ningún empleado tiene el rol todavía.</p>';
   document.querySelectorAll('[data-editar]').forEach(b => b.onclick = () => abrir(b.dataset.editar, b.dataset.id));
 }
 document.querySelectorAll('[data-nuevo]').forEach(b => b.onclick = () => abrir(b.dataset.nuevo, null));
 
-const TITULOS = { empleado: 'empleado', empresa: 'empresa', usuario_pos: 'usuario POS', tipo: 'tipo de movimiento', receptor: 'persona autorizada' };
-const LISTA = { empleado: 'empleados', empresa: 'empresas', usuario_pos: 'usuarios_pos', tipo: 'tipos', receptor: 'receptores' };
+const TITULOS = { empresa: 'empresa', usuario_pos: 'usuario POS', tipo: 'tipo de movimiento', proveedor: 'empresa que cobra', plantilla: 'mensaje predefinido' };
+const LISTA = { empresa: 'empresas', usuario_pos: 'usuarios_pos', tipo: 'tipos', proveedor: 'proveedores', plantilla: 'plantillas' };
 function abrir(ent, id) {
   const r = id ? E[LISTA[ent]].find(x => x.id === id) : {};
   const activo = ent === 'empresa' ? (r.activa ?? true) : (r.activo ?? true);
-  let h = `<h2>${id ? 'Editar' : 'Nuevo'} ${TITULOS[ent]}</h2>
-    <label for="mNombre">Nombre</label><input id="mNombre" value="${esc(r.nombre || '')}">`;
-  if (ent === 'empleado') {
-    h += `<label for="mUsuario">Usuario para ingresar</label><input id="mUsuario" autocapitalize="none" value="${esc(r.usuario || '')}" placeholder="ej. maria">
-      <label for="mCedula">Cédula</label><input id="mCedula" inputmode="numeric" value="${esc(r.cedula || '')}">
-      <div class="muted" style="margin-top:4px">Su clave será los últimos 4 dígitos.</div>
-      <label>Puede reportar en</label>${E.empresas.map(e => `<label class="check" style="margin-top:6px"><input type="checkbox" class="mEmp" value="${e.id}" ${(r.empresas || (E.empresas.length === 1 ? [e.id] : [])).includes(e.id) ? 'checked' : ''}> ${esc(e.nombre)}</label>`).join('')}`;
-  }
-  if (ent === 'usuario_pos') {
-    h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
-  }
-  if (['empresa', 'usuario_pos', 'tipo'].includes(ent)) {
-    h += `<label for="mOrden">Orden en la lista</label><input id="mOrden" type="number" value="${r.orden ?? 0}">`;
-  }
-  if (ent === 'tipo') {
-    h += `<label class="check"><input type="checkbox" id="mReceptor" ${r.requiere_receptor ? 'checked' : ''}> Pedir quién recibió (como en "Recogida")</label>`;
-  }
+  let h = `<h2>${id ? 'Editar' : 'Nuevo'} ${TITULOS[ent]}</h2><label for="mNombre">Nombre</label><input id="mNombre" value="${esc(r.nombre || '')}">`;
+  if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
+  if (ent === 'tipo') h += `<label for="mPide">Además del valor, pedir</label><select id="mPide">
+      <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
+    <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>`;
+  if (ent === 'plantilla') h += `<label for="mTexto">Mensaje</label><textarea id="mTexto">${esc(r.texto || '')}</textarea>
+    <div class="muted" style="margin-top:6px">Puedes usar: {nombre} {nombre_completo} {usuario} {clave} {enlace} {empresas} {usuarios}. Para avisos de solicitudes: {usuario_pos} {fecha} {vence}.</div>`;
+  if (['empresa', 'usuario_pos', 'tipo', 'plantilla'].includes(ent)) h += `<label for="mOrden">Orden en la lista</label><input id="mOrden" type="number" value="${r.orden ?? 0}">`;
   h += `<label class="check"><input type="checkbox" id="mActivo" ${activo ? 'checked' : ''}> Habilitado</label>
     <div class="error" id="mErr"></div>
-    <div class="fila"><button class="btn sec" id="mCancelar">Cancelar</button><button class="btn" id="mGuardar">Guardar</button></div>`;
-  $('modal').innerHTML = h; $('ovModal').classList.remove('hidden'); $('mNombre').focus();
-  $('mCancelar').onclick = () => $('ovModal').classList.add('hidden');
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mGuardar">Guardar</button></div>`;
+  abrirModal(h);
+  if (ent === 'tipo') { $('mPide').value = r.pide || 'nada'; $('mFoto').value = r.foto || 'no'; }
+  $('mNombre').focus();
   $('mGuardar').onclick = async () => {
     const p = { id: id || '', nombre: $('mNombre').value.trim() };
     if (!p.nombre) { $('mErr').textContent = 'Escribe el nombre.'; return; }
     p[ent === 'empresa' ? 'activa' : 'activo'] = $('mActivo').checked;
     if ($('mOrden')) p.orden = Number($('mOrden').value) || 0;
-    if (ent === 'tipo') p.requiere_receptor = $('mReceptor').checked;
+    if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; }
+    if (ent === 'plantilla') { p.texto = $('mTexto').value.trim(); if (!p.texto) { $('mErr').textContent = 'Escribe el mensaje.'; return; } }
     if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
-    if (ent === 'empleado') {
-      p.usuario = $('mUsuario').value.trim().toLowerCase(); p.cedula = $('mCedula').value.replace(/\D/g, '');
-      p.empresas = [...document.querySelectorAll('.mEmp:checked')].map(c => c.value);
-      if (!p.usuario) { $('mErr').textContent = 'Escribe el usuario.'; return; }
-      if (p.cedula.length < 4) { $('mErr').textContent = 'La cédula debe tener al menos 4 dígitos.'; return; }
-      if (!p.empresas.length) { $('mErr').textContent = 'Marca al menos una empresa.'; return; }
-    }
     $('mGuardar').disabled = true;
-    try {
-      await rpc('mov_admin_guardar', { p_entidad: ent, p });
-      E = await rpc('mov_admin_estado'); pintarConfig(); pintarFiltrosHist();
-      $('ovModal').classList.add('hidden'); toast('Guardado');
-    } catch (e) { $('mErr').textContent = e.message; $('mGuardar').disabled = false; }
+    try { await rpc('mov_admin_guardar', { p_entidad: ent, p }); await cargarEstado(); cerrarModal(); toast('Guardado'); }
+    catch (e) { $('mErr').textContent = e.message; $('mGuardar').disabled = false; }
   };
 }
 
