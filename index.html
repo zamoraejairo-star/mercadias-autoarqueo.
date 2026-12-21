@@ -258,7 +258,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221082227';
+  var V = '20261221095617';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -821,6 +821,7 @@ async function cargarCajas() {
     const multi = new Set(cajas.map(c => c.empresa_id)).size > 1;
     $('cajas').innerHTML = cajas.length ? cajas.map((c, i) => `<button class="caja ${c.hecho ? 'hecha' : ''}" data-i="${i}">
       <div><b>${esc(c.nombre)}</b>${multi && c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}
+        ${!c.hecho && c.probable ? `<div class="muted">Responsable probable: ${c.probable.id === cfg.id ? '<b>tú</b>' : esc(c.probable.nombre)}</div>` : ''}
         ${c.hecho ? `<div class="muted">Arqueada por ${esc(c.hecho.mio ? 'ti' : c.hecho.por)} a las ${hora(c.hecho.creado)}</div>` : ''}</div>
       <span class="badge ${c.hecho ? 'aprobada' : 'pendiente'}">${c.hecho ? 'Hecha' : 'Pendiente'}</span></button>`).join('')
       : '<p class="muted">No tienes cajas asignadas.</p>';
