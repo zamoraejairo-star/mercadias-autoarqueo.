@@ -173,7 +173,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- ARQUEOS -->
   <div id="tArq" class="hidden">
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
-      <p class="muted">Haz el arqueo de una caja que nadie haya arqueado, o márcala "sin venta" para que su base pase igual al día siguiente. La base provisional y la venta se guardan solas al salir del campo y quedan listas para el arqueo; si lo hace un empleado, usa tu base provisional.</p>
+      <p class="muted">Escribe responsable, base, venta o efectivo contado y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. Los arqueos hechos por empleados se corrigen desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
     <div class="card"><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
@@ -215,7 +215,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221132240';
+  var V = '20261221132640';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -702,6 +702,8 @@ let arqRows = [];
 const difFinal = r => r.cuadrado_admin ? 0 : Number(r.diferencia);
 const difHtml = (d, sv, cuad) => cuad ? `<span class="cero" title="Diferencia original ${COP(d)}">Cuadrado por admin</span>` : sv ? '<span class="cero">Sin venta</span>' : Number(d) === 0 ? '<span class="cero">Cuadrada</span>' : `<span class="${d < 0 ? 'neg' : 'pos'}">${d < 0 ? 'Faltante ' : 'Sobrante '}${COP(Math.abs(d))}</span>`;
 const bd = c => (c.borrador && c.borrador.datos) || {};
+let pendientesGuardar = 0;
+window.addEventListener('beforeunload', e => { if (pendientesGuardar > 0 || document.querySelector('[data-inl]') && [...document.querySelectorAll('[data-inl]')].some(i => i._sucio)) { e.preventDefault(); e.returnValue = ''; } });
 // resultado provisional de una caja sin arqueo: base + venta − movimientos, contra lo contado si ya hay conteo
 function resProv(c) {
   const b = bd(c);
@@ -719,60 +721,73 @@ async function cargarCajasAdm() {
   try {
     const fecha = $('qFecha').value;
     const cajas = await rpc('arq_admin_cajas', { p_fecha: fecha });
-    const ids = cajas.filter(c => c.arqueo_id).length;
+    const ids = cajas.filter(c => c.arqueo).length;
     const lbl = t => `<div class="muted" style="font-size:12px">${t}</div>`;
-    const estadoBase = a => a.base_validacion === 'pendiente' ? (a.creado_por_admin ? ' <span class="badge pendiente">por confirmar</span>' : ' <span class="badge pendiente">sugerida</span>') : '';
     const optsResp = (c, sel) => `<option value="">Sin responsable</option>` + E.empleados.filter(e => e.empresas.includes(c.empresa_id) || e.id === sel || (c.probable && e.id === c.probable.id))
       .map(e => `<option value="${e.id}" ${e.id === sel ? 'selected' : ''}>${esc(e.nombre)}${c.probable && e.id === c.probable.id ? ' (sugerido)' : ''}</option>`).join('');
-    $('qCajas').innerHTML = `<div class="muted" style="margin-bottom:6px">${ids} de ${cajas.length} cajas arqueadas</div><div class="scroll"><table>${cajas.map((c, i) => {
-      const a = c.arqueo;
-      let base, venta, resp;
-      if (a) {
-        base = lbl(a.base_validacion === 'pendiente' ? 'Base' : 'Base (real)') + `<b>${COP(a.base_inicial)}</b>${estadoBase(a)}`;
-        venta = lbl('Venta del día') + (a.sin_venta ? '<b>Sin venta</b>' : `<b>${COP(a.venta_total)}</b>`);
-        resp = lbl(a.creado_por_admin ? 'Responsable' : 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')') + `<select class="inl" style="width:190px;text-align:left" data-resparq="${a.id}">${optsResp(c, a.empleado_id)}</select>`;
-      } else {
-        const b = bd(c);
-        base = c.sin_base
-          ? lbl('Base provisional') + `<input class="inl ${b.base != null ? 'ok' : ''}" inputmode="numeric" data-inl="base" data-i="${i}" placeholder="$ 0" value="${b.base != null ? COP(b.base) : ''}">`
-          : lbl('Base (real)') + `<b>${COP(c.base_auto)}</b>`;
-        venta = lbl('Venta del día') + `<input class="inl ${b.venta != null ? 'ok' : ''}" inputmode="numeric" data-inl="venta" data-i="${i}" placeholder="$ 0" value="${b.venta != null ? COP(b.venta) : ''}">`;
-        const selR = b.responsable !== undefined ? b.responsable : (c.probable ? c.probable.id : '');
-        resp = lbl('Responsable') + `<select class="inl ${b.responsable !== undefined ? 'ok' : ''}" style="width:170px;text-align:left" data-inl="responsable" data-i="${i}">${optsResp(c, selR)}</select>`;
-      }
-      const probable = c.probable ? `<div class="muted" style="font-size:12px">Sugerido: ${esc(c.probable.nombre)} (${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>';
+    const inl = (campo, i, val, ph = '$ 0') => `<input class="inl ${val !== '' ? 'ok' : ''}" inputmode="numeric" data-campo="${campo}" data-i="${i}" placeholder="${ph}" value="${val}">`;
+    $('qCajas').innerHTML = `<div class="muted" style="margin-bottom:6px">${ids} de ${cajas.length} cajas con arqueo</div><div class="scroll"><table>${cajas.map((c, i) => {
+      const a = c.arqueo, ed = !a || !!a.creado_por_admin;
+      const selR = a ? a.empleado_id : (c.probable ? c.probable.id : '');
+      const resp = lbl(a && !a.creado_por_admin ? 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')' : 'Responsable') + `<select class="inl" style="width:190px;text-align:left" data-campo="responsable" data-i="${i}">${optsResp(c, selR)}</select>`
+        + (c.probable ? `<div class="muted" style="font-size:12px">Sugerido: ${esc(c.probable.nombre)} (${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
+      let base;
+      if (a && a.base_validacion !== 'pendiente') base = lbl('Base (real)') + `<b>${COP(a.base_inicial)}</b>`;
+      else if (a) base = lbl('Base provisional') + (ed ? inl('base', i, Number(a.base_inicial) ? COP(a.base_inicial) : '') : `<b>${COP(a.base_inicial)}</b>`);
+      else base = c.sin_base ? lbl('Base provisional') + inl('base', i, '') : lbl('Base (real)') + `<b>${COP(c.base_auto)}</b>`;
+      const venta = lbl('Venta del día') + (a && a.sin_venta ? '<b>Sin venta</b>' : ed ? inl('venta', i, a && a.venta_registrada ? COP(a.venta_total) : '') : `<b>${COP(a.venta_total)}</b>`);
+      const cont = lbl('Efectivo contado') + (a && a.sin_venta ? '<b>—</b>' : ed ? inl('contado', i, a && a.conteo_registrado ? COP(a.efectivo_contado) : '') : `<b>${COP(a.efectivo_contado)}</b>`);
       return `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
-        <td>${resp}${probable}</td><td>${base}</td><td>${venta}</td>
-        <td>${a ? (a.sin_venta ? '<span class="badge ok">Sin venta</span>' : `<span class="badge ok">Arqueada</span><div style="margin-top:4px">${difHtml(Number(a.diferencia), false, a.cuadrado_admin)}</div>`) : `<span class="badge ${c.borrador ? 'pendiente' : ''}">${c.borrador ? 'Borrador' : 'Pendiente'}</span><div data-res="${i}" style="margin-top:4px">${resProv(c)}</div>`}</td>
-        <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>` : `<button class="btn peq" data-hacer="${i}">${c.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
+        <td>${resp}</td><td>${base}</td><td>${venta}</td><td>${cont}</td>
+        <td data-res="${i}" style="min-width:190px">${resCaja(c)}</td>
+        <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>` : `<button class="btn peq" data-hacer="${i}">Hacer arqueo</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
     }).join('')}</table></div>`;
     $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.hacer)], false));
-    $('qCajas').querySelectorAll('input[data-inl]').forEach(inp => {
-      inp.oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; e.target.classList.remove('ok'); };
-      inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+    // guardado: al dejar de escribir (1 s), al salir del campo y con Enter
+    const guardarCampo = async inp => {
+      clearTimeout(inp._t); if (!inp._sucio) return; inp._sucio = false;
+      const c = cajas[Number(inp.dataset.i)], campo = inp.dataset.campo;
+      pendientesGuardar++;
+      try {
+        if (campo === 'responsable' && c.arqueo) await rpc('arq_admin_responsable', { p_id: c.arqueo.id, p_empleado: inp.value || null });
+        const r = campo === 'responsable' && c.arqueo ? null : await rpc('arq_admin_rapido', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_campo: campo, p_valor: inp.value });
+        if (r) c.arqueo = { ...(c.arqueo || {}), ...r, creado_por_admin: r.creado_por_admin };
+        else c.arqueo.empleado_id = inp.value || null;
+        if (!inp._sucio) inp.classList.add('ok');
+        const tr = inp.closest('tr');
+        tr.querySelector('[data-res]').innerHTML = resCaja(c);
+        const acc = tr.querySelector('td.n'); if (acc && acc.querySelector('[data-hacer]')) { acc.innerHTML = `<button class="btn peq sec" data-vercaja="${inp.dataset.i}">Ver arqueo</button>`; acc.querySelector('button').onclick = () => abrirCajaDia(c, fecha); }
+      } catch (e) { inp._sucio = true; inp.classList.remove('ok'); toast('No se pudo guardar: ' + e.message); }
+      finally { pendientesGuardar--; }
+    };
+    $('qCajas').querySelectorAll('input[data-campo]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const v = inp.value.replace(/\D/g, '').slice(0, 12); inp.value = v ? COP(v) : '';
+        inp.classList.remove('ok'); inp._sucio = true; clearTimeout(inp._t); inp._t = setTimeout(() => guardarCampo(inp), 1000);
+      });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); guardarCampo(inp); } });
+      inp.addEventListener('blur', () => guardarCampo(inp));
     });
-    $('qCajas').querySelectorAll('[data-inl]').forEach(inp => {
-      inp.onchange = async () => {
-        const c = cajas[Number(inp.dataset.i)]; const datos = { ...bd(c) };
-        if (inp.dataset.inl === 'responsable') datos.responsable = inp.value;
-        else { const v = inp.value.replace(/\D/g, ''); datos[inp.dataset.inl] = v === '' ? null : Number(v); }
-        if (datos.responsable === undefined && c.probable) datos.responsable = c.probable.id;
-        try {
-          await rpc('arq_admin_borrador', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_datos: datos });
-          c.borrador = { datos, actualizado: new Date().toISOString() }; inp.classList.add('ok');
-          const rc = $('qCajas').querySelector(`[data-res="${inp.dataset.i}"]`); if (rc) rc.innerHTML = resProv(c);
-          const est = inp.closest('tr').querySelector('.badge'); if (est) { est.className = 'badge pendiente'; est.textContent = 'Borrador'; }
-          const btn = inp.closest('tr').querySelector('[data-hacer]'); if (btn) btn.textContent = 'Continuar arqueo';
-        } catch (e) { toast(e.message); }
-      };
-    });
-    $('qCajas').querySelectorAll('[data-resparq]').forEach(sel => sel.onchange = async () => {
-      try { await rpc('arq_admin_responsable', { p_id: Number(sel.dataset.resparq), p_empleado: sel.value || null }); sel.classList.add('ok'); toast('Responsable actualizado (queda en el historial)'); }
-      catch (e) { toast(e.message); }
-    });
+    $('qCajas').querySelectorAll('select[data-campo]').forEach(sel => sel.addEventListener('change', () => { sel._sucio = true; guardarCampo(sel); }));
     $('qCajas').querySelectorAll('[data-vercaja]').forEach(b => b.onclick = () => abrirCajaDia(cajas[Number(b.dataset.vercaja)], fecha));
     $('qCajas').querySelectorAll('[data-sinventa]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.sinventa)], true));
   } catch (e) { $('qCajas').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+// resultado y avisos de una caja
+function resCaja(c) {
+  const a = c.arqueo;
+  if (!a) {
+    const base = c.sin_base ? 0 : Number(c.base_auto || 0), movs = Number(c.movs_total || 0);
+    return `<span class="badge">Sin arqueo</span><div class="muted" style="font-size:12px;margin-top:4px">Movs. ${COP(movs)} · Base ${COP(base)}</div><div class="muted" style="font-size:12px">Escribe un dato para crear el arqueo</div>`;
+  }
+  if (a.sin_venta) return '<span class="badge ok">Sin venta</span>';
+  const avisos = [];
+  if (a.venta_registrada === false) avisos.push('Venta vacía ($0)');
+  if (a.conteo_registrado === false) avisos.push('Conteo vacío ($0)');
+  if (a.base_validacion === 'pendiente') avisos.push('Base por confirmar');
+  return `${difHtml(Number(a.diferencia), false, a.cuadrado_admin)}
+    <div class="muted" style="font-size:12px;margin-top:2px">Esperado ${COP(a.esperado)} · Movs. ${COP(a.movimientos_total)}</div>
+    ${avisos.map(t => `<div style="font-size:12px;color:var(--ambar);font-weight:600">⚠ ${t}</div>`).join('')}`;
 }
 $('qFecha').onchange = () => { $('qNext').disabled = $('qFecha').value >= E.hoy; cargarCajasAdm(); };
 $('qPrev').onclick = () => { $('qFecha').value = sumar($('qFecha').value, -1); $('qFecha').onchange(); };
@@ -834,7 +849,7 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
     ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}, quien más reportó en esta caja (${c.probable.n}).</div>` : ''}
     <div class="error" id="maErr"></div>
     ${c.borrador && !sinVenta ? `<div class="muted" style="margin-top:8px">Continuando borrador guardado el ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}.</div>` : ''}
-    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button>${sinVenta ? '' : `${c.borrador ? '<button class="btn rojo" id="maDescartar">Descartar borrador</button>' : ''}<button class="btn sec" id="maBorrador">Guardar borrador</button>`}<button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
   const inicial = () => [...$('modal').querySelectorAll('input:not([type=checkbox])')].map(i => i.value).join('|');
   let snap = null; setTimeout(() => { snap = inicial(); }, 0);
   enlazarNav(c, fecha, () => snap !== null && inicial() !== snap);
