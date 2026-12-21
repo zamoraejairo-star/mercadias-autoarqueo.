@@ -59,10 +59,42 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 .pend{background:var(--ambarc);border:1px solid #fedf89}
 .datos{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media print{body{display:none!important}}
+.app.con-nav{padding-bottom:110px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--borde);display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.nav div{display:flex;max-width:520px;width:100%}
+.nav button{flex:1;border:0;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--gris);padding:10px 4px 12px;cursor:pointer}
+.nav button span{display:block;font-size:22px;margin-bottom:2px}
+.nav button.on{color:var(--verde)}
+.reloj{font-size:40px;font-weight:800;text-align:center;margin:6px 0 2px;letter-spacing:-.02em}
+.linea{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid #eef2ef}
+.linea:first-child{border-top:0}
+.linea.vacia{color:var(--gris)}
+.den{display:grid;grid-template-columns:1fr 92px 1fr;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #eef2ef}
+.den input{padding:10px;text-align:center}
+.den .st{text-align:right;color:var(--gris);font-size:14px}
+.caja{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:1.5px solid var(--borde);background:#fff;border-radius:14px;padding:14px;font:inherit;text-align:left;cursor:pointer;margin-top:8px;color:var(--texto)}
+.caja.hecha{background:#f6f8f7;cursor:default}
+.res-arq{border-radius:14px;padding:16px;text-align:center;margin-top:12px}
+.res-arq .n{font-size:30px;font-weight:800}
+.res-arq.ok{background:var(--claro);color:var(--verde)}.res-arq.mal{background:#fef3f2;color:var(--rojo)}.res-arq.mas{background:#eff8ff;color:#175cd3}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
+
+  <!-- REGISTRO POR INVITACIÓN -->
+  <section id="vRegistro" class="hidden">
+    <div class="logo">⇄</div>
+    <h1 class="centro">Completa tu registro</h1>
+    <p class="muted centro" id="regHola"></p>
+    <form class="card" id="fRegistro" autocomplete="off">
+      <label for="rCedula">Número de cédula</label><input id="rCedula" inputmode="numeric" required>
+      <div class="muted" style="margin-top:6px">Los últimos 4 dígitos serán tu clave para ingresar.</div>
+      <label for="rWa">Tu WhatsApp</label><input id="rWa" inputmode="tel" placeholder="300 123 4567" required>
+      <div class="error" id="rErr"></div>
+      <button class="btn" id="rBtn">Guardar y entrar</button>
+    </form>
+  </section>
 
   <!-- LOGIN -->
   <section id="vLogin" class="hidden">
@@ -85,6 +117,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div><div class="muted">Hola,</div><h1 id="nombre"></h1></div>
       <button class="link" id="bSalir">Salir</button>
     </div>
+    <div id="pMov">
     <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
 
     <div class="card pend hidden" id="cardConfirmar">
@@ -104,6 +137,37 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div class="top"><h2>Ver otro día</h2><button class="btn sec peq" id="bSolicitar">Solicitar</button></div>
       <p class="muted" style="margin:6px 0 0">Pide autorización indicando la fecha y el usuario. Cuando la autoricen, podrás verlo por tiempo limitado.</p>
       <div id="misSolicitudes" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card hidden" id="cardAtrasados">
+      <h2>Reportes con fecha atrasada</h2>
+      <p class="muted" style="margin:6px 0 0">Quedan sujetos a validación del administrador.</p>
+      <div id="listaAtrasados" style="margin-top:6px"></div>
+    </div>
+    </div>
+
+    <!-- ASISTENCIA -->
+    <div id="pAsis" class="hidden">
+      <div class="card">
+        <h2>Asistencia de hoy</h2>
+        <div class="muted" id="asisFecha"></div>
+        <div class="reloj" id="asisReloj"></div>
+        <div id="asisEmpresa" class="hidden"><label>Empresa donde trabajas hoy</label><div class="chips" id="cAsisEmp"></div></div>
+        <div id="asisAcciones" style="margin-top:14px"></div>
+        <div class="error" id="asisErr"></div>
+      </div>
+      <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
+    </div>
+
+    <!-- AUTOARQUEO -->
+    <div id="pArq" class="hidden">
+      <div class="card" id="arqLista">
+        <div class="top"><h2>Autoarqueo de hoy</h2><button class="link" id="bArqAct">↻ Actualizar</button></div>
+        <p class="muted" style="margin:6px 0 0">Elige la caja que vas a arquear. Cada caja se arquea una sola vez al día.</p>
+        <div id="cajas" style="margin-top:6px"></div>
+      </div>
+      <div id="arqForm" class="hidden"></div>
+      <div class="card" id="arqMisCard"><h2>Mis arqueos</h2><p class="muted" style="margin:6px 0 0">Arqueos bajo tu responsabilidad (últimos 90 días).</p><div id="arqMis" style="margin-top:6px"></div></div>
     </div>
   </section>
 </div>
@@ -126,12 +190,15 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div id="gFoto" class="hidden"><label id="lFoto">Foto del soporte</label>
         <label class="foto-box" for="iFoto" id="fotoBox"><span id="fotoTxt">📷 Tomar o elegir foto</span></label>
         <input id="iFoto" type="file" accept="image/*" capture="environment" class="hidden"></div>
+      <label class="check" style="display:flex;align-items:center;gap:8px;margin-top:18px;font-weight:600"><input type="checkbox" id="chkAtrasado" style="width:auto;transform:scale(1.3)"> Es de un día anterior</label>
+      <div id="gFecha" class="hidden"><input id="iFecha" type="date" style="margin-top:8px">
+        <div class="aviso">Quedará pendiente hasta que el administrador lo valide.</div></div>
       <div class="error" id="fErr"></div>
       <button class="btn" id="bContinuar" style="margin-top:8px">Continuar</button>
     </div>
     <div id="paso2" class="hidden">
       <h1>Confirma el movimiento</h1>
-      <p class="muted">La fecha y la hora se registran automáticamente al confirmar.</p>
+      <p class="muted" id="notaFecha">La fecha y la hora se registran automáticamente al confirmar.</p>
       <div class="resumen" id="resumen"></div>
       <div class="error" id="cErr"></div>
       <div class="fila"><button class="btn sec" id="bVolver">Corregir</button><button class="btn" id="bConfirmar">Confirmar</button></div>
@@ -161,6 +228,12 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
   </div>
 </div>
 
+<nav class="nav hidden" id="nav"><div>
+  <button data-p="pMov" class="on"><span>⇄</span>Movimientos</button>
+  <button data-p="pAsis"><span>🕘</span>Asistencia</button>
+  <button data-p="pArq"><span>🧮</span>Autoarqueo</button>
+</div></nav>
+
 <div class="toast hidden" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -186,7 +259,16 @@ const ERRORES = {
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
   RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
   ACCESO_VENCIDO: 'Ese acceso ya venció o no está autorizado.',
-  FECHA_INVALIDA: 'La fecha debe ser anterior a hoy.',
+  FECHA_INVALIDA: 'Revisa la fecha (anterior a hoy y máximo 31 días atrás).',
+  YA_HECHO: 'Esta caja ya fue arqueada hoy.',
+  EVENTO_INVALIDO: 'Ese registro no corresponde ahora. Actualiza la pantalla.',
+  YA_REGISTRADA: 'Ya registraste tu jornada de hoy.',
+  SIN_ENTRADA: 'Primero registra tu entrada.',
+  CONTEO_INVALIDO: 'Revisa las cantidades del conteo.',
+  BASE_REQUERIDA: 'Esta caja no tiene arqueos anteriores: escribe la base inicial sugerida.',
+  INVITACION_INVALIDA: 'Este enlace de registro ya fue usado o no es válido. Pide uno nuevo.',
+  CEDULA_INVALIDA: 'Escribe tu número de cédula completo.',
+  WHATSAPP_INVALIDO: 'Escribe tu WhatsApp de 10 dígitos.',
   PROVEEDOR_REQUERIDO: 'Selecciona la empresa que cobra.',
   FOTO_REQUERIDA: 'Este tipo de movimiento necesita foto.',
   FOTO_INVALIDA: 'La foto no se subió bien. Tómala de nuevo.',
@@ -204,7 +286,10 @@ let token = store.get('mov_token');
 let cfg = null, sel = {}, hoyFilas = [], filtroUsuario = '';
 
 function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 3500); }
-function vista(v) { ['vLogin', 'vInicio'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+function vista(v) {
+  ['vLogin', 'vInicio', 'vRegistro'].forEach(x => $(x).classList.toggle('hidden', x !== v));
+  $('nav').classList.toggle('hidden', v !== 'vInicio'); $('app').classList.toggle('con-nav', v === 'vInicio');
+}
 document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => $(b.dataset.cerrar).classList.add('hidden'));
 document.addEventListener('contextmenu', e => { if (e.target.closest('.datos')) e.preventDefault(); });
 
@@ -246,7 +331,8 @@ async function iniciar() {
     $('nombre').textContent = cfg.nombre;
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio');
-    cargarHoy(); cargarSolicitudes(); cargarConfirmar();
+    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados();
+    if (panel === 'pAsis') cargarAsis(); if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Empresas donde puede reportar: sin usuarios POS, o con al menos uno permitido
@@ -283,7 +369,17 @@ function pintarHoy() {
   $('fUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { filtroUsuario = c.dataset.u; pintarHoy(); });
   $('hoyResumen').innerHTML = resumenHTML(hoyFilas.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario));
 }
-$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); };
+$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); };
+async function cargarAtrasados() {
+  try {
+    const rows = await rpc('mov_mis_atrasados', { p_token: token });
+    const txt = { pendiente: ['pendiente', 'Por validar'], aprobada: ['aprobada', 'Validado'], rechazada: ['rechazada', 'Rechazado'] };
+    $('cardAtrasados').classList.toggle('hidden', !rows.length);
+    $('listaAtrasados').innerHTML = rows.map(r => `<div class="item"><div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b>
+      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}</span></div>
+      <div><span class="badge ${txt[r.validacion][0]}">${txt[r.validacion][1]}</span></div></div>`).join('');
+  } catch (e) { /* silencioso */ }
+}
 
 // ---- Confirmar recibidos ----
 async function cargarConfirmar() {
@@ -372,9 +468,15 @@ $('bRegistrar').onclick = async () => {
   pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
   $('iValor').value = ''; $('fErr').textContent = ''; $('cErr').textContent = '';
+  $('chkAtrasado').checked = false; $('gFecha').classList.add('hidden');
+  const hoyD = new Date(cfg.hoy + 'T12:00:00'), ayer = new Date(hoyD), min = new Date(hoyD);
+  ayer.setDate(ayer.getDate() - 1); min.setDate(min.getDate() - 31);
+  $('iFecha').max = ayer.toISOString().slice(0, 10); $('iFecha').min = min.toISOString().slice(0, 10); $('iFecha').value = $('iFecha').max;
   $('paso1').classList.remove('hidden'); $('paso2').classList.add('hidden');
   $('ovForm').classList.remove('hidden');
 };
+$('chkAtrasado').onchange = () => $('gFecha').classList.toggle('hidden', !$('chkAtrasado').checked);
+const fechaSel = () => $('chkAtrasado').checked ? $('iFecha').value : null;
 $('iValor').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? COP(d) : ''; });
 const valorNum = () => Number($('iValor').value.replace(/\D/g, '')) || 0;
 
@@ -388,6 +490,7 @@ $('bContinuar').onclick = () => {
   else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor) err = 'Selecciona la empresa que cobra.';
   else if (t.foto === 'obligatoria' && !fotoBlob) err = 'Toma la foto del soporte.';
+  else if ($('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
   $('fErr').textContent = err;
   if (err) return;
   const nom = (arr, id) => (arr.find(x => x.id === id) || {}).nombre;
@@ -399,8 +502,10 @@ $('bContinuar').onclick = () => {
     t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
     t.pide === 'proveedor' ? ['Empresa que cobra', nom(cfg.proveedores, sel.proveedor)] : null,
     t.foto !== 'no' ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
+    fechaSel() ? ['Fecha', new Date(fechaSel() + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' }) + ' (por validar)'] : null,
     ['Reporta', cfg.nombre]
   ].filter(Boolean);
+  $('notaFecha').textContent = fechaSel() ? 'Quedará pendiente hasta que el administrador lo valide.' : 'La fecha y la hora se registran automáticamente al confirmar.';
   $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('') + (fotoUrl && t.foto !== 'no' ? `<img src="${fotoUrl}" alt="" style="max-width:100%;max-height:160px;border-radius:10px;margin-top:8px">` : '');
   $('paso1').classList.add('hidden'); $('paso2').classList.remove('hidden');
 };
@@ -415,12 +520,12 @@ $('bConfirmar').onclick = async () => {
     const r = await rpc('mov_registrar', {
       p_token: token, p_empresa: sel.empresa, p_usuario_pos: emp.usuarios.length ? sel.usuario : null,
       p_tipo: sel.tipo, p_valor: valorNum(), p_receptor: t.pide === 'receptor' ? sel.receptor : null,
-      p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto
+      p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel()
     });
     limpiarFoto();
     $('ovForm').classList.add('hidden');
-    toast(`✓ Movimiento registrado a las ${hora(r.creado)}`);
-    cargarHoy();
+    toast(r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
+    cargarHoy(); if (r.validacion) cargarAtrasados();
   } catch (e) { if (token) $('cErr').textContent = msgError(e); }
   finally { b.disabled = false; b.textContent = 'Confirmar'; }
 };
@@ -479,8 +584,224 @@ $('bEnviarSol').onclick = async () => {
   finally { b.disabled = false; }
 };
 
+// ---- Pestañas ----
+let panel = 'pMov';
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
+  panel = b.dataset.p;
+  document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
+  ['pMov', 'pAsis', 'pArq'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
+  window.scrollTo(0, 0);
+  if (panel === 'pAsis') cargarAsis();
+  if (panel === 'pArq') cargarCajas();
+});
+
+// ---- Asistencia ----
+const EVENTOS = [['entrada', 'Entrada'], ['sal_r1', 'Salida a receso 1'], ['lle_r1', 'Llegada de receso 1'], ['sal_r2', 'Salida a receso 2'], ['lle_r2', 'Llegada de receso 2'], ['salida', 'Salida definitiva']];
+let asis = null;
+setInterval(() => { if (!$('pAsis').classList.contains('hidden')) $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }); }, 1000);
+function siguientes(j) {
+  if (!j) return ['entrada'];
+  if (j.salida) return [];
+  if (j.sal_r2 && !j.lle_r2) return ['lle_r2'];
+  if (j.lle_r2) return ['salida'];
+  if (j.sal_r1 && !j.lle_r1) return ['lle_r1'];
+  if (j.lle_r1) return ['sal_r2', 'salida'];
+  return ['sal_r1', 'salida'];
+}
+function minutos(j) {
+  const t = k => j[k] ? new Date(j[k]).getTime() : null;
+  const fin = t('salida') || Date.now();
+  let m = (fin - t('entrada')) / 60000;
+  if (t('sal_r1')) m -= ((t('lle_r1') || Date.now()) - t('sal_r1')) / 60000;
+  if (t('sal_r2')) m -= ((t('lle_r2') || Date.now()) - t('sal_r2')) / 60000;
+  return Math.max(0, Math.round(m));
+}
+async function cargarAsis() {
+  $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
+  try { asis = await rpc('asis_estado', { p_token: token }); pintarAsis(); }
+  catch (e) { if (token) $('asisErr').textContent = msgError(e); }
+}
+function pintarAsis() {
+  const j = asis.jornada, sig = siguientes(j);
+  $('asisFecha').textContent = fechaTxt(j ? j.fecha : asis.hoy);
+  const emps = cfg.empresas;
+  const pedirEmp = !j && emps.length > 1;
+  $('asisEmpresa').classList.toggle('hidden', !pedirEmp);
+  if (pedirEmp) { if (!emps.some(e => e.id === sel.asisEmp)) sel.asisEmp = null; chips('cAsisEmp', emps, 'asisEmp'); }
+  $('asisAcciones').innerHTML = sig.length ? sig.map((k, i) => `<button class="btn ${i === 0 && sig.length > 1 ? 'sec' : ''} ${k === 'entrada' || k === 'salida' ? 'grande' : ''}" style="margin-top:8px" data-ev="${k}">${EVENTOS.find(e => e[0] === k)[1]}</button>`).join('')
+    : '<div class="resumen" style="text-align:center"><b>Jornada terminada ✓</b></div>';
+  if (sig.length === 2) $('asisAcciones').insertAdjacentHTML('beforeend', '<div class="muted centro" style="margin-top:8px">Los recesos son opcionales.</div>');
+  $('asisAcciones').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => marcar(b.dataset.ev, b));
+  $('asisLineas').innerHTML = EVENTOS.filter(([k]) => j && j[k] || k === 'entrada').map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}"><span>${n}</span><b>${j && j[k] ? hora(j[k]) : '—'}</b></div>`).join('');
+  if (j) { const m = minutos(j); $('asisTotal').textContent = `Tiempo trabajado${j.salida ? '' : ' hasta ahora'}: ${Math.floor(m / 60)} h ${m % 60} min`; } else $('asisTotal').textContent = '';
+}
+async function marcar(ev, b) {
+  $('asisErr').textContent = '';
+  const emps = cfg.empresas;
+  if (ev === 'entrada' && emps.length > 1 && !sel.asisEmp) { $('asisErr').textContent = 'Elige la empresa.'; return; }
+  const nombre = EVENTOS.find(e => e[0] === ev)[1];
+  if (ev === 'salida' && !confirm('¿Registrar tu salida definitiva? Después no podrás registrar más eventos hoy.')) return;
+  b.disabled = true;
+  try {
+    await rpc('asis_marcar', { p_token: token, p_evento: ev, p_empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null });
+    toast(`✓ ${nombre}: ${new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}`);
+    cargarAsis();
+  } catch (e) { if (token) { $('asisErr').textContent = msgError(e); cargarAsis(); } }
+}
+
+// ---- Autoarqueo ----
+const MONEDAS = [50, 100, 200, 500, 1000], BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
+let arq = null;
+function detalleArqueo(r) {
+  const dif = Number(r.diferencia), cls = dif === 0 ? 'ok' : dif < 0 ? 'mal' : 'mas';
+  if (r.sin_venta) return `<div class="resumen" style="margin-top:12px"><div><span>Sin venta (registrado por el administrador)</span></div><div><span>Base que se mantiene</span><b>${COP(r.base_inicial)}</b></div></div>`;
+  const cont = r.conteo || {};
+  const dens = Object.keys(cont).map(Number).sort((a, b) => a - b);
+  return `<div class="resumen" style="margin-top:12px">
+      <div><span>Base inicial${r.base_validacion === 'pendiente' ? ' (por validar)' : ''}</span><b>${COP(r.base_inicial)}</b></div>
+      <div><span>+ Venta total</span><b>${COP(r.venta_total)}</b></div>
+      <div><span>− Movimientos</span><b>${COP(r.movimientos_total)}</b></div>
+      <div><span>= Efectivo esperado</span><b>${COP(r.esperado)}</b></div>
+      <div><span>Efectivo contado</span><b>${COP(r.efectivo_contado)}</b></div>
+    </div>
+    <div class="res-arq ${cls}"><div>${dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
+    ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
+    ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
+}
+async function cargarMisArqueos() {
+  try {
+    const rows = await rpc('arq_mis', { p_token: token });
+    $('arqMis').innerHTML = rows.length ? rows.map((r, i) => {
+      const dif = Number(r.diferencia);
+      return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' })}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
+        <b style="color:${r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.sin_venta ? 'Sin venta' : dif === 0 ? 'Cuadrada' : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
+    }).join('') : '<p class="muted">Aún no tienes arqueos.</p>';
+    $('arqMis').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+      const r = rows[Number(b.dataset.m)];
+      $('diaTitulo').textContent = 'Arqueo · ' + r.caja;
+      $('diaVence').textContent = fechaTxt(r.fecha) + ' · ' + hora(r.creado);
+      $('diaResumen').innerHTML = detalleArqueo(r);
+      $('ovDia').classList.remove('hidden');
+    });
+  } catch (e) { /* silencioso */ }
+}
+async function cargarCajas() {
+  $('arqForm').classList.add('hidden'); $('arqLista').classList.remove('hidden'); $('arqMisCard').classList.remove('hidden');
+  cargarMisArqueos();
+  try {
+    const cajas = await rpc('arq_cajas', { p_token: token });
+    const multi = new Set(cajas.map(c => c.empresa_id)).size > 1;
+    $('cajas').innerHTML = cajas.length ? cajas.map((c, i) => `<button class="caja ${c.hecho ? 'hecha' : ''}" data-i="${i}">
+      <div><b>${esc(c.nombre)}</b>${multi && c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}
+        ${c.hecho ? `<div class="muted">Arqueada por ${esc(c.hecho.mio ? 'ti' : c.hecho.por)} a las ${hora(c.hecho.creado)}</div>` : ''}</div>
+      <span class="badge ${c.hecho ? 'aprobada' : 'pendiente'}">${c.hecho ? 'Hecha' : 'Pendiente'}</span></button>`).join('')
+      : '<p class="muted">No tienes cajas asignadas.</p>';
+    $('cajas').querySelectorAll('.caja').forEach(b => b.onclick = () => {
+      const c = cajas[Number(b.dataset.i)];
+      if (c.hecho) { toast(`Esta caja ya la arqueó ${c.hecho.mio ? 'tú' : c.hecho.por} a las ${hora(c.hecho.creado)}.`); return; }
+      abrirArqueo(c);
+    });
+  } catch (e) { if (token) $('cajas').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
+}
+$('bArqAct').onclick = cargarCajas;
+async function abrirArqueo(c) {
+  let d;
+  try { d = await rpc('arq_preparar', { p_token: token, p_empresa: c.empresa_id, p_usuario: c.usuario_id }); }
+  catch (e) { if (token) toast(msgError(e)); return; }
+  if (d.hecho) { toast(`Esta caja ya la arqueó ${d.hecho.por} a las ${hora(d.hecho.creado)}.`); cargarCajas(); return; }
+  arq = { caja: c, datos: d };
+  const mv = d.movimientos;
+  const filaDen = v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" step="1" inputmode="numeric" data-den="${v}" placeholder="0"><span class="st" data-st="${v}">$ 0</span></div>`;
+  $('arqForm').innerHTML = `<div class="card">
+      <div class="top"><h2>Arqueo · ${esc(c.nombre)}</h2><button class="link" id="arqCancelar">Cancelar</button></div>
+      <div class="muted">${fechaTxt(d.fecha)}${c.usuario_id ? ' · ' + esc(c.empresa) : ''}</div>
+      ${d.sin_base ? `<label for="arqBase">Base inicial sugerida</label><input id="arqBase" class="valor" inputmode="numeric" placeholder="$ 0">
+        <div class="aviso">Esta caja no tiene arqueos anteriores. La base que escribas quedará pendiente de validación del administrador.</div>`
+        : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial (último conteo)</span><b>${COP(d.base_inicial)}</b></div></div>`}
+      <label for="arqVenta">Venta total del día (según el sistema)</label>
+      <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
+    </div>
+    <div class="card">
+      <h2>Movimientos reportados hoy en esta caja</h2>
+      ${mv.por_tipo.length ? mv.por_tipo.map(t => `<div class="tot"><span>${esc(t.tipo)} (${t.n})</span><span>${COP(t.valor)}</span></div>`).join('') : '<p class="muted">No hay movimientos reportados.</p>'}
+      <div class="tot final"><span>Total movimientos</span><span>${COP(mv.total)}</span></div>
+      ${mv.pendientes ? `<div class="aviso">${mv.pendientes} movimiento(s) están por verificar o validar; se incluyen en el cálculo.</div>` : ''}
+      <div class="muted" style="margin-top:8px">Si falta algún movimiento, regístralo antes de hacer el arqueo.</div>
+    </div>
+    <div class="card">
+      <h2>Conteo de efectivo</h2>
+      <div class="sub">Monedas</div>${MONEDAS.map(filaDen).join('')}
+      <div class="sub">Billetes</div>${BILLETES.map(filaDen).join('')}
+      <div class="tot final"><span>Efectivo contado</span><span id="arqContado">$ 0</span></div>
+      <div class="error" id="arqErr"></div>
+      <button class="btn" id="arqRevisar" style="margin-top:10px">Revisar y guardar</button>
+    </div>`;
+  $('arqLista').classList.add('hidden'); $('arqMisCard').classList.add('hidden'); $('arqForm').classList.remove('hidden'); window.scrollTo(0, 0);
+  if ($('arqBase')) $('arqBase').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
+  $('arqCancelar').onclick = cargarCajas;
+  $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
+  $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
+  $('arqRevisar').onclick = revisarArqueo;
+}
+function conteo() {
+  const c = {}; let total = 0;
+  $('arqForm').querySelectorAll('[data-den]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); if (n) { c[i.dataset.den] = n; total += n * Number(i.dataset.den); } });
+  return { c, total };
+}
+function recalcular() {
+  $('arqForm').querySelectorAll('[data-den]').forEach(i => { $('arqForm').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP((Math.max(0, Math.floor(Number(i.value) || 0))) * Number(i.dataset.den)); });
+  $('arqContado').textContent = COP(conteo().total);
+}
+function revisarArqueo() {
+  const venta = Number($('arqVenta').value.replace(/\D/g, ''));
+  if (arq.datos.sin_base && !$('arqBase').value) { $('arqErr').textContent = 'Escribe la base inicial sugerida.'; return; }
+  if (!$('arqVenta').value) { $('arqErr').textContent = 'Escribe la venta total del día.'; return; }
+  const { total } = conteo();
+  $('arqErr').textContent = '';
+  if (!confirm(`¿Guardar el arqueo de ${arq.caja.nombre}?\n\nVenta total: ${COP(venta)}\nEfectivo contado: ${COP(total)}\n\nAl guardarlo asumes la responsabilidad de este arqueo y no se puede volver a hacer.`)) return;
+  guardarArqueo(venta);
+}
+async function guardarArqueo(venta) {
+  const b = $('arqRevisar'); b.disabled = true; b.textContent = 'Guardando…';
+  try {
+    const r = await rpc('arq_guardar', { p_token: token, p_empresa: arq.caja.empresa_id, p_usuario: arq.caja.usuario_id, p_venta: venta, p_conteo: conteo().c,
+      p_base_sugerida: arq.datos.sin_base ? Number($('arqBase').value.replace(/\D/g, '')) : null });
+    $('arqForm').innerHTML = `<div class="card"><h2>Arqueo guardado ✓</h2><div class="muted">${esc(arq.caja.nombre)} · ${hora(r.creado)}</div>
+      ${detalleArqueo(r)}
+      <button class="btn sec" style="margin-top:14px" id="arqVolver">Volver a las cajas</button></div>`;
+    $('arqVolver').onclick = cargarCajas;
+  } catch (e) {
+    if (!token) return;
+    const m = (e.message || '') + '';
+    if (m.includes('YA_HECHO')) { toast('Esta caja ya la arqueó ' + (m.split('YA_HECHO:')[1] || 'otra persona') + '.'); cargarCajas(); return; }
+    $('arqErr').textContent = msgError(e); b.disabled = false; b.textContent = 'Revisar y guardar';
+  }
+}
+
+// ---- Registro por invitación ----
+const inv = new URLSearchParams(location.search).get('inv');
+async function iniciarRegistro() {
+  vista('vRegistro');
+  try {
+    const r = await rpc('emp_invitacion_ver', { p_inv: inv });
+    if (!r) throw new Error('INVITACION_INVALIDA');
+    $('regHola').textContent = `Hola ${r.nombre.split(' ')[0]}, completa tus datos para empezar.`;
+  } catch (e) { $('fRegistro').classList.add('hidden'); $('regHola').textContent = ERRORES.INVITACION_INVALIDA; }
+}
+$('fRegistro').addEventListener('submit', async ev => {
+  ev.preventDefault(); $('rErr').textContent = ''; $('rBtn').disabled = true;
+  try {
+    const r = await rpc('emp_invitacion_completar', { p_inv: inv, p_cedula: $('rCedula').value, p_whatsapp: $('rWa').value });
+    token = r.token; store.set('mov_token', token); store.set('mov_usuario', r.usuario);
+    history.replaceState(null, '', location.pathname);
+    alert(`¡Listo! Guarda tus datos para ingresar:\n\nUsuario: ${r.usuario}\nClave: últimos 4 dígitos de tu cédula`);
+    await iniciar();
+  } catch (e) { $('rErr').textContent = msgError(e); }
+  finally { $('rBtn').disabled = false; }
+});
+
 // ---- Arranque ----
-if (token) iniciar(); else salir(false);
+if (inv) iniciarRegistro(); else if (token) iniciar(); else salir(false);
 setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); } }, 60000);
 </script>
 </body>
