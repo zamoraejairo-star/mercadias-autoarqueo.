@@ -65,6 +65,10 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 .permisos .usuarios .check{margin-top:4px;font-weight:500}
 .preview{white-space:pre-wrap;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;font-size:14px;margin-top:8px}
 .foto-grande{max-width:100%;max-height:75vh;border-radius:10px;display:block;margin:0 auto}
+.subtabs{display:flex;gap:6px;margin-top:10px;overflow:auto}
+.den{display:grid;grid-template-columns:1fr 90px 1fr;gap:8px;align-items:center;padding:4px 0;border-top:1px solid #eef2ef}
+.den input{padding:8px;text-align:center}.den .st{text-align:right;color:var(--gris);font-size:13px}
+.neg{color:var(--rojo);font-weight:700}.pos{color:#175cd3;font-weight:700}.cero{color:var(--verde);font-weight:700}
 .ficha-sec{border-top:1px solid var(--borde);margin-top:18px;padding-top:6px}
 </style>
 </head>
@@ -104,11 +108,18 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   </div>
   <div id="alertas"></div>
   <div class="tabs">
-    <button class="tab on" data-tab="hoy">Hoy</button>
-    <button class="tab" data-tab="hist">Histórico</button>
-    <button class="tab" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
-    <button class="tab" data-tab="emp">Empleados</button>
-    <button class="tab" data-tab="conf">Configuración</button>
+    <button class="tab on" data-main="mov">Movimientos <span class="num hidden" id="numMov"></span></button>
+    <button class="tab" data-main="asis">Asistencias <span class="num hidden" id="numAsis"></span></button>
+    <button class="tab" data-main="arq">Arqueos <span class="num hidden" id="numArq"></span></button>
+    <button class="tab" data-main="emp">Empleados</button>
+    <button class="tab" data-main="conf">Configuración</button>
+  </div>
+  <div class="subtabs" id="subMov">
+    <button class="chip on" data-tab="hoy">Hoy</button>
+    <button class="chip" data-tab="hist">Histórico</button>
+    <button class="chip" data-tab="val">Fechas atrasadas <span class="num hidden" id="numVal"></span></button>
+    <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
+    <button class="btn peq" id="bCrearMov" style="margin-left:auto">＋ Registrar a nombre de empleado</button>
   </div>
 
   <!-- HOY -->
@@ -139,10 +150,38 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- SOLICITUDES -->
   <div id="tSol" class="hidden"><div class="card"><h2>Solicitudes para ver otros días</h2><div id="lSol"></div></div></div>
 
+  <!-- POR VALIDAR -->
+  <div id="tVal" class="hidden"><div class="card"><h2>Movimientos con fecha atrasada por validar</h2><div id="lVal"></div></div></div>
+
+  <!-- ASISTENCIAS -->
+  <div id="tAsis" class="hidden">
+    <div class="card"><div class="filtros">
+      <div><label for="aDesde">Desde</label><input type="date" id="aDesde"></div>
+      <div><label for="aHasta">Hasta</label><input type="date" id="aHasta"></div>
+      <div><label for="aEmp">Empleado</label><select id="aEmp"></select></div>
+      <div style="display:flex;gap:8px"><button class="btn" id="aBuscar">Consultar</button><button class="btn sec" id="aNueva">＋ Registro manual</button></div>
+    </div></div>
+    <div id="asisContenido"></div>
+  </div>
+
+  <!-- ARQUEOS -->
+  <div id="tArq" class="hidden">
+    <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><input type="date" id="qFecha" style="width:auto"></div>
+      <p class="muted">Haz el arqueo de una caja que nadie haya arqueado, o márcala "sin venta" para que su base pase igual al día siguiente.</p>
+      <div id="qCajas"></div></div>
+    <div class="card"><div class="filtros">
+      <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
+      <div><label for="qHasta">Hasta</label><input type="date" id="qHasta"></div>
+      <div><label for="qEmpresa">Empresa</label><select id="qEmpresa"></select></div>
+      <div><button class="btn" id="qBuscar">Consultar</button></div>
+    </div></div>
+    <div id="arqContenido"></div>
+  </div>
+
   <!-- EMPLEADOS -->
   <div id="tEmp" class="hidden">
     <div class="card"><div class="top"><h2>Empleados</h2><button class="btn peq" id="bNuevoEmp">＋ Nuevo empleado</button></div>
-      <p class="muted">Toca un empleado para abrir su ficha: datos, permisos, rol de recibir y mensajes por WhatsApp. La clave es los últimos 4 dígitos de la cédula.</p>
+      <p class="muted">Puedes crearlo solo con el nombre y enviarle el enlace de registro para que complete su cédula y WhatsApp. La clave es los últimos 4 dígitos de la cédula.</p>
       <div id="lEmpleados"></div></div>
   </div>
 
@@ -232,7 +271,7 @@ $('fClave').addEventListener('submit', async ev => {
 let enRecuperacion = /type=recovery/.test(location.hash);
 function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
 
-async function cargarEstado() { E = await rpc('mov_admin_estado'); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); }
+async function cargarEstado() { E = await rpc('mov_admin_estado'); E.bases = await rpc('arq_admin_bases_pendientes').catch(() => 0); E.asisPend = await rpc('asis_admin_pendientes').catch(() => 0); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); }
 async function entrar() {
   const { data } = await sb.auth.getSession();
   if (!data.session) { mostrar('vLogin'); return; }
@@ -242,14 +281,16 @@ async function entrar() {
   $('linkEmp').value = LINK_EMP;
   mostrar('vPanel');
   if (!$('hDesde').value) { $('hHasta').value = E.hoy; $('hDesde').value = sumar(E.hoy, -29); }
+  if (!$('aDesde').value) { $('aHasta').value = E.hoy; $('aDesde').value = sumar(E.hoy, -6); $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; }
   await cargarHoy();
   limpiarFotos();
   clearInterval(timer);
   timer = setInterval(async () => {
     if (document.hidden) return;
     try { await cargarEstado(); } catch { return; }
-    if (!$('tHoy').classList.contains('hidden')) cargarHoy();
-    if (!$('tSol').classList.contains('hidden')) cargarSol();
+    if (tabActual === 'hoy') cargarHoy();
+    if (tabActual === 'sol') cargarSol();
+    if (tabActual === 'val') cargarVal();
   }, 60000);
 }
 
@@ -265,26 +306,41 @@ async function limpiarFotos() {
 }
 
 // ---- Tabs ----
+const SUBMOV = ['hoy', 'hist', 'val', 'sol'];
+let tabActual = 'hoy', subMov = 'hoy';
 function irTab(nombre) {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
-  ['hoy', 'hist', 'sol', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
-  if (nombre === 'hist' && !histRows.length) cargarHist();
-  if (nombre === 'sol') cargarSol();
-  if (nombre === 'hoy') cargarHoy();
+  tabActual = nombre;
+  if (SUBMOV.includes(nombre)) subMov = nombre;
+  const main = SUBMOV.includes(nombre) ? 'mov' : nombre;
+  document.querySelectorAll('[data-main]').forEach(x => x.classList.toggle('on', x.dataset.main === main));
+  document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
+  $('subMov').classList.toggle('hidden', main !== 'mov');
+  ['hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  recargarTab();
 }
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => irTab(t.dataset.tab));
-$('bRefrescar').onclick = async () => {
-  try { await cargarEstado(); } catch (e) { toast(e.message); }
-  if (!$('tHist').classList.contains('hidden')) cargarHist();
-  else if (!$('tSol').classList.contains('hidden')) cargarSol();
-  else cargarHoy();
-};
+function recargarTab() {
+  const n = tabActual;
+  if (n === 'hist') { if (histRows.length) cargarHist(); else cargarHist(); }
+  if (n === 'sol') cargarSol();
+  if (n === 'hoy') cargarHoy();
+  if (n === 'val') cargarVal();
+  if (n === 'asis') cargarAsis();
+  if (n === 'arq') { cargarCajasAdm(); cargarArq(); }
+}
+document.querySelectorAll('[data-main]').forEach(t => t.onclick = () => irTab(t.dataset.main === 'mov' ? subMov : t.dataset.main));
+document.querySelectorAll('#subMov [data-tab]').forEach(t => t.onclick = () => irTab(t.dataset.tab));
+$('bRefrescar').onclick = async () => { try { await cargarEstado(); } catch (e) { toast(e.message); } recargarTab(); };
 function pintarAlertas() {
   let h = '';
   if (E.pendientes) h += `<div class="alerta"><span>🔔 ${E.pendientes} solicitud${E.pendientes > 1 ? 'es' : ''} para ver otros días esperando tu respuesta</span><button class="btn peq" data-ir="sol">Revisar</button></div>`;
   if (E.rechazados) h += `<div class="alerta roja"><span>⚠️ ${E.rechazados} entrega${E.rechazados > 1 ? 's' : ''} marcada${E.rechazados > 1 ? 's' : ''} como NO recibida${E.rechazados > 1 ? 's' : ''}</span><button class="btn peq rojo" data-verrech>Ver</button></div>`;
   $('alertas').innerHTML = h;
-  $('numSol').textContent = E.pendientes; $('numSol').classList.toggle('hidden', !E.pendientes);
+  if (E.por_validar) h += `<div class="alerta"><span>🕓 ${E.por_validar} movimiento${E.por_validar > 1 ? 's' : ''} con fecha atrasada por validar</span><button class="btn peq" data-ir="val">Validar</button></div>`;
+  if (E.bases) h += `<div class="alerta"><span>🧮 ${E.bases} base${E.bases > 1 ? 's' : ''} inicial${E.bases > 1 ? 'es' : ''} sugerida${E.bases > 1 ? 's' : ''} por validar</span><button class="btn peq" data-ir="arq">Revisar</button></div>`;
+  if (E.asisPend) h += `<div class="alerta"><span>🕘 ${E.asisPend} registro${E.asisPend > 1 ? 's' : ''} de asistencia con marcaciones por validar</span><button class="btn peq" data-ir="asis">Revisar</button></div>`;
+  $('alertas').innerHTML = h;
+  const num = (id, n) => { $(id).textContent = n; $(id).classList.toggle('hidden', !n); };
+  num('numSol', E.pendientes); num('numVal', E.por_validar); num('numMov', E.pendientes + E.por_validar); num('numArq', E.bases); num('numAsis', E.asisPend);
   $('alertas').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irTab(b.dataset.ir));
   $('alertas').querySelectorAll('[data-verrech]').forEach(b => b.onclick = () => {
     $('hVerif').value = 'rechazado'; $('hDesde').value = sumar(E.hoy, -89); $('hHasta').value = E.hoy; histRows = []; irTab('hist'); cargarHist();
@@ -310,9 +366,9 @@ function tablaDetalle(rows, conFecha) {
       <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
       <td class="n"><b>${COP(r.valor)}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
-      <td>${esc(r.reportante)}</td>
+      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.validacion === 'pendiente' ? 'Fecha atrasada · por validar' : r.validacion === 'aprobada' ? 'Fecha atrasada · validado' : 'Fecha atrasada · rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
-      <td class="acc" style="white-space:nowrap">${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
+      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
@@ -337,6 +393,12 @@ function enlazarAcciones(cont, recargar) {
     catch (e) { toast(e.message); }
   });
   cont.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
+  cont.querySelectorAll('[data-validar]').forEach(b => b.onclick = async () => {
+    const ok = b.dataset.ok === '1';
+    if (!ok && !confirm('¿Rechazar este movimiento? Quedará anulado y no contará en los totales.')) return;
+    try { await rpc('mov_admin_validar', { p_id: Number(b.dataset.validar), p_ok: ok }); toast(ok ? 'Movimiento validado' : 'Movimiento rechazado'); await cargarEstado(); recargar(); }
+    catch (e) { toast(e.message); }
+  });
 }
 async function verFoto(path) {
   abrirModal('<p class="muted">Cargando foto…</p>', true);
@@ -421,12 +483,230 @@ $('hCsv').onclick = () => {
   a.download = `movimientos_${$('hDesde').value}_a_${$('hHasta').value}.csv`; a.click();
 };
 
+// ---- Fechas atrasadas ----
+async function cargarVal() {
+  try { const rows = await rpc('mov_admin_por_validar'); $('lVal').innerHTML = rows.length ? tablaDetalle(rows, true).replace(/^<div class="card">|<\/div>$/g, '') : '<p class="muted">No hay movimientos pendientes de validar.</p>'; enlazarAcciones($('lVal'), cargarVal); }
+  catch (e) { $('lVal').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+
+// ---- Registrar a nombre de un empleado ----
+let fotoAdm = null;
+$('bCrearMov').onclick = () => {
+  const emps = E.empleados.filter(e => e.registrado || true);
+  fotoAdm = null;
+  abrirModal(`<h2>Registrar a nombre de un empleado</h2><p class="muted">Quedará registrado que lo creaste tú como administrador.</p>
+    <label for="cmEmp">Empleado (reportante)</label><select id="cmEmp"><option value="">Selecciona…</option>${emps.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+    <label for="cmFecha">Fecha</label><input type="date" id="cmFecha" value="${E.hoy}" max="${E.hoy}">
+    <label for="cmEmpresa">Empresa</label><select id="cmEmpresa">${E.empresas.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+    <div id="cmGUsu"><label for="cmUsu">Usuario (caja)</label><select id="cmUsu"></select></div>
+    <label for="cmTipo">Tipo</label><select id="cmTipo">${E.tipos.map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select>
+    <label for="cmValor">Valor</label><input id="cmValor" inputmode="numeric" placeholder="$ 0">
+    <div id="cmGRec" class="hidden"><label for="cmRec">¿Quién recibió?</label><select id="cmRec"><option value="">Selecciona…</option>${E.empleados.filter(e => e.puede_recibir).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
+    <div id="cmGProv" class="hidden"><label for="cmProv">Empresa que cobra</label><select id="cmProv"><option value="">Selecciona…</option>${E.proveedores.filter(p => p.activo).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select></div>
+    <div id="cmGFoto"><label for="cmFoto">Foto del soporte (opcional)</label><input type="file" id="cmFoto" accept="image/*"></div>
+    <div class="error" id="cmErr"></div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="cmGuardar">Registrar</button></div>`);
+  const usu = () => { const us = E.usuarios_pos.filter(u => u.empresa_id === $('cmEmpresa').value && u.activo); $('cmGUsu').classList.toggle('hidden', !us.length); $('cmUsu').innerHTML = us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join(''); };
+  const tip = () => { const t = E.tipos.find(x => x.id === $('cmTipo').value) || {}; $('cmGRec').classList.toggle('hidden', t.pide !== 'receptor'); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); };
+  $('cmEmpresa').onchange = usu; $('cmTipo').onchange = tip; usu(); tip();
+  $('cmEmp').onchange = () => { const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; usu(); } };
+  $('cmValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+  $('cmGuardar').onclick = async () => {
+    const t = E.tipos.find(x => x.id === $('cmTipo').value); const valor = Number($('cmValor').value.replace(/\D/g, ''));
+    let err = '';
+    if (!$('cmEmp').value) err = 'Selecciona el empleado.'; else if (!valor) err = 'Escribe el valor.';
+    else if (t.pide === 'receptor' && !$('cmRec').value) err = 'Selecciona quién recibió.'; else if (t.pide === 'proveedor' && !$('cmProv').value) err = 'Selecciona la empresa que cobra.';
+    $('cmErr').textContent = err; if (err) return;
+    $('cmGuardar').disabled = true;
+    try {
+      let foto = null; const f = $('cmFoto').files[0];
+      if (f && t.foto !== 'no') {
+        const blob = await reducirFoto(f); foto = `${$('cmFecha').value.replace(/-/g, '/')}/admin-${crypto.randomUUID()}.jpg`;
+        const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
+      }
+      await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
+        p_tipo: t.id, p_valor: valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null, p_proveedor: t.pide === 'proveedor' ? $('cmProv').value : null, p_foto: foto, p_fecha: $('cmFecha').value });
+      cerrarModal(); toast('Movimiento registrado'); recargarTab();
+    } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
+  };
+};
+async function reducirFoto(f) {
+  const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(f); });
+  const k = Math.min(1, 1280 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.7));
+}
+
+// ---- Asistencias ----
+const EVS = [['entrada', 'Entrada'], ['sal_r1', 'Sale R1'], ['lle_r1', 'Llega R1'], ['sal_r2', 'Sale R2'], ['lle_r2', 'Llega R2'], ['salida', 'Salida']];
+let asisRows = [];
+function minTrab(j) {
+  const t = k => j[k] ? new Date(j[k]).getTime() : null; if (!t('entrada')) return 0;
+  let m = ((t('salida') || Date.now()) - t('entrada')) / 60000;
+  if (t('sal_r1')) m -= ((t('lle_r1') || Date.now()) - t('sal_r1')) / 60000;
+  if (t('sal_r2')) m -= ((t('lle_r2') || Date.now()) - t('sal_r2')) / 60000;
+  return Math.max(0, Math.round(m));
+}
+const PMA = { manual: 'Registrada con hora manual', nocturna: 'Marcada entre 9:30 p. m. y 7:00 a. m.', manual_nocturna: 'Hora manual en horario nocturno' };
+const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m`;
+async function cargarAsis() {
+  opciones('aEmp', E.empleados, 'Todos');
+  try { asisRows = await rpc('asis_admin', { p_desde: $('aDesde').value, p_hasta: $('aHasta').value }); pintarAsis(); }
+  catch (e) { $('asisContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+}
+function pintarAsis() {
+  const rows = asisRows.filter(r => !$('aEmp').value || r.empleado_id === $('aEmp').value);
+  const tot = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); });
+  $('asisContenido').innerHTML = `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th></th></tr>
+    ${rows.map(r => `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}</td>
+      ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
+      <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin registros.</p>'}</div>
+    ${Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><table>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td></tr>`).join('')}</table></div>` : ''}`;
+  $('asisContenido').querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
+    const ok = b.dataset.ok === '1';
+    if (!ok && !confirm(b.dataset.ev === 'entrada' ? '¿Anular la entrada? Se elimina todo el registro de ese día.' : '¿Anular esta marcación?')) return;
+    try { await rpc('asis_admin_validar', { p_id: Number(b.dataset.av), p_evento: b.dataset.ev, p_ok: ok }); toast(ok ? 'Marcación validada' : 'Marcación anulada'); await cargarEstado(); cargarAsis(); }
+    catch (e) { toast(e.message); }
+  });
+  $('asisContenido').querySelectorAll('[data-asis]').forEach(b => b.onclick = () => editarAsis(asisRows.find(r => r.id === Number(b.dataset.asis))));
+}
+$('aBuscar').onclick = cargarAsis; $('aEmp').onchange = pintarAsis;
+$('aNueva').onclick = () => editarAsis(null);
+const aLocal = iso => { if (!iso) return ''; const d = new Date(iso); const p = new Date(d.getTime() - 5 * 3600e3); return p.toISOString().slice(11, 16); };
+function editarAsis(r) {
+  abrirModal(`<h2>${r ? 'Editar asistencia' : 'Registro manual de asistencia'}</h2>
+    ${r ? `<p class="muted">${esc(r.empleado)} · ${fechaTxt(r.fecha)}</p>` : `<label for="eaEmp">Empleado</label><select id="eaEmp">${E.empleados.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+      <label for="eaFecha">Fecha</label><input type="date" id="eaFecha" value="${E.hoy}" max="${E.hoy}">`}
+    <div class="grid2" style="gap:0 12px">${EVS.map(([k, n]) => `<div><label for="ea_${k}">${n}</label><input type="time" id="ea_${k}" value="${r ? aLocal(r[k]) : ''}"></div>`).join('')}</div>
+    <div class="muted" style="margin-top:6px">Deja vacíos los recesos que no tomó. Las horas son de Colombia. Si la jornada pasó la medianoche, corrígela anulando y registrando de nuevo.${r ? ' Al guardar, las marcaciones pendientes quedan validadas.' : ''}</div>
+    ${r && r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
+      const n = (EVS.find(e => e[0] === h.evento) || [, ''])[1];
+      const acc = { marcar: 'Empleado marcó', borrar: 'Empleado eliminó', validar_admin: 'Validado por admin', anular_admin: 'Anulado por admin', editar_admin: 'Editado por admin', crear_admin: 'Creado por admin' }[h.accion] || h.accion;
+      return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ${acc} ${n}${h.hora ? ' (' + hora(h.hora) + ')' : ''}${h.manual ? ' · hora manual' : ''}</div>`;
+    }).join('')}</div>` : ''}
+    <div class="error" id="eaErr"></div>
+    <div class="fila">${r ? '<button class="btn rojo" id="eaBorrar">Eliminar</button>' : ''}<button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="eaGuardar">Guardar</button></div>`);
+  const ts = (fecha, hhmm) => hhmm ? new Date(`${fecha}T${hhmm}:00-05:00`).toISOString() : null;
+  $('eaGuardar').onclick = async () => {
+    const fecha = r ? r.fecha : $('eaFecha').value;
+    if (!$('ea_entrada').value) { $('eaErr').textContent = 'La entrada es obligatoria.'; return; }
+    const p = { id: r ? r.id : '', empleado_id: r ? r.empleado_id : $('eaEmp').value, fecha };
+    EVS.forEach(([k]) => { p[k] = ts(fecha, $('ea_' + k).value); });
+    const orden = EVS.map(([k]) => p[k]).filter(Boolean);
+    if (orden.some((t, i) => i && t < orden[i - 1])) { $('eaErr').textContent = 'Las horas deben ir en orden.'; return; }
+    if ((p.sal_r1 && !p.lle_r1) && p.salida || (p.sal_r2 && !p.lle_r2) && p.salida) { $('eaErr').textContent = 'Completa la llegada del receso.'; return; }
+    try { await rpc('asis_admin_guardar', { p }); cerrarModal(); toast('Asistencia guardada'); cargarAsis(); } catch (e) { $('eaErr').textContent = e.message.includes('duplicate') ? 'Ese empleado ya tiene registro ese día.' : e.message; }
+  };
+  if (r) $('eaBorrar').onclick = async () => { if (!confirm('¿Eliminar este registro de asistencia?')) return; try { await rpc('asis_admin_guardar', { p: { id: r.id, borrar: true } }); cerrarModal(); toast('Eliminado'); cargarAsis(); } catch (e) { $('eaErr').textContent = e.message; } };
+}
+
+// ---- Arqueos (admin) ----
+const DENS = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000];
+let arqRows = [];
+const difHtml = (d, sv) => sv ? '<span class="cero">Sin venta</span>' : Number(d) === 0 ? '<span class="cero">Cuadrada</span>' : `<span class="${d < 0 ? 'neg' : 'pos'}">${d < 0 ? 'Faltante ' : 'Sobrante '}${COP(Math.abs(d))}</span>`;
+async function cargarCajasAdm() {
+  try {
+    const cajas = await rpc('arq_admin_cajas', { p_fecha: $('qFecha').value });
+    const ids = cajas.filter(c => c.arqueo_id).length;
+    $('qCajas').innerHTML = `<div class="muted" style="margin-bottom:6px">${ids} de ${cajas.length} cajas arqueadas</div><table>${cajas.map((c, i) => `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
+      <td>${c.arqueo_id ? '<span class="badge ok">Arqueada</span>' : '<span class="badge pendiente">Pendiente</span>'}</td>
+      <td class="n">${c.arqueo_id ? '' : `<button class="btn peq" data-hacer="${i}">Hacer arqueo</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`).join('')}</table>`;
+    $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.hacer)], false));
+    $('qCajas').querySelectorAll('[data-sinventa]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.sinventa)], true));
+  } catch (e) { $('qCajas').innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+}
+$('qFecha').onchange = cargarCajasAdm;
+async function arqueoAdmin(c, sinVenta) {
+  const fecha = $('qFecha').value;
+  let d; try { d = await rpc('arq_admin_preparar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha }); } catch (e) { toast(e.message); return; }
+  const mv = d.movimientos;
+  abrirModal(`<h2>${sinVenta ? 'Marcar sin venta' : 'Arqueo'} · ${esc(c.nombre)}</h2><p class="muted">${fechaTxt(fecha)} · ${esc(c.empresa)}</p>
+    ${d.sin_base ? `<label for="maBase">Base inicial (no hay arqueos anteriores)</label><input id="maBase" inputmode="numeric" placeholder="$ 0">`
+      : `<div class="preview" style="background:#f6f8f7;border-color:var(--borde)">Base inicial (último conteo): <b>${COP(d.base_inicial)}</b></div>`}
+    ${sinVenta ? `<p class="muted" style="margin-top:10px">La caja queda cerrada ese día sin venta y la base se mantiene para el día siguiente.${mv.total ? ` Ojo: hay ${COP(mv.total)} en movimientos reportados ese día.` : ''}</p>` : `
+    <label for="maVenta">Venta total del día</label><input id="maVenta" inputmode="numeric" placeholder="$ 0">
+    <label class="check"><input type="checkbox" id="maTotales"> Ingresar totales directamente (sin detalle)</label>
+    <h3>Movimientos de ese día</h3>${mv.por_tipo.map(t => `<div class="top" style="font-size:14px"><span>${esc(t.tipo)} (${t.n})</span><b>${COP(t.valor)}</b></div>`).join('') || '<p class="muted">Sin movimientos reportados.</p>'}
+    <div class="top" style="border-top:1px solid var(--borde);margin-top:6px;padding-top:6px"><b>Total movimientos</b><b>${COP(mv.total)}</b></div>
+    ${Number(mv.total) === 0 ? `<div id="maGMov" class="hidden"><label for="maMov">Total movimientos del día (manual)</label><input id="maMov" inputmode="numeric" placeholder="$ 0"></div>` : ''}
+    <div id="maGConteo"><h3>Conteo de efectivo</h3>${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" data-den="${v}" placeholder="0"><span class="st" data-st="${v}">$ 0</span></div>`).join('')}
+    <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="maCont">$ 0</b></div></div>
+    <div id="maGContTot" class="hidden"><label for="maContTot">Efectivo contado total</label><input id="maContTot" inputmode="numeric" placeholder="$ 0"></div>`}
+    <label for="maResp">Responsable (podrá ver este arqueo)</label><select id="maResp"><option value="">Nadie (solo administrador)</option>${E.empleados.filter(e => e.empresas.includes(c.empresa_id)).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+    <div class="error" id="maErr"></div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
+  const fmt = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+  ['maBase', 'maVenta', 'maMov', 'maContTot'].forEach(id => { if ($(id)) $(id).oninput = fmt; });
+  if ($('maTotales')) $('maTotales').onchange = () => { const t = $('maTotales').checked; $('maGConteo').classList.toggle('hidden', t); $('maGContTot').classList.toggle('hidden', !t); if ($('maGMov')) $('maGMov').classList.toggle('hidden', !t); };
+  const cont = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-den]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP(n * i.dataset.den); if (n) { o[i.dataset.den] = n; t += n * i.dataset.den; } }); if ($('maCont')) $('maCont').textContent = COP(t); return o; };
+  $('modal').querySelectorAll('[data-den]').forEach(i => i.oninput = cont);
+  $('maGuardar').onclick = async () => {
+    const num = id => $(id) ? Number($(id).value.replace(/\D/g, '')) : null;
+    if (d.sin_base && !$('maBase').value) { $('maErr').textContent = 'Escribe la base inicial.'; return; }
+    if (!sinVenta && !$('maVenta').value) { $('maErr').textContent = 'Escribe la venta total.'; return; }
+    const tot = !sinVenta && $('maTotales').checked;
+    if (tot && !$('maContTot').value) { $('maErr').textContent = 'Escribe el efectivo contado total.'; return; }
+    $('maGuardar').disabled = true;
+    try {
+      const r = await rpc('arq_admin_guardar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_venta: sinVenta ? 0 : num('maVenta'), p_conteo: sinVenta ? {} : cont(),
+        p_base: d.sin_base ? num('maBase') : null, p_sin_venta: sinVenta, p_responsable: $('maResp').value || null,
+        p_mov_manual: tot && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null });
+      cerrarModal(); toast(sinVenta ? 'Caja marcada sin venta' : 'Arqueo guardado'); cargarCajasAdm(); cargarArq();
+    } catch (e) { const m = e.message || ''; $('maErr').textContent = m.includes('YA_HECHO') ? 'Esa caja ya fue arqueada por ' + m.split('YA_HECHO:')[1] : m; $('maGuardar').disabled = false; }
+  };
+}
+async function cargarArq() {
+  opciones('qEmpresa', E.empresas, 'Todas');
+  try { arqRows = await rpc('arq_admin', { p_desde: $('qDesde').value, p_hasta: $('qHasta').value }); pintarArq(); }
+  catch (e) { $('arqContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+}
+function pintarArq() {
+  const rows = arqRows.filter(r => !$('qEmpresa').value || r.empresa_id === $('qEmpresa').value);
+  const v = rows.filter(r => !r.anulado && !r.sin_venta);
+  const falt = v.filter(r => r.diferencia < 0).reduce((s, r) => s + Number(r.diferencia), 0), sobr = v.filter(r => r.diferencia > 0).reduce((s, r) => s + Number(r.diferencia), 0);
+  $('arqContenido').innerHTML = `<div class="kpis"><div class="kpi"><div class="muted">Arqueos</div><div class="n">${v.length}</div></div>
+    <div class="kpi"><div class="muted">Venta total</div><div class="n">${COP(v.reduce((s, r) => s + Number(r.venta_total), 0))}</div></div>
+    <div class="kpi"><div class="muted">Faltantes</div><div class="n neg">${COP(Math.abs(falt))}</div></div><div class="kpi"><div class="muted">Sobrantes</div><div class="n pos">${COP(sobr)}</div></div></div>
+    <div class="card"><h2>Arqueos (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Caja</th><th>Responsable</th><th class="n">Base</th><th class="n">Venta</th><th class="n">Movs.</th><th class="n">Esperado</th><th class="n">Contado</th><th class="n">Resultado</th><th></th></tr>
+    ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
+      <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}</td>
+      <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? '<br><span class="badge pendiente">por validar</span>' : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
+      <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${Number(r.movimientos.total) !== Number(r.movimientos_total) && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos cambiaron después del arqueo">hoy ${COP(r.movimientos.total)}</span>` : ''}</td>
+      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta)}</td>
+      <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
+  $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));
+}
+$('qBuscar').onclick = cargarArq; $('qEmpresa').onchange = pintarArq;
+function verArqueo(r) {
+  const dens = Object.keys(r.conteo || {}).map(Number).sort((a, b) => a - b);
+  abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2><p class="muted">${fechaTxt(r.fecha)} · ${hora(r.creado)} · ${esc(r.empresa)}${r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}</p>
+    <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? 'sugerida · por validar' : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
+      <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
+      <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
+      <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta)}</td></tr></table>
+    ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
+    ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
+    ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
+    ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>Validar base sugerida</h3><input id="vbBase" inputmode="numeric" value="${COP(r.base_inicial)}"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
+    ${r.creado_por_admin && !r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
+    <div class="error" id="vErr"></div>
+    <div class="fila">${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${r.creado_por_admin && !r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+  const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
+  if ($('vbBase')) {
+    $('vbBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+    $('vbSi').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: true, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base validada y arqueo recalculado'); } catch (e) { $('vErr').textContent = e.message; } };
+    $('vbNo').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: false, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base marcada como rechazada'); } catch (e) { $('vErr').textContent = e.message; } };
+  }
+  if ($('vAnular')) $('vAnular').onclick = async () => { const m = prompt('Motivo de la anulación (opcional):'); if (m === null) return; try { await rpc('arq_admin_anular', { p_id: r.id, p_motivo: m }); listo('Arqueo anulado'); } catch (e) { $('vErr').textContent = e.message; } };
+  if ($('vResp')) $('vResp').onclick = async () => { try { await rpc('arq_admin_responsable', { p_id: r.id, p_empleado: $('vrResp').value || null }); listo('Responsable actualizado'); } catch (e) { $('vErr').textContent = e.message; } };
+}
+
 // ---- WhatsApp y plantillas ----
 const waLink = (num, texto) => `https://wa.me/${num}?text=${encodeURIComponent(texto)}`;
 function llenarPlantilla(texto, emp, extra = {}) {
   const usuarios = E.usuarios_pos.filter(u => emp.usuarios.includes(u.id)).map(u => u.nombre + ' (' + ((E.empresas.find(e => e.id === u.empresa_id) || {}).nombre || '') + ')');
   const vals = {
-    nombre: emp.nombre.split(' ')[0], nombre_completo: emp.nombre, usuario: emp.usuario, clave: (emp.cedula || '').slice(-4), enlace: LINK_EMP,
+    nombre: emp.nombre.split(' ')[0], nombre_completo: emp.nombre, usuario: emp.usuario || '', clave: (emp.cedula || '').slice(-4), enlace: LINK_EMP,
     empresas: emp.empresas.map(id => (E.empresas.find(e => e.id === id) || {}).nombre).filter(Boolean).join(', '),
     usuarios: usuarios.join(', ') || 'sin usuarios asignados', usuario_pos: '', fecha: '', vence: '', ...extra
   };
@@ -475,8 +755,8 @@ const nomEmpresa = id => (E.empresas.find(e => e.id === id) || {}).nombre || '�
 function pintarEmpleados() {
   if (!E.empleados.length) { $('lEmpleados').innerHTML = '<p class="muted">Aún no hay empleados.</p>'; return; }
   $('lEmpleados').innerHTML = `<div class="scroll"><table><tr><th>Empleado</th><th>Usuario</th><th>Empresas / usuarios</th><th>WhatsApp</th><th>Estado</th><th></th></tr>
-    ${E.empleados.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.puede_recibir ? ' <span class="badge ok">Recibe</span>' : ''}${e.por_confirmar ? ` <span class="badge por_verificar">${e.por_confirmar} por confirmar</span>` : ''}</td>
-      <td>${esc(e.usuario)}</td><td class="muted">${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'} · ${e.usuarios.length} usuario${e.usuarios.length === 1 ? '' : 's'}</td>
+    ${E.empleados.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.registrado ? '' : ' <span class="badge pendiente">Pendiente de registro</span>'}${e.puede_recibir ? ' <span class="badge ok">Recibe</span>' : ''}${e.por_confirmar ? ` <span class="badge por_verificar">${e.por_confirmar} por confirmar</span>` : ''}</td>
+      <td>${esc(e.usuario || '—')}</td><td class="muted">${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'} · ${e.usuarios.length} usuario${e.usuarios.length === 1 ? '' : 's'}</td>
       <td>${e.whatsapp ? '+' + esc(e.whatsapp) : '<span class="muted">—</span>'}</td><td><span class="badge ${e.activo ? 'ok' : ''}">${e.activo ? 'Activo' : 'Inactivo'}</span></td>
       <td class="n"><button class="btn peq sec" data-ficha="${e.id}">Abrir ficha</button></td></tr>`).join('')}</table></div>`;
   $('lEmpleados').querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha));
@@ -497,8 +777,8 @@ function abrirFicha(id) {
     <h3>Datos</h3>
     <div class="grid2" style="gap:0 14px">
       <div><label for="fNombre">Nombre completo</label><input id="fNombre" value="${esc(r.nombre || '')}"></div>
-      <div><label for="fUsuario">Usuario para ingresar</label><input id="fUsuario" autocapitalize="none" value="${esc(r.usuario || '')}" placeholder="ej. maria"></div>
-      <div><label for="fCedula">Cédula</label><input id="fCedula" inputmode="numeric" value="${esc(r.cedula || '')}"><div class="muted" style="margin-top:4px">Clave = últimos 4 dígitos${r.cedula ? ': <b>' + esc(r.cedula.slice(-4)) + '</b>' : ''}</div></div>
+      <div><label for="fUsuario">Usuario para ingresar (opcional)</label><input id="fUsuario" autocapitalize="none" value="${esc(r.usuario || '')}" placeholder="se crea solo con el nombre"></div>
+      <div><label for="fCedula">Cédula (opcional)</label><input id="fCedula" inputmode="numeric" value="${esc(r.cedula || '')}"><div class="muted" style="margin-top:4px">${r.cedula ? 'Clave = últimos 4 dígitos: <b>' + esc(r.cedula.slice(-4)) + '</b>' : 'Si la dejas vacía, la completa el empleado con el enlace de registro.'}</div></div>
       <div><label for="fWa">WhatsApp</label><input id="fWa" inputmode="tel" value="${esc(r.whatsapp || '')}" placeholder="300 123 4567"><div class="muted" style="margin-top:4px">Se agrega el 57 si escribes 10 dígitos.</div></div>
     </div>
     <label class="check"><input type="checkbox" id="fRecibe" ${r.puede_recibir ? 'checked' : ''}> Puede recibir dinero (aparece en "¿Quién recibió?" y debe confirmar lo que le entregan)</label>
@@ -507,12 +787,28 @@ function abrirFicha(id) {
     <div class="muted">Marca la empresa y los usuarios POS que puede usar.</div>
     ${permisos || '<p class="muted">Primero crea una empresa.</p>'}
     <div class="error" id="fErr"></div>
-    <div class="fila"><button class="btn" id="fGuardar">Guardar ficha</button></div>
+    <div class="fila">${id ? '<button class="btn rojo" id="fEliminar">Eliminar empleado</button>' : ''}<button class="btn" id="fGuardar">Guardar ficha</button></div>
+    ${id && !r.registrado ? `<div class="ficha-sec"><h3>Enlace de registro</h3><p class="muted">Aún no ha completado su registro. Envíale este enlace para que registre su cédula y WhatsApp.</p>
+      <input id="fInvLink" readonly onclick="this.select()" value="Generando…">
+      <div class="fila"><button class="btn sec" id="fInvCopiar">Copiar enlace</button><a class="btn wa" id="fInvWa" target="_blank" rel="noopener">Enviar por WhatsApp</a></div></div>` : ''}
     ${id ? `<div class="ficha-sec"><h3>Enviar mensaje por WhatsApp</h3>
       ${r.whatsapp ? `<select id="fPlantilla">${plantillas.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}<option value="">Mensaje libre…</option></select>
         <textarea id="fMensaje" style="margin-top:8px"></textarea>
         <div class="fila"><a class="btn wa" id="fEnviarWa" target="_blank" rel="noopener">Abrir WhatsApp con este mensaje</a></div>`
       : '<p class="muted">Registra su número de WhatsApp y guarda la ficha para poder enviarle mensajes.</p>'}</div>` : ''}`, true);
+  if (id && !r.registrado) {
+    rpc('mov_admin_invitacion', { p_id: id }).then(inv => {
+      const link = LINK_EMP + '?inv=' + inv;
+      const txt = `Hola ${r.nombre.split(' ')[0]}, para empezar a usar el reporte de movimientos completa tu registro aquí: ${link}`;
+      $('fInvLink').value = link;
+      $('fInvWa').href = r.whatsapp ? waLink(r.whatsapp, txt) : `https://wa.me/?text=${encodeURIComponent(txt)}`;
+      $('fInvCopiar').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { $('fInvLink').select(); } };
+    }).catch(e => { $('fInvLink').value = e.message; });
+  }
+  if (id) $('fEliminar').onclick = async () => {
+    if (!confirm(`¿Eliminar a ${r.nombre}?\n\nNo podrá volver a ingresar. Sus movimientos, asistencias y arqueos se conservan en el historial con su nombre.`)) return;
+    try { await rpc('mov_admin_eliminar_empleado', { p_id: id }); cerrarModal(); toast('Empleado eliminado'); await cargarEstado(); } catch (e) { $('fErr').textContent = e.message; }
+  };
 
   $('modal').querySelectorAll('[data-todos]').forEach(b => b.onclick = () => {
     const cajas = $('modal').querySelectorAll(`.fUsu[data-emp="${b.dataset.todos}"]`); const todas = [...cajas].every(c => c.checked);
@@ -523,7 +819,7 @@ function abrirFicha(id) {
     if (!c.checked) $('modal').querySelectorAll(`.fUsu[data-emp="${c.value}"]`).forEach(u => u.checked = false);
     else if (!id) $('modal').querySelectorAll(`.fUsu[data-emp="${c.value}"]`).forEach(u => u.checked = true);
   });
-  if (id && r.whatsapp) {
+  if (id && r.whatsapp && $('fPlantilla')) {
     const actualizar = () => { $('fEnviarWa').href = waLink(r.whatsapp, $('fMensaje').value); };
     const cargarTexto = () => { const p = E.plantillas.find(x => x.id === $('fPlantilla').value); $('fMensaje').value = p ? llenarPlantilla(p.texto, r) : ''; actualizar(); };
     $('fPlantilla').onchange = cargarTexto; $('fMensaje').oninput = actualizar; cargarTexto();
@@ -536,8 +832,7 @@ function abrirFicha(id) {
       usuarios: [...$('modal').querySelectorAll('.fUsu:checked')].map(c => c.value)
     };
     let err = '';
-    if (!p.nombre) err = 'Escribe el nombre.'; else if (!p.usuario) err = 'Escribe el usuario.'; else if (p.cedula.length < 4) err = 'La cédula debe tener al menos 4 dígitos.';
-    else if (!p.empresas.length) err = 'Marca al menos una empresa.';
+    if (!p.nombre) err = 'Escribe el nombre.'; else if (p.cedula && p.cedula.length < 4) err = 'La cédula debe tener al menos 4 dígitos.';
     else if (p.empresas.some(eid => E.usuarios_pos.some(u => u.empresa_id === eid && u.activo) && !p.usuarios.some(uid => E.usuarios_pos.find(u => u.id === uid && u.empresa_id === eid)))) err = 'En cada empresa con usuarios POS marca al menos un usuario.';
     const wa = p.whatsapp.replace(/\D/g, ''); if (wa && wa.length !== 10 && wa.length !== 12) err = 'El WhatsApp debe tener 10 dígitos (o 12 con el 57).';
     $('fErr').textContent = err; if (err) return;

@@ -154,6 +154,11 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="reloj" id="asisReloj"></div>
         <div id="asisEmpresa" class="hidden"><label>Empresa donde trabajas hoy</label><div class="chips" id="cAsisEmp"></div></div>
         <div id="asisAcciones" style="margin-top:14px"></div>
+        <div id="asisOtraBox" class="hidden">
+          <label class="check" style="display:flex;align-items:center;gap:8px;margin-top:16px;font-weight:600"><input type="checkbox" id="chkOtraHora" style="width:auto;transform:scale(1.3)"> Registrar con otra hora</label>
+          <div id="gOtraHora" class="hidden"><input type="time" id="iOtraHora" style="margin-top:8px"><div class="aviso">Quedará pendiente de validación del administrador.</div></div>
+        </div>
+        <div class="muted centro" style="margin-top:10px;font-size:13px">Las marcaciones entre 9:30 p. m. y 7:00 a. m. quedan pendientes de validación.</div>
         <div class="error" id="asisErr"></div>
       </div>
       <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
@@ -262,6 +267,10 @@ const ERRORES = {
   FECHA_INVALIDA: 'Revisa la fecha (anterior a hoy y máximo 31 días atrás).',
   YA_HECHO: 'Esta caja ya fue arqueada hoy.',
   EVENTO_INVALIDO: 'Ese registro no corresponde ahora. Actualiza la pantalla.',
+  HORA_FUTURA: 'La hora no puede ser posterior a la actual.',
+  HORA_ANTIGUA: 'Esa hora es demasiado antigua.',
+  HORA_ANTERIOR: 'La hora debe ser posterior a la marcación anterior.',
+  SOLO_ULTIMA: 'Solo puedes eliminar la última hora marcada.',
   YA_REGISTRADA: 'Ya registraste tu jornada de hoy.',
   SIN_ENTRADA: 'Primero registra tu entrada.',
   CONTEO_INVALIDO: 'Revisa las cantidades del conteo.',
@@ -632,19 +641,41 @@ function pintarAsis() {
     : '<div class="resumen" style="text-align:center"><b>Jornada terminada ✓</b></div>';
   if (sig.length === 2) $('asisAcciones').insertAdjacentHTML('beforeend', '<div class="muted centro" style="margin-top:8px">Los recesos son opcionales.</div>');
   $('asisAcciones').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => marcar(b.dataset.ev, b));
-  $('asisLineas').innerHTML = EVENTOS.filter(([k]) => j && j[k] || k === 'entrada').map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}"><span>${n}</span><b>${j && j[k] ? hora(j[k]) : '—'}</b></div>`).join('');
+  $('asisOtraBox').classList.toggle('hidden', !sig.length);
+  const pend = (j && j.pendientes) || {};
+  const marcados = EVENTOS.filter(([k]) => j && j[k]);
+  const ultimo = marcados.length ? marcados[marcados.length - 1][0] : null;
+  const PM = { manual: 'hora manual', nocturna: 'horario nocturno', manual_nocturna: 'hora manual nocturna' };
+  $('asisLineas').innerHTML = (marcados.length ? marcados : [['entrada', 'Entrada']]).map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}">
+      <span>${n}${pend[k] ? `<br><span class="badge pendiente">Por validar · ${PM[pend[k]] || ''}</span>` : ''}</span>
+      <span style="display:flex;gap:10px;align-items:center"><b>${j && j[k] ? hora(j[k]) : '—'}</b>${k === ultimo ? `<button class="link" data-borrar="${k}" title="Eliminar esta hora">Eliminar</button>` : ''}</span></div>`).join('');
+  $('asisLineas').querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
+    const n = EVENTOS.find(e => e[0] === b.dataset.borrar)[1];
+    if (!confirm(`¿Eliminar la hora de "${n}"?`)) return;
+    try { await rpc('asis_borrar', { p_token: token, p_evento: b.dataset.borrar }); toast('Hora eliminada'); cargarAsis(); }
+    catch (e) { if (token) $('asisErr').textContent = msgError(e); }
+  });
   if (j) { const m = minutos(j); $('asisTotal').textContent = `Tiempo trabajado${j.salida ? '' : ' hasta ahora'}: ${Math.floor(m / 60)} h ${m % 60} min`; } else $('asisTotal').textContent = '';
 }
+$('chkOtraHora').onchange = () => { $('gOtraHora').classList.toggle('hidden', !$('chkOtraHora').checked); if ($('chkOtraHora').checked && !$('iOtraHora').value) $('iOtraHora').value = new Date(Date.now() - 5 * 3600e3).toISOString().slice(11, 16); };
 async function marcar(ev, b) {
   $('asisErr').textContent = '';
   const emps = cfg.empresas;
   if (ev === 'entrada' && emps.length > 1 && !sel.asisEmp) { $('asisErr').textContent = 'Elige la empresa.'; return; }
   const nombre = EVENTOS.find(e => e[0] === ev)[1];
-  if (ev === 'salida' && !confirm('¿Registrar tu salida definitiva? Después no podrás registrar más eventos hoy.')) return;
+  let horaManual = null;
+  if ($('chkOtraHora').checked) {
+    const v = $('iOtraHora').value; if (!v) { $('asisErr').textContent = 'Escribe la hora.'; return; }
+    const hoyB = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+    let d = new Date(`${hoyB}T${v}:00-05:00`); if (d.getTime() > Date.now() + 120000) d = new Date(d.getTime() - 86400e3);
+    horaManual = d.toISOString();
+  }
+  if (ev === 'salida' && !confirm('¿Registrar tu salida definitiva?')) return;
   b.disabled = true;
   try {
-    await rpc('asis_marcar', { p_token: token, p_evento: ev, p_empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null });
-    toast(`✓ ${nombre}: ${new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}`);
+    const r = await rpc('asis_marcar', { p_token: token, p_evento: ev, p_empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null, p_hora: horaManual });
+    toast(`✓ ${nombre}: ${hora(r[ev])}${r.pendientes && r.pendientes[ev] ? ' (por validar)' : ''}`);
+    $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
   } catch (e) { if (token) { $('asisErr').textContent = msgError(e); cargarAsis(); } }
 }
