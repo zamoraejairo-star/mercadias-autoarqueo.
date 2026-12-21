@@ -117,7 +117,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div class="subtabs" id="subMov">
     <button class="chip on" data-tab="hoy">Hoy</button>
     <button class="chip" data-tab="hist">Histórico</button>
-    <button class="chip" data-tab="val">Fechas atrasadas <span class="num hidden" id="numVal"></span></button>
+    <button class="chip" data-tab="val">Por validar <span class="num hidden" id="numVal"></span></button>
     <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
     <button class="btn peq" id="bCrearMov" style="margin-left:auto">＋ Registrar a nombre de empleado</button>
   </div>
@@ -151,7 +151,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tSol" class="hidden"><div class="card"><h2>Solicitudes para ver otros días</h2><div id="lSol"></div></div></div>
 
   <!-- POR VALIDAR -->
-  <div id="tVal" class="hidden"><div class="card"><h2>Movimientos con fecha atrasada por validar</h2><div id="lVal"></div></div></div>
+  <div id="tVal" class="hidden"><div class="card"><h2>Movimientos por validar</h2><p class="muted">Con fecha atrasada o registrados en una caja ya arqueada. Si los validas, cuentan en los totales y el arqueo se recalcula solo; si los rechazas, quedan anulados.</p><div id="lVal"></div></div></div>
 
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
@@ -335,7 +335,7 @@ function pintarAlertas() {
   if (E.pendientes) h += `<div class="alerta"><span>🔔 ${E.pendientes} solicitud${E.pendientes > 1 ? 'es' : ''} para ver otros días esperando tu respuesta</span><button class="btn peq" data-ir="sol">Revisar</button></div>`;
   if (E.rechazados) h += `<div class="alerta roja"><span>⚠️ ${E.rechazados} entrega${E.rechazados > 1 ? 's' : ''} marcada${E.rechazados > 1 ? 's' : ''} como NO recibida${E.rechazados > 1 ? 's' : ''}</span><button class="btn peq rojo" data-verrech>Ver</button></div>`;
   $('alertas').innerHTML = h;
-  if (E.por_validar) h += `<div class="alerta"><span>🕓 ${E.por_validar} movimiento${E.por_validar > 1 ? 's' : ''} con fecha atrasada por validar</span><button class="btn peq" data-ir="val">Validar</button></div>`;
+  if (E.por_validar) h += `<div class="alerta"><span>🕓 ${E.por_validar} movimiento${E.por_validar > 1 ? 's' : ''} por validar (fecha atrasada o después del arqueo)</span><button class="btn peq" data-ir="val">Validar</button></div>`;
   if (E.bases) h += `<div class="alerta"><span>🧮 ${E.bases} base${E.bases > 1 ? 's' : ''} inicial${E.bases > 1 ? 'es' : ''} sugerida${E.bases > 1 ? 's' : ''} por validar</span><button class="btn peq" data-ir="arq">Revisar</button></div>`;
   if (E.asisPend) h += `<div class="alerta"><span>🕘 ${E.asisPend} registro${E.asisPend > 1 ? 's' : ''} de asistencia con marcaciones por validar</span><button class="btn peq" data-ir="asis">Revisar</button></div>`;
   $('alertas').innerHTML = h;
@@ -366,7 +366,7 @@ function tablaDetalle(rows, conFecha) {
       <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}</td>
       <td class="n"><b>${COP(r.valor)}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>` : esc(r.proveedor || '')}</td>
-      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.validacion === 'pendiente' ? 'Fecha atrasada · por validar' : r.validacion === 'aprobada' ? 'Fecha atrasada · validado' : 'Fecha atrasada · rechazado'}</span>` : ''}</td>
+      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
       <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button></td></tr>`).join('')}
   </table></div></div>`;
@@ -672,7 +672,7 @@ function pintarArq() {
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? '<br><span class="badge pendiente">por validar</span>' : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
-      <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${Number(r.movimientos.total) !== Number(r.movimientos_total) && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos cambiaron después del arqueo">hoy ${COP(r.movimientos.total)}</span>` : ''}</td>
+      <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
       <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta)}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
   $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));

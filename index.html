@@ -140,8 +140,8 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     </div>
 
     <div class="card hidden" id="cardAtrasados">
-      <h2>Reportes con fecha atrasada</h2>
-      <p class="muted" style="margin:6px 0 0">Quedan sujetos a validación del administrador.</p>
+      <h2>Reportes por validar</h2>
+      <p class="muted" style="margin:6px 0 0">Movimientos con fecha atrasada o registrados después del arqueo de la caja. Solo cuentan si el administrador los valida.</p>
       <div id="listaAtrasados" style="margin-top:6px"></div>
     </div>
     </div>
@@ -397,7 +397,7 @@ async function cargarAtrasados() {
     const txt = { pendiente: ['pendiente', 'Por validar'], aprobada: ['aprobada', 'Validado'], rechazada: ['rechazada', 'Rechazado'] };
     $('cardAtrasados').classList.toggle('hidden', !rows.length);
     $('listaAtrasados').innerHTML = rows.map(r => `<div class="item"><div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b>
-      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}</span></div>
+      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}${r.motivo_validacion === 'post_arqueo' ? ' · después del arqueo' : ''}</span></div>
       <div><span class="badge ${txt[r.validacion][0]}">${txt[r.validacion][1]}</span></div></div>`).join('');
   } catch (e) { /* silencioso */ }
 }
@@ -553,7 +553,8 @@ $('bConfirmar').onclick = async () => {
     });
     limpiarFoto();
     $('ovForm').classList.add('hidden');
-    toast(r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
+    toast(r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: queda pendiente de validación del administrador.'
+      : r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
     cargarHoy(); if (r.validacion) cargarAtrasados();
   } catch (e) { if (token) $('cErr').textContent = msgError(e); }
   finally { b.disabled = false; b.textContent = 'Confirmar'; }
