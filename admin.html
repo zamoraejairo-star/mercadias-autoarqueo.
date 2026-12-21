@@ -215,7 +215,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Recarga automática cuando hay una versión nueva publicada
 (function () {
-  var V = '20261221130012';
+  var V = '20261221130144';
   try {
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.v && d.v !== V) {
@@ -780,7 +780,8 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
     <label class="check"><input type="checkbox" id="maTotales"> Ingresar totales directamente (sin detalle)</label>
     <h3>Movimientos de ese día</h3>${mv.por_tipo.map(t => `<div class="top" style="font-size:14px"><span>${esc(t.tipo)} (${t.n})</span><b>${COP(t.valor)}</b></div>`).join('') || '<p class="muted">Sin movimientos reportados.</p>'}
     <div class="top" style="border-top:1px solid var(--borde);margin-top:6px;padding-top:6px"><b>Total movimientos</b><b>${COP(mv.total)}</b></div>
-    ${Number(mv.total) === 0 ? `<div id="maGMov" class="hidden"><label for="maMov">Total movimientos del día (manual)</label><input id="maMov" inputmode="numeric" placeholder="$ 0"></div>` : ''}
+    ${Number(mv.total) === 0 ? `<div id="maGMov"><label for="maMov">Total movimientos del día (provisional, opcional)</label><input id="maMov" inputmode="numeric" placeholder="$ 0">
+      <div class="muted" style="margin-top:4px">Si no hay movimientos registrados, puedes escribir un total provisional. Cuando se registren los movimientos de ese día, el arqueo usará los registrados.</div></div>` : ''}
     <div id="maGConteo"><h3>Conteo de efectivo</h3>${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" data-den="${v}" placeholder="0"><span class="st" data-st="${v}">$ 0</span></div>`).join('')}
     <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="maCont">$ 0</b></div></div>
     <div id="maGContTot" class="hidden"><label for="maContTot">Efectivo contado total</label><input id="maContTot" inputmode="numeric" placeholder="$ 0"></div>`}
@@ -809,7 +810,7 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
   }
   const fmt = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
   ['maBase', 'maVenta', 'maMov', 'maContTot', 'maRetiro'].forEach(id => { if ($(id)) $(id).oninput = fmt; });
-  if ($('maTotales')) $('maTotales').onchange = () => { const t = $('maTotales').checked; $('maGConteo').classList.toggle('hidden', t); $('maGContTot').classList.toggle('hidden', !t); if ($('maGMov')) $('maGMov').classList.toggle('hidden', !t); };
+  if ($('maTotales')) $('maTotales').onchange = () => { const t = $('maTotales').checked; $('maGConteo').classList.toggle('hidden', t); $('maGContTot').classList.toggle('hidden', !t); };
   const cont = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-den]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP(n * i.dataset.den); if (n) { o[i.dataset.den] = n; t += n * i.dataset.den; } }); if ($('maCont')) $('maCont').textContent = COP(t); return o; };
   $('modal').querySelectorAll('[data-den]').forEach(i => i.oninput = cont);
   if ($('maTotales') && bd.totales) $('maTotales').onchange();
@@ -835,7 +836,7 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
     try {
       const r = await rpc('arq_admin_guardar', { p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_fecha: fecha, p_venta: sinVenta ? 0 : num('maVenta'), p_conteo: sinVenta ? {} : cont(),
         p_base: d.sin_base && $('maBase').value && num('maBase') !== bd.base ? num('maBase') : null, p_sin_venta: sinVenta, p_responsable: $('maResp').value || null,
-        p_mov_manual: tot && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null,
+        p_mov_manual: !sinVenta && $('maMov') && $('maMov').value ? num('maMov') : null, p_contado_manual: tot ? num('maContTot') : null,
         p_retiro: $('maRetiro').value ? num('maRetiro') : null, p_retiro_comentario: $('maRetiroC').value.trim() || null });
       cerrarModal(); toast(sinVenta ? 'Caja marcada sin venta' : 'Arqueo guardado'); cargarCajasAdm(); cargarArq();
     } catch (e) { const m = e.message || ''; $('maErr').textContent = m.includes('YA_HECHO') ? 'Esa caja ya fue arqueada por ' + m.split('YA_HECHO:')[1] : m; $('maGuardar').disabled = false; }
@@ -857,7 +858,7 @@ function pintarArq() {
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
-      <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
+      <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.mov_manual && !r.anulado ? '<br><span class="badge pendiente" title="Total escrito a mano; se reemplaza cuando se registren los movimientos">provisional</span>' : ''}${!r.mov_manual && r.mov_provisional != null && Number(r.mov_provisional) > Number(r.movimientos_total) && !r.anulado ? `<br><span class="badge pendiente" title="Provisional ${COP(r.mov_provisional)}">faltan ${COP(r.mov_provisional - r.movimientos_total)}</span>` : ''}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
       <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin arqueos en el periodo.</p>'}</div>`;
   $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));
@@ -867,7 +868,8 @@ function verArqueo(r) {
   const dens = Object.keys(r.conteo || {}).map(Number).sort((a, b) => a - b);
   abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2>${navCaja({ empresa: r.empresa }, r.fecha, ' · ' + hora(r.creado) + (r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''))}
     <table><tr><td>Base inicial ${r.base_validacion ? `<span class="badge ${r.base_validacion}">${r.base_validacion === 'pendiente' ? (r.creado_por_admin ? 'por confirmar' : 'sugerida · por validar') : r.base_validacion === 'aprobada' ? 'validada' : 'rechazada'}</span>` : ''}</td><td class="n">${COP(r.base_inicial)}</td></tr>
-      <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos</td><td class="n">${COP(r.movimientos_total)}</td></tr>
+      <tr><td>+ Venta total</td><td class="n">${COP(r.venta_total)}</td></tr><tr><td>− Movimientos${r.mov_manual ? ' <span class="badge pendiente">provisional</span>' : ''}</td><td class="n">${COP(r.movimientos_total)}</td></tr>
+      ${r.mov_provisional != null ? `<tr><td colspan="2" class="muted">Total provisional ingresado: ${COP(r.mov_provisional)} · Registrados: ${COP(r.movimientos.total)}${Number(r.mov_provisional) > Number(r.movimientos.total) ? ` · <b style="color:var(--ambar)">Faltan ${COP(r.mov_provisional - r.movimientos.total)} por registrar</b>` : ' · <b style="color:var(--verde)">Completo</b>'}${r.mov_manual ? '. Se usará el registrado apenas haya movimientos.' : ''}</td></tr>` : ''}
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
       <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin)}</td></tr>
       ${Number(r.retiro) > 0 ? `<tr><td>Retiro de efectivo <span class="muted">💬 ${esc(r.retiro_comentario || '')}</span></td><td class="n">− ${COP(r.retiro)}</td></tr><tr><td>Base para el día siguiente</td><td class="n"><b>${COP(r.efectivo_contado - r.retiro)}</b></td></tr>` : ''}
@@ -922,7 +924,7 @@ function editarArqueo(r, listo) {
     <div class="grid2" style="gap:0 12px">
       <div><label for="eqVenta">Venta total</label><input id="eqVenta" inputmode="numeric" value="${fmt(r.venta_total)}"></div>
       <div><label for="eqBase">Base inicial</label><input id="eqBase" inputmode="numeric" value="${fmt(r.base_inicial)}"></div>
-      ${r.mov_manual ? `<div><label for="eqMov">Total movimientos (manual)</label><input id="eqMov" inputmode="numeric" value="${fmt(r.movimientos_total)}"></div>` : `<div><label>Movimientos</label><div class="preview" style="background:#f6f8f7;border-color:var(--borde);margin-top:0">${COP(r.movimientos.total)} <span class="muted">(se toma de los movimientos registrados)</span></div></div>`}
+      ${r.mov_manual ? `<div><label for="eqMov">Total movimientos (provisional)</label><input id="eqMov" inputmode="numeric" value="${fmt(r.movimientos_total)}"></div>` : `<div><label>Movimientos</label><div class="preview" style="background:#f6f8f7;border-color:var(--borde);margin-top:0">${COP(r.movimientos.total)} <span class="muted">(se toma de los movimientos registrados)</span></div></div>`}
       <div><label for="eqResp">Responsable</label><select id="eqResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.id === r.empleado_id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>
     </div>
     <label class="check"><input type="checkbox" id="eqTotal" ${tieneConteo ? '' : 'checked'}> Ingresar efectivo contado como total</label>
