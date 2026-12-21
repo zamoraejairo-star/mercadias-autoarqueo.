@@ -117,6 +117,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <button class="tab on" data-main="mov">Movimientos <span class="num hidden" id="numMov"></span></button>
     <button class="tab" data-main="asis">Asistencias <span class="num hidden" id="numAsis"></span></button>
     <button class="tab" data-main="arq">Arqueos <span class="num hidden" id="numArq"></span></button>
+    <button class="tab" data-main="nom">Nómina</button>
     <button class="tab" data-main="emp">Empleados</button>
     <button class="tab" data-main="conf">Configuración</button>
   </div>
@@ -170,6 +171,12 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div id="asisContenido"></div>
   </div>
 
+  <!-- NÓMINA -->
+  <div id="tNom" class="hidden">
+    <div style="display:flex;justify-content:flex-end;margin:-4px 0 6px"><a class="btn sec peq" href="nomina.html" target="_blank" rel="noopener">Abrir en pantalla completa ↗</a></div>
+    <iframe id="nomFrame" title="Nómina" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--borde, #e4e7ec);border-radius:14px;background:#fff"></iframe>
+  </div>
+
   <!-- ARQUEOS -->
   <div id="tArq" class="hidden">
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
@@ -215,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221160900';
+  var V = '20261221175417';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -245,6 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="recargos.js?v=20261221175417"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -353,7 +361,7 @@ function irTab(nombre) {
   document.querySelectorAll('[data-main]').forEach(x => x.classList.toggle('on', x.dataset.main === main));
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
-  ['hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  ['hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
   recargarTab();
 }
 function recargarTab() {
@@ -363,6 +371,7 @@ function recargarTab() {
   if (n === 'hoy') cargarHoy();
   if (n === 'val') cargarVal();
   if (n === 'asis') cargarAsis();
+  if (n === 'nom') { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); else try { f.contentWindow.webRecargar && f.contentWindow.webRecargar(); } catch (e) { } }
   if (n === 'arq') { cargarCajasAdm(); cargarArq(); }
 }
 document.querySelectorAll('[data-main]').forEach(t => t.onclick = () => irTab(t.dataset.main === 'mov' ? subMov : t.dataset.main));
@@ -533,6 +542,8 @@ async function cargarVal() {
 }
 
 // ---- Editar movimiento (admin, sin límite) ----
+const recOpts = (t, cur) => '<option value="">Selecciona…</option>' + E.empleados.filter(e => e.id === cur || (e.activo && (t.pide === 'empleado' || e.puede_recibir))).map(e => `<option value="${e.id}" ${e.id === cur ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('');
+const esRec = t => t.pide === 'receptor' || t.pide === 'empleado';
 function editarMov(r, recargar) {
   const hLoc = new Date(new Date(r.creado).getTime() - 5 * 3600e3).toISOString().slice(11, 16);
   const nomT = id => (E.tipos.find(t => t.id === id) || {}).nombre || '—';
@@ -567,7 +578,7 @@ function editarMov(r, recargar) {
     $('emUsu').innerHTML = us.map(u => `<option value="${u.id}" ${u.id === r.usuario_id ? 'selected' : ''}>${esc(u.nombre)}${u.activo ? '' : ' (inactivo)'}</option>`).join('');
     $('emGUsu').classList.toggle('hidden', !us.length || t.pide_usuario === false);
     $('emGValor').classList.toggle('hidden', t.pide_valor === false);
-    $('emGRec').classList.toggle('hidden', t.pide !== 'receptor');
+    $('emGRec').classList.toggle('hidden', !esRec(t)); if (esRec(t)) { const cur = $('emRec').value || r.receptor_id; $('emRec').innerHTML = recOpts(t, cur); }
     $('emGProv').classList.toggle('hidden', t.pide !== 'proveedor');
     $('emProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => !p.empresa_id || p.empresa_id === emp || p.id === r.proveedor_id).map(p => `<option value="${p.id}" ${p.id === r.proveedor_id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
   };
@@ -577,7 +588,7 @@ function editarMov(r, recargar) {
     const t = tSel(); const valor = Number($('emValor').value.replace(/\D/g, ''));
     let err = '';
     if (!$('emFecha').value) err = 'Escribe la fecha.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
-    else if (t.pide === 'receptor' && !$('emRec').value) err = 'Selecciona quién recibió.';
+    else if (esRec(t) && !$('emRec').value) err = 'Selecciona quién recibió.';
     else if (t.pide === 'proveedor' && !$('emProv').value && !$('emProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
     $('emErr').textContent = err; if (err) return;
     $('emGuardar').disabled = true;
@@ -585,7 +596,7 @@ function editarMov(r, recargar) {
       await rpc('mov_admin_editar', { p_id: r.id, p: {
         fecha: $('emFecha').value, hora: $('emHora').value, empresa_id: $('emEmpresa').value, tipo_id: t.id,
         usuario_pos_id: $('emGUsu').classList.contains('hidden') ? '' : $('emUsu').value, valor: t.pide_valor === false ? 0 : valor,
-        receptor_id: t.pide === 'receptor' ? $('emRec').value : '', proveedor_id: t.pide === 'proveedor' ? $('emProv').value : '',
+        receptor_id: esRec(t) ? $('emRec').value : '', proveedor_id: t.pide === 'proveedor' ? $('emProv').value : '',
         proveedor_nuevo: t.pide === 'proveedor' && !$('emProv').value ? $('emProvNuevo').value.trim() : '', nota: $('emNota').value, reportante_id: $('emRep').value } });
       cerrarModal(); toast('Movimiento actualizado'); await cargarEstado(); recargar();
     } catch (e) { $('emErr').textContent = e.message; $('emGuardar').disabled = false; }
@@ -617,7 +628,7 @@ $('bCrearMov').onclick = () => {
     $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
     $('cmProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => p.activo && (!p.empresa_id || p.empresa_id === $('cmEmpresa').value)).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
   };
-  const tip = () => { const t = tSel(); $('cmGRec').classList.toggle('hidden', t.pide !== 'receptor'); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
+  const tip = () => { const t = tSel(); $('cmGRec').classList.toggle('hidden', !esRec(t)); if (esRec(t)) $('cmRec').innerHTML = recOpts(t, $('cmRec').value); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
   $('cmEmpresa').onchange = usu; $('cmTipo').onchange = tip; usu(); tip();
   $('cmEmp').onchange = () => { const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; usu(); } };
   $('cmValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
@@ -625,7 +636,7 @@ $('bCrearMov').onclick = () => {
     const t = E.tipos.find(x => x.id === $('cmTipo').value); const valor = Number($('cmValor').value.replace(/\D/g, ''));
     let err = '';
     if (!$('cmEmp').value) err = 'Selecciona el empleado.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
-    else if (t.pide === 'receptor' && !$('cmRec').value) err = 'Selecciona quién recibió.'; else if (t.pide === 'proveedor' && !$('cmProv').value && !$('cmProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
+    else if (esRec(t) && !$('cmRec').value) err = 'Selecciona quién recibió.'; else if (t.pide === 'proveedor' && !$('cmProv').value && !$('cmProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
     $('cmErr').textContent = err; if (err) return;
     $('cmGuardar').disabled = true;
     try {
@@ -635,7 +646,7 @@ $('bCrearMov').onclick = () => {
         const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
       }
       await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
-        p_tipo: t.id, p_valor: t.pide_valor === false ? null : valor, p_receptor: t.pide === 'receptor' ? $('cmRec').value : null,
+        p_tipo: t.id, p_valor: t.pide_valor === false ? null : valor, p_receptor: esRec(t) ? $('cmRec').value : null,
         p_proveedor: t.pide === 'proveedor' ? ($('cmProv').value || null) : null, p_proveedor_nuevo: t.pide === 'proveedor' && !$('cmProv').value ? $('cmProvNuevo').value.trim() : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
       cerrarModal(); toast('Movimiento registrado'); recargarTab();
     } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
@@ -660,20 +671,46 @@ function minTrab(j) {
 }
 const PMA = { manual: 'Registrada con hora manual', nocturna: 'Marcada entre 9:30 p. m. y 7:00 a. m.', manual_nocturna: 'Hora manual en horario nocturno' };
 const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m`;
+let NOMW = null, NOMW_t = 0;
+async function cargarNomW() { if (NOMW && Date.now() - NOMW_t < 60000) return; try { NOMW = await rpc('nom_admin_cargar'); NOMW_t = Date.now(); } catch (e) { NOMW = null; } }
+function recargosDe(empId, fecha) {
+  if (!NOMW || !window.Recargos) return null;
+  const perf = ((NOMW.docs || {}).employees || []).find(x => x.id === empId);
+  if (!perf) return { sinPerfil: true };
+  const key = empId; NOMW._c = NOMW._c || {};
+  if (!NOMW._c[key]) NOMW._c[key] = Recargos.calcular(NOMW.marcas.filter(m => m.empleado_id === empId), { restDow: perf.restDow || [0], weekHrs: perf.weekHrs || 42 }, '2026-12-21');
+  const r = NOMW._c[key][fecha]; if (!r) return null;
+  const dia = ((NOMW.docs || {}).days || []).find(x => x.id === empId + '_' + fecha);
+  r.estado = dia && dia.fromMarks ? (['rn', 'hed', 'hen', 'hd'].every(k => Math.abs((+(dia.calc || {})[k] || 0) - (+r[k] || 0)) < 0.01) ? (dia.aprobado ? 'aprobado' : 'no_aprobado') : 'cambio') : 'pendiente';
+  r.apr = dia && dia.fromMarks ? dia : null;
+  return r;
+}
+function recargosHTML(r) {
+  if (!r) return '<span class="muted">—</span>';
+  if (r.sinPerfil) return '<span class="muted" title="Créale el perfil en la pestaña Nómina">sin perfil de nómina</span>';
+  const parts = [['rn', 'Rec. nocturno'], ['hed', 'Extra diurna'], ['hen', 'Extra nocturna'], ['hd', r.festivo ? 'Festivo' : 'Dominical']].filter(([k]) => r[k] > 0).map(([k, l]) => `${l} <b>${Recargos.fmtH(r[k])}</b>`);
+  if (!parts.length) return '<span class="muted">Jornada ordinaria</span>';
+  const est = { aprobado: '<span class="badge ok">aprobado</span>', no_aprobado: '<span class="badge">no aprobado</span>', cambio: '<span class="badge pendiente">cambió: revisar</span>', pendiente: '<span class="badge pendiente">por aprobar</span>' }[r.estado];
+  return parts.join('<br>') + '<br>' + est;
+}
 async function cargarAsis() {
   opciones('aEmp', E.empleados, 'Todos');
-  try { asisRows = await rpc('asis_admin', { p_desde: $('aDesde').value, p_hasta: $('aHasta').value }); pintarAsis(); }
+  try { asisRows = await rpc('asis_admin', { p_desde: $('aDesde').value, p_hasta: $('aHasta').value }); await cargarNomW(); if (NOMW) NOMW._c = null; pintarAsis(); }
   catch (e) { $('asisContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
 function pintarAsis() {
   const rows = asisRows.filter(r => !$('aEmp').value || r.empleado_id === $('aEmp').value);
-  const tot = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); });
-  $('asisContenido').innerHTML = `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th></th></tr>
+  const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); });
+  const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
+  $('asisContenido').innerHTML = `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${rows.map(r => `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
       ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
-      <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Sin registros.</p>'}</div>
-    ${Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><table>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td></tr>`).join('')}</table></div>` : ''}`;
+      <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
+      <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
+      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada máx. 9 h al día y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>
+    ${Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Extra diurna</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
   $('asisContenido').querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
+  if ($('irNomina')) $('irNomina').onclick = ev => { ev.preventDefault(); irTab('nom'); };
   $('asisContenido').querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
     const ok = b.dataset.ok === '1';
     if (!ok && !confirm(b.dataset.ev === 'entrada' ? '¿Anular la entrada? Se elimina todo el registro de ese día.' : '¿Anular esta marcación?')) return;
@@ -1233,7 +1270,7 @@ function abrir(ent, id) {
   if (ent === 'proveedor') h += `<label for="mEmpProv">Se muestra en</label><select id="mEmpProv"><option value="">Todas las empresas</option>${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
   if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
   if (ent === 'tipo') h += `<label for="mPide">Además del valor, pedir</label><select id="mPide">
-      <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
+      <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="empleado">A qué empleado se le entregó (adelantos; queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
     <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>
     <label for="mComent">Comentario (ej. para qué fue el gasto)</label><select id="mComent"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatorio">Obligatorio</option></select>
     <label class="check"><input type="checkbox" id="mPValor" ${r.pide_valor !== false ? 'checked' : ''}> Pide valor</label>

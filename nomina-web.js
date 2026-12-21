@@ -1,0 +1,143 @@
+/* Puente entre la app de nómina y el aplicativo web (Supabase).
+   - Guarda las colecciones de la nómina en el esquema nomina (solo administrador).
+   - Trae las marcas de asistencia y calcula recargos y horas extra, que quedan por aprobar.
+   - Trae los movimientos "Adelanto Nomina" como adelantos de salario. */
+const SB_URL = "https://qmqutxdshqnwvejjkojm.supabase.co", SB_KEY = "sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO";
+const MARCAS_DESDE = "2026-12-21";
+const sbc = window.supabase.createClient(SB_URL, SB_KEY);
+let WEB = { empleados: [], marcas: [], adelantos: [], docs: {} }, webP = null, webPostHecho = false;
+
+async function webCargar() {
+  const { data: { session } } = await sbc.auth.getSession();
+  if (!session) throw { code: "auth" };
+  const { data, error } = await sbc.rpc("nom_admin_cargar");
+  if (error) throw (/NO_AUTORIZADO/.test(error.message) ? { code: "auth" } : error);
+  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], docs: data.docs || {} };
+}
+function webGate(e) {
+  const g = document.getElementById("webGate"); if (!g) return;
+  g.hidden = false;
+  g.querySelector("p").textContent = e && e.code === "auth"
+    ? "Para ver y liquidar la nómina inicia sesión como administrador en el panel."
+    : "No se pudo leer la nómina. Revisa tu conexión y recarga.";
+}
+const NOMDB = {
+  collection: col => ({
+    onSnapshot: (ok, bad) => {
+      webP.then(() => {
+        ok({ docs: (WEB.docs[col] || []).map(d => ({ id: d.id, data: () => { const x = { ...d }; delete x.id; return x; } })) });
+        if (!webPostHecho) { webPostHecho = true; setTimeout(nomPost, 0); }
+      }).catch(e => { webGate(e); bad(e); });
+    }
+  }),
+  doc: path => {
+    const i = path.indexOf("/"), col = path.slice(0, i), id = path.slice(i + 1);
+    return {
+      set: async body => { const { error } = await sbc.rpc("nom_admin_set", { p_col: col, p_id: id, p_data: body }); if (error) throw error; },
+      delete: async () => { const { error } = await sbc.rpc("nom_admin_del", { p_col: col, p_id: id }); if (error) throw error; }
+    };
+  }
+};
+async function nomConectar() { webP = webCargar(); return NOMDB; }
+async function webRecargar() {
+  try { await webCargar(); } catch (e) { toast("No se pudo actualizar."); return; }
+  Object.keys(S).forEach(col => { S[col] = (WEB.docs[col] || []).map(d => ({ ...d })); });
+  nomPost(); toast("Datos actualizados");
+}
+
+/* ---- marcas → días y horas ---- */
+const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42 });
+function nomPost() {
+  S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
+  S.days.forEach(d => { delete d._calc; });
+  const ids = new Set(S.employees.map(e => e.id));
+  S.employees.forEach(e => {
+    if (!isLabor(e)) return;
+    const calc = Recargos.calcular(WEB.marcas.filter(m => m.empleado_id === e.id), perfilDe(e), MARCAS_DESDE);
+    Object.entries(calc).forEach(([d, r]) => {
+      const id = dayKey(e.id, d), en = S.days.find(x => x.id === id);
+      const m = WEB.marcas.find(x => x.empleado_id === e.id && x.fecha === d);
+      r.pendMarca = !!(m && m.pendientes && Object.keys(m.pendientes).length);
+      if (en) { en._calc = r; return; }
+      S.days.push({ id, empId: e.id, date: d, kind: "work", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Marcas del aplicativo", _virt: true, _calc: r });
+    });
+  });
+  WEB.adelantos.forEach(a => {
+    if (!ids.has(a.empleado_id) || a.verificacion === "rechazado") return;
+    S.pays.push({ id: "mov-" + a.id, empId: a.empleado_id, kind: "adelanto", concept: "salario", amount: +a.valor, date: a.fecha, period: a.fecha.slice(0, 7), method: "Efectivo", src: "caja",
+      note: "Movimiento #" + a.id + " · " + a.empresa + (a.reportante ? " · lo registró " + a.reportante : "") + (a.verificacion === "por_verificar" ? " · falta que el empleado confirme" : ""), _virt: true });
+  });
+  render();
+}
+const extraH = r => (r.rn || 0) + (r.hed || 0) + (r.hen || 0) + (r.hd || 0);
+const calcIgual = (a, b) => a && b && ["rn", "hed", "hen", "hd"].every(k => Math.abs((+a[k] || 0) - (+b[k] || 0)) < 0.01);
+function porAprobar() {
+  return S.days.filter(d => d._calc && extraH(d._calc) > 0 && empById(d.empId) && (d._virt || (d.fromMarks && !calcIgual(d.calc, d._calc))))
+    .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+}
+function valorHoras(e, date, h) { const a = dayAmts(e, { kind: "work", hed: h.hed, hen: h.hen, rn: h.rn, hd: h.hd }, date); return a.aHed + a.aHen + a.aRn + a.aDom; }
+const hTxt = h => Recargos.fmtH(h) + " h";
+function lineasHoras(r) {
+  return [["rn", "Recargo nocturno (+35 %)"], ["hed", "Extra diurna (+25 %)"], ["hen", "Extra nocturna (+75 %)"], ["hd", "Dominical / festivo"]]
+    .filter(([k]) => r[k] > 0).map(([k, l]) => l + ": " + hTxt(r[k])).join(" · ");
+}
+function sheetAprobar() {
+  const L = porAprobar();
+  openSheet("Horas por aprobar", L.length ? `<p class="hint">Calculadas con las marcas de entrada, recesos y salida. No suman en la nómina hasta que las apruebes. Puedes ajustar las horas antes de aprobar.</p>
+    <div class="row-list">${L.map(d => { const e = empById(d.empId), r = d._calc, t = r.marcas;
+      return `<button class="lrow" data-act="web-dia" data-id="${esc(d.id)}" type="button" style="text-align:left;display:block;width:100%"><b>${esc(fullName(e))}</b> · ${esc(dayLong(d.date))}${r.libre ? (r.festivo ? " · festivo" : " · descanso") : ""}
+        <div class="muted" style="font-size:13px">${esc(t.in)}–${esc(t.out)}${t.b.length ? " · recesos " + t.b.map(x => x[0] + "–" + x[1]).join(", ") : ""} · ${hTxt(r.tot)} trabajadas</div>
+        <div style="font-size:13px">${esc(lineasHoras(r))} · <b>${money(valorHoras(e, d.date, r))}</b>${d.fromMarks ? ' · <span style="color:var(--warn)">las marcas cambiaron después de aprobar</span>' : ""}${r.pendMarca ? ' · <span style="color:var(--warn)">marca pendiente de validar en Asistencias</span>' : ""}</div></button>`; }).join("")}</div>
+    ${L.length > 1 ? '<div class="btns"><button class="btn primary" data-act="web-aprobar-todo" type="button">Aprobar todas como están</button></div>' : ""}`
+    : '<p class="hint">No hay horas extra ni recargos pendientes. 🎉</p>');
+}
+function guardarAprob(d, h, ok) {
+  const r = d._calc, t = r.marcas, base = d._virt ? {} : { ...d };
+  ["_virt", "_calc"].forEach(k => delete base[k]);
+  persist("days", { ...base, id: d.id, empId: d.empId, date: d.date, kind: "work", confirmed: true, hneg: +base.hneg || 0,
+    hed: ok ? +h.hed || 0 : 0, hen: ok ? +h.hen || 0 : 0, rn: ok ? +h.rn || 0 : 0, hd: ok ? +h.hd || 0 : 0,
+    note: ok ? "Horas aprobadas (marcas del aplicativo)" : "Horas no aprobadas (marcas del aplicativo)", fromMarks: true, aprobado: !!ok,
+    aprobadoEn: new Date().toISOString(), calc: { tot: r.tot, rn: r.rn, hed: r.hed, hen: r.hen, hd: r.hd }, tIn: t.in, tOut: t.out,
+    b1s: (t.b[0] || [])[0] || "", b1e: (t.b[0] || [])[1] || "", b2s: (t.b[1] || [])[0] || "", b2e: (t.b[1] || [])[1] || "" }, true);
+  const nd = S.days.find(x => x.id === d.id); if (nd) nd._calc = r;
+}
+function sheetWebDia(id) {
+  const d = S.days.find(x => x.id === id); if (!d || !d._calc) return;
+  const e = empById(d.empId), r = d._calc;
+  const f = (k, l) => `<label class="fld"><span>${l}</span><input data-h="${k}" inputmode="decimal" value="${r[k] || 0}"></label>`;
+  openSheet(fullName(e) + " · " + fmtD(d.date), `<p class="hint">${esc(r.marcas.in)}–${esc(r.marcas.out)} · ${hTxt(r.tot)} trabajadas${r.libre ? (r.festivo ? " · festivo" : " · día de descanso") : ""}. Horas en decimales (1,5 = 1 h 30 min).</p>
+    <div class="row2">${f("rn", "Recargo nocturno")}${f("hed", "Extra diurna")}</div><div class="row2">${f("hen", "Extra nocturna")}${f("hd", "Dominical / festivo")}</div>
+    <p class="hint" id="wdVal"></p>
+    <div class="btns"><button class="btn primary" id="wdOk" type="button">Aprobar</button><button class="btn" id="wdNo" type="button">No aprobar</button></div>`, b => {
+    const read = () => { const h = {}; b.querySelectorAll("[data-h]").forEach(i => h[i.dataset.h] = Math.max(0, Number(String(i.value).replace(",", ".")) || 0)); return h; };
+    const upd = () => { $("#wdVal", b).innerHTML = "Valor a pagar: <b>" + money(valorHoras(e, d.date, read())) + "</b>"; };
+    b.querySelectorAll("[data-h]").forEach(i => i.oninput = upd); upd();
+    $("#wdOk", b).onclick = () => { guardarAprob(d, read(), true); toast("Horas aprobadas"); porAprobar().length ? sheetAprobar() : closeSheet(); render(); };
+    $("#wdNo", b).onclick = () => { guardarAprob(d, {}, false); toast("Marcado como no aprobado"); porAprobar().length ? sheetAprobar() : closeSheet(); render(); };
+  });
+}
+function sinPerfil() { return WEB.empleados.filter(w => w.activo && !S.employees.some(e => e.id === w.id)); }
+function crearPerfilWeb(id) {
+  const w = WEB.empleados.find(x => x.id === id); if (!w) return;
+  window.__nextEmpId = id; sheetEmp(null);
+  const [nom, ...ape] = w.nombre.split(" "), set = (s, v) => { const i = document.querySelector(s); if (i && !i.value) i.value = v || ""; };
+  set("#eNom", nom); set("#eApe", ape.join(" ")); set("#eDoc", w.cedula); set("#ePhone", w.whatsapp);
+  const co = document.querySelector("#eCo"); if (co && w.empresas && w.empresas[0]) [...co.options].forEach(o => { if (o.value === w.empresas[0]) co.value = o.value; });
+}
+function drawWebBar() {
+  const bar = document.getElementById("webBar"); if (!bar) return;
+  if (!ready() || !webPostHecho) { bar.innerHTML = ""; return; }
+  const n = porAprobar().length, sp = sinPerfil();
+  bar.innerHTML = `${n ? `<button class="btn sm" data-act="web-aprobar" type="button" style="border-color:var(--warn);color:var(--warn)">⏱ ${n} día${n > 1 ? "s" : ""} con horas por aprobar</button>` : ""}
+    ${sp.map(w => `<button class="btn sm" data-act="web-perfil" data-id="${w.id}" type="button">👤 Crear perfil de nómina: ${esc(w.nombre)}</button>`).join("")}
+    <button class="btn sm" data-act="web-recargar" type="button">↻ Actualizar</button>`;
+}
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  if (a === "web-aprobar") sheetAprobar();
+  else if (a === "web-dia") sheetWebDia(b.dataset.id);
+  else if (a === "web-perfil") crearPerfilWeb(b.dataset.id);
+  else if (a === "web-recargar") webRecargar();
+  else if (a === "web-aprobar-todo") { porAprobar().forEach(d => guardarAprob(d, d._calc, true)); toast("Horas aprobadas"); closeSheet(); render(); }
+});

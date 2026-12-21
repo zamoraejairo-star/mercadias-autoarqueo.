@@ -204,7 +204,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <label>Tipo de movimiento</label><div class="chips" id="cTipo"></div>
       <div id="gValor"><label for="iValor">Valor</label>
       <input id="iValor" class="valor" inputmode="numeric" placeholder="$ 0"></div>
-      <div id="gReceptor" class="hidden"><label>¿Quién recibió?</label><div class="chips" id="cReceptor"></div>
+      <div id="gReceptor" class="hidden"><label id="lReceptor">¿Quién recibió?</label><div class="chips" id="cReceptor"></div>
         <div class="muted" style="margin-top:6px">Quedará por verificar hasta que esa persona confirme.</div></div>
       <div id="gProveedor" class="hidden"><label>Empresa que cobra</label>
         <input id="iBuscarProv" placeholder="Buscar o escribir una nueva…" style="margin-bottom:8px">
@@ -273,7 +273,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221160900';
+  var V = '20261221175417';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -479,7 +479,6 @@ async function cargarAtrasados() {
 
 // ---- Confirmar recibidos ----
 async function cargarConfirmar() {
-  if (!cfg.puede_recibir) { $('cardConfirmar').classList.add('hidden'); return; }
   try {
     const rows = await rpc('mov_por_confirmar', { p_token: token });
     $('cardConfirmar').classList.toggle('hidden', !rows.length);
@@ -528,9 +527,16 @@ function pintarProveedores() {
   $('cProveedor').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { sel.proveedor = b.dataset.id; sel.proveedorNuevo = null; pintarProveedores(); });
   $('cProveedor').querySelectorAll('[data-nuevo]').forEach(b => b.onclick = () => { sel.proveedor = null; sel.proveedorNuevo = q; pintarProveedores(); });
 }
+const pideRec = t => !!(t && (t.pide === 'receptor' || t.pide === 'empleado'));
+const recLista = () => { const t = tipoSel(); return t && t.pide === 'empleado' ? (cfg.empleados || []) : cfg.receptores; };
 function pintarReceptor() {
   const t = tipoSel();
-  $('gReceptor').classList.toggle('hidden', !(t && t.pide === 'receptor'));
+  $('gReceptor').classList.toggle('hidden', !pideRec(t));
+  if (pideRec(t)) {
+    $('lReceptor').textContent = t.pide === 'empleado' ? '¿A quién se le entregó?' : '¿Quién recibió?';
+    if (sel.receptor && !recLista().some(x => x.id === sel.receptor)) sel.receptor = null;
+    chips('cReceptor', recLista(), 'receptor');
+  }
   $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
   $('gValor').classList.toggle('hidden', !!(t && t.pide_valor === false));
   const emp = empresaSel(); $('gUsuario').classList.toggle('hidden', !emp || !emp.usuarios.length || (t && t.pide_usuario === false));
@@ -589,11 +595,11 @@ async function abrirForm(ed) {
   $('gAtrasado').classList.toggle('hidden', !!ed);
   chips('cEmpresa', emps, 'empresa', pintarUsuarios);
   chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
-  chips('cReceptor', cfg.receptores, 'receptor');
+  chips('cReceptor', recLista(), 'receptor');
   sel.proveedor = ed ? ed.proveedor_id : null; sel.proveedorNuevo = null; $('iBuscarProv').value = '';
   pintarProveedores(); limpiarFoto();
   pintarUsuarios(); pintarReceptor();
-  if (ed) { chips('cUsuario', (empresaSel() || { usuarios: [] }).usuarios, 'usuario'); chips('cReceptor', cfg.receptores, 'receptor'); }
+  if (ed) { chips('cUsuario', (empresaSel() || { usuarios: [] }).usuarios, 'usuario'); chips('cReceptor', recLista(), 'receptor'); }
   $('iValor').value = ed && Number(ed.valor) > 0 ? COP(ed.valor) : ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = ed ? ed.nota || '' : '';
   $('chkAtrasado').checked = false; $('gFecha').classList.add('hidden');
   const hoyD = new Date(cfg.hoy + 'T12:00:00'), ayer = new Date(hoyD), min = new Date(hoyD);
@@ -614,7 +620,7 @@ $('bContinuar').onclick = () => {
   else if (!t) err = 'Selecciona el tipo de movimiento.';
   else if (pideUsuario(emp, t) && !sel.usuario) err = 'Selecciona el usuario.';
   else if (t.pide_valor !== false && valorNum() <= 0) err = 'Escribe el valor.';
-  else if (t.pide === 'receptor' && !sel.receptor) err = 'Selecciona quién recibió.';
+  else if (pideRec(t) && !sel.receptor) err = t.pide === 'empleado' ? 'Selecciona a quién se le entregó.' : 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor && !sel.proveedorNuevo) err = 'Selecciona o agrega la empresa que cobra.';
   else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';
   else if (t.foto === 'obligatoria' && !fotoBlob && !editando) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; $('iFoto').click(); return; }
@@ -627,7 +633,7 @@ $('bContinuar').onclick = () => {
     pideUsuario(emp, t) ? ['Usuario', nom(emp.usuarios, sel.usuario)] : null,
     ['Tipo', t.nombre],
     t.pide_valor !== false ? ['Valor', COP(valorNum())] : null,
-    t.pide === 'receptor' ? ['Recibió', nom(cfg.receptores, sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
+    pideRec(t) ? ['Recibió', nom(recLista(), sel.receptor) + (sel.receptor === cfg.id ? '' : ' (por verificar)')] : null,
     t.pide === 'proveedor' ? ['Empresa que cobra', sel.proveedorNuevo ? sel.proveedorNuevo + ' (nueva)' : nom(cfg.proveedores, sel.proveedor)] : null,
     t.comentario && t.comentario !== 'no' && $('iComentario').value.trim() ? ['Comentario', $('iComentario').value.trim()] : null,
     t.foto !== 'no' && !editando ? ['Foto', fotoBlob ? '📷 Adjunta' : 'Sin foto'] : null,
@@ -646,7 +652,7 @@ $('bConfirmar').onclick = async () => {
     if (editando) {
       b.textContent = 'Guardando…';
       const re = await rpc('mov_editar', { p_token: token, p_id: editando.id, p_tipo: sel.tipo, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
-        p_valor: t.pide_valor !== false ? valorNum() : null, p_receptor: t.pide === 'receptor' ? sel.receptor : null,
+        p_valor: t.pide_valor !== false ? valorNum() : null, p_receptor: pideRec(t) ? sel.receptor : null,
         p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null,
         p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null });
       editando = null; $('ovForm').classList.add('hidden'); toast(re && re.validacion ? '✓ Corregido. La caja ya fue arqueada: queda pendiente de validación del administrador.' : '✓ Cambios guardados'); cargarHoy(); cargarConfirmar(); cargarRechazados(); cargarAtrasados();
@@ -657,7 +663,7 @@ $('bConfirmar').onclick = async () => {
     b.textContent = 'Guardando…';
     const r = await rpc('mov_registrar', {
       p_token: token, p_empresa: sel.empresa, p_usuario_pos: pideUsuario(emp, t) ? sel.usuario : null,
-      p_tipo: sel.tipo, p_valor: t.pide_valor !== false ? valorNum() : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null, p_receptor: t.pide === 'receptor' ? sel.receptor : null,
+      p_tipo: sel.tipo, p_valor: t.pide_valor !== false ? valorNum() : null, p_proveedor_nuevo: t.pide === 'proveedor' ? sel.proveedorNuevo : null, p_receptor: pideRec(t) ? sel.receptor : null,
       p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel(),
       p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null
     });
