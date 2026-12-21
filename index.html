@@ -241,6 +241,16 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
   <button data-p="pArq"><span>🧮</span>Autoarqueo</button>
 </div></nav>
 
+<!-- CONFIRMAR CIERRE DE CAJA -->
+<div class="overlay hidden" id="ovCierre">
+  <div class="sheet">
+    <h1>¿La caja <span id="cierreCaja"></span> ya cerró?</h1>
+    <p style="margin:12px 0 0;line-height:1.45">Haz el arqueo solo cuando esta caja <b>no vaya a tener más ventas ni movimientos hoy</b>.</p>
+    <div class="aviso" style="margin-top:12px">Lo que se registre después no entrará en el arqueo y la caja quedará descuadrada. Antes de seguir, revisa que todos los movimientos del día estén reportados.</div>
+    <div class="fila"><button class="btn sec" data-cerrar="ovCierre">Todavía no</button><button class="btn" id="bCierreOk">Sí, ya cerró</button></div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -750,7 +760,9 @@ async function cargarCajas() {
     $('cajas').querySelectorAll('.caja').forEach(b => b.onclick = () => {
       const c = cajas[Number(b.dataset.i)];
       if (c.hecho) { toast(`Esta caja ya la arqueó ${c.hecho.mio ? 'tú' : c.hecho.por} a las ${hora(c.hecho.creado)}.`); return; }
-      abrirArqueo(c);
+      $('cierreCaja').textContent = c.nombre;
+      $('bCierreOk').onclick = () => { $('ovCierre').classList.add('hidden'); abrirArqueo(c); };
+      $('ovCierre').classList.remove('hidden');
     });
   } catch (e) { if (token) $('cajas').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
 }
