@@ -195,6 +195,21 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 </div>
 
 <!-- FORMULARIO REGISTRAR -->
+<div class="overlay hidden" id="ovPos">
+  <div class="sheet">
+    <div class="top"><h1>Soportes de cierre</h1><button class="link" data-cerrar="ovPos">Cancelar</button></div>
+    <p class="muted" style="margin:4px 0 0">Antes de marcar tu salida sube las 2 fotos del sistema POS.</p>
+    <label>1. Reporte de venta del POS</label>
+    <label class="foto-box" for="iPosVenta" id="boxPosVenta"><span>📷 Tomar foto o elegir de la galería</span></label>
+    <input id="iPosVenta" type="file" accept="image/*" class="hidden">
+    <label>2. Arqueo hecho en el POS</label>
+    <label class="foto-box" for="iPosArqueo" id="boxPosArqueo"><span>📷 Tomar foto o elegir de la galería</span></label>
+    <input id="iPosArqueo" type="file" accept="image/*" class="hidden">
+    <div class="error" id="posErr"></div>
+    <button class="btn" id="bPosSeguir" style="margin-top:14px">Continuar: tomar mi foto de salida</button>
+  </div>
+</div>
+
 <div class="overlay hidden" id="ovForm">
   <div class="sheet">
     <div id="paso1">
@@ -273,7 +288,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221181457';
+  var V = '20261221195134';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -346,6 +361,7 @@ const ERRORES = {
   WHATSAPP_INVALIDO: 'Escribe tu WhatsApp de 10 dígitos.',
   COMENTARIO_REQUERIDO: 'Escribe el comentario: para qué fue.',
   PROVEEDOR_REQUERIDO: 'Selecciona la empresa que cobra.',
+  FOTOS_POS_REQUERIDAS: 'Para marcar la salida debes subir la foto del reporte de venta y la del arqueo del POS.',
   FOTO_REQUERIDA: 'Falta la foto. Si no se abrió la cámara, actualiza la página e intenta de nuevo.',
   FOTO_INVALIDA: 'La foto no se subió bien. Tómala de nuevo.',
   NO_PENDIENTE: 'Ese movimiento ya fue confirmado o no te corresponde.',
@@ -807,20 +823,45 @@ async function marcar(ev, b) {
     let d = new Date(`${hoyB}T${v}:00-05:00`); if (d.getTime() > Date.now() + 120000) d = new Date(d.getTime() - 86400e3);
     horaManual = d.toISOString();
   }
-  if (ev === 'salida' && !confirm('¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
+  const pidePos = ev === 'salida' && requierePos();
+  if (ev === 'salida' && !confirm(pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
   marcaPend = { ev, b, horaManual, nombre, empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null };
+  if (pidePos) { posFotos = { venta: null, arqueo: null }; pintarPos(); $('posErr').textContent = ''; $('ovPos').classList.remove('hidden'); return; }
   $('iFotoAsis').value = ''; $('iFotoAsis').click();
 }
+// Salida: soportes del POS (reporte de venta y arqueo del sistema)
+const requierePos = () => !!(cfg && (cfg.empresas || []).some(e => (e.usuarios || []).length));
+let posFotos = { venta: null, arqueo: null };
+function pintarPos() {
+  [['venta', 'boxPosVenta'], ['arqueo', 'boxPosArqueo']].forEach(([k, id]) => {
+    const f = posFotos[k];
+    if (f) { if (f.url) URL.revokeObjectURL(f.url); f.url = URL.createObjectURL(f.blob); $(id).innerHTML = `<img src="${f.url}" alt="Soporte"><span>Cambiar foto</span>`; }
+    else $(id).innerHTML = '<span>📷 Tomar foto o elegir de la galería</span>';
+  });
+}
+[['iPosVenta', 'venta'], ['iPosArqueo', 'arqueo']].forEach(([id, k]) => $(id).addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { posFotos[k] = { blob: await reducir(f, 1400, 0.72) }; pintarPos(); $('posErr').textContent = ''; } catch { toast('No se pudo leer la foto. Intenta con otra.'); }
+}));
+$('bPosSeguir').onclick = () => {
+  if (!posFotos.venta) { $('posErr').textContent = 'Falta la foto del reporte de venta del POS.'; return; }
+  if (!posFotos.arqueo) { $('posErr').textContent = 'Falta la foto del arqueo del POS.'; return; }
+  if (!marcaPend) { $('ovPos').classList.add('hidden'); return; }
+  marcaPend.pos = { ...posFotos }; $('ovPos').classList.add('hidden');
+  $('iFotoAsis').value = ''; $('iFotoAsis').click();
+};
 let marcaPend = null;
 $('iFotoAsis').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f || !marcaPend) return;
-  const { ev, b, horaManual, nombre, empresa } = marcaPend; marcaPend = null;
+  const { ev, b, horaManual, nombre, empresa, pos } = marcaPend; marcaPend = null;
   const txt = b.textContent; b.disabled = true; b.textContent = 'Subiendo foto…';
   try {
     const blob = await reducir(f, 900, 0.65);
     const foto = await subirFoto(blob);
+    const args = { p_token: token, p_evento: ev, p_empresa: empresa, p_hora: horaManual, p_foto: foto };
+    if (pos) { b.textContent = 'Subiendo soportes…'; args.p_foto_venta = await subirFoto(pos.venta.blob); args.p_foto_arqueo = await subirFoto(pos.arqueo.blob); }
     b.textContent = 'Guardando…';
-    const r = await rpc('asis_marcar', { p_token: token, p_evento: ev, p_empresa: empresa, p_hora: horaManual, p_foto: foto });
+    const r = await rpc('asis_marcar', args);
     toast(`✓ ${nombre}: ${hora(r[ev])}${r.pendientes && r.pendientes[ev] ? ' (por validar)' : ''}`);
     $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
