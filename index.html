@@ -147,7 +147,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
     <div class="card hidden" id="cardAtrasados">
       <h2>Reportes por validar</h2>
-      <p class="muted" style="margin:6px 0 0">Movimientos con fecha atrasada o registrados después del arqueo de la caja. Solo cuentan si el administrador los valida.</p>
+      <p class="muted" style="margin:6px 0 0">Movimientos con fecha atrasada o registrados después del arqueo de la caja. Ya cuentan en el arqueo, pero el administrador debe validarlos; si los rechaza, se quitan.</p>
       <div id="listaAtrasados" style="margin-top:6px"></div>
     </div>
     </div>
@@ -288,7 +288,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221195134';
+  var V = '20261221212939';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -685,7 +685,7 @@ $('bConfirmar').onclick = async () => {
     });
     limpiarFoto();
     $('ovForm').classList.add('hidden');
-    toast(r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: queda pendiente de validación del administrador.'
+    toast(r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: el arqueo se actualizó y el movimiento queda pendiente de validación del administrador.'
       : r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
     cargarHoy(); if (r.validacion) cargarAtrasados();
   } catch (e) { if (token) $('cErr').textContent = msgError(e); }
@@ -877,7 +877,7 @@ function detalleArqueo(r) {
   const cont = r.conteo || {};
   const dens = Object.keys(cont).map(Number).sort((a, b) => a - b);
   return `<div class="resumen" style="margin-top:12px">
-      <div><span>Base inicial${r.base_validacion === 'pendiente' ? ' (por validar)' : ''}</span><b>${COP(r.base_inicial)}</b></div>
+      <div><span>Base inicial${r.base_validacion === 'pendiente' ? ' (por validar)' : r.base_validacion === 'rechazada' ? ' (corrección no aprobada)' : ''}${r.base_validacion === 'pendiente' && r.base_original != null ? `<br><small class="muted">Antes ${COP(r.base_original)}${r.base_motivo ? ' · ' + esc(r.base_motivo) : ''}</small>` : ''}</span><b>${COP(r.base_inicial)}</b></div>
       <div><span>+ Venta total</span><b>${COP(r.venta_total)}</b></div>
       <div><span>− Movimientos</span><b>${COP(r.movimientos_total)}</b></div>
       <div><span>= Efectivo esperado</span><b>${COP(r.esperado)}</b></div>
@@ -922,8 +922,22 @@ function abrirDetalleArq(r) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<div class="aviso" style="margin-top:14px">El administrador te autorizó a corregir este arqueo hasta las ${hora(r.edicion_hasta)}.</div><button class="btn" style="margin-top:10px" id="bCorregirArq">Corregir arqueo</button>`);
     $('bCorregirArq').onclick = () => corregirArqueo(r);
   }
+  if (!r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(31)) {
+    $('diaResumen').insertAdjacentHTML('beforeend', `<button type="button" class="btn sec" style="margin-top:12px" id="bBaseMal">✏️ ${Number(r.base_inicial) === 0 ? 'La base está en $0: sugerir base' : 'La base inicial está mal: corregirla'}</button>
+      <div id="dBaseCorr" class="hidden" style="margin-top:6px">${formBaseHTML('dBaseNueva', 'dBaseMot')}<div class="error" id="dBaseErr"></div><button class="btn" style="margin-top:10px" id="dBaseEnviar">Enviar corrección</button></div>`);
+    enlazarMoneda($('diaResumen'));
+    $('bBaseMal').onclick = () => { $('dBaseCorr').classList.toggle('hidden'); };
+    $('dBaseEnviar').onclick = async () => {
+      const v = $('dBaseNueva').value.replace(/\D/g, ''), m = $('dBaseMot').value.trim();
+      if (!v) { $('dBaseErr').textContent = 'Escribe la base correcta.'; return; }
+      if (!m) { $('dBaseErr').textContent = 'Escribe por qué la corriges.'; return; }
+      try { const nr = await rpc('arq_sugerir_base', { p_token: token, p_id: r.id, p_base: Number(v), p_motivo: m }); toast('✓ Corrección enviada: queda por validar'); Object.assign(r, nr); abrirDetalleArq(r); cargarMisArqueos && cargarMisArqueos(); }
+      catch (e) { $('dBaseErr').textContent = msgError(e); }
+    };
+  }
   $('ovDia').classList.remove('hidden');
 }
+function fechaMenos(n) { const d = new Date(Date.now() - 5 * 3600e3 - n * 86400e3); return d.toISOString().slice(0, 10); }
 const filaArq = (r, i) => {
   const dif = difDe(r);
   return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${fechaCortaE(r.fecha)}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
@@ -1014,7 +1028,9 @@ async function abrirArqueo(c) {
       <div class="muted">${fechaTxt(d.fecha)}${c.usuario_id ? ' · ' + esc(c.empresa) : ''}</div>
       ${d.sin_base ? `<label for="arqBase">Base inicial sugerida</label><input id="arqBase" class="valor" inputmode="numeric" placeholder="$ 0">
         <div class="aviso">Esta caja no tiene arqueos anteriores. La base que escribas quedará pendiente de validación del administrador.</div>`
-        : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial ${d.base_provisional ? '(provisional, la confirma el administrador)' : '(último conteo)'}</span><b>${COP(d.base_inicial)}</b></div></div>`}
+        : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial ${d.base_provisional ? '(provisional, la confirma el administrador)' : '(último conteo)'}</span><b>${COP(d.base_inicial)}</b></div></div>
+        <button type="button" class="link" id="arqBaseToggle" style="background:none;border:0;padding:6px 0;cursor:pointer;color:var(--verde);font-weight:600">✏️ ${Number(d.base_inicial) === 0 ? 'La base está en $0: sugerir base' : '¿La base está mal? Corregirla'}</button>
+        <div id="arqBaseCorr" class="hidden">${formBaseHTML('arqBaseNueva', 'arqBaseMot')}</div>`}
       <label for="arqVenta">Venta total del día (según el sistema)</label>
       <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
     </div>
@@ -1035,6 +1051,7 @@ async function abrirArqueo(c) {
     </div>`;
   $('arqLista').classList.add('hidden'); $('arqMisCard').classList.add('hidden'); $('arqForm').classList.remove('hidden'); window.scrollTo(0, 0);
   if ($('arqBase')) $('arqBase').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
+  if ($('arqBaseToggle')) { enlazarMoneda($('arqForm')); $('arqBaseToggle').onclick = () => $('arqBaseCorr').classList.toggle('hidden'); }
   $('arqCancelar').onclick = cargarCajas;
   $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
   $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
@@ -1049,22 +1066,36 @@ function recalcular() {
   $('arqForm').querySelectorAll('[data-den]').forEach(i => { $('arqForm').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP((Math.max(0, Math.floor(Number(i.value) || 0))) * Number(i.dataset.den)); });
   $('arqContado').textContent = COP(conteo().total);
 }
+function formBaseHTML(idV, idM) {
+  return `<label for="${idV}">Base inicial correcta</label><input id="${idV}" class="valor" inputmode="numeric" placeholder="$ 0" data-moneda>
+    <label for="${idM}">¿Por qué la corriges?</label><input id="${idM}" maxlength="300" placeholder="Ej.: la base que recibí fue de $200.000">
+    <div class="aviso">El arqueo se calcula con esta base de una vez, pero queda pendiente de validación del administrador. Si no la aprueba, vuelve a la base anterior.</div>`;
+}
+function enlazarMoneda(root) { root.querySelectorAll('[data-moneda]').forEach(i => i.addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; })); }
+const baseCorregida = () => { const c = $('arqBaseCorr'); if (!c || c.classList.contains('hidden') || !$('arqBaseNueva').value) return null; return Number($('arqBaseNueva').value.replace(/\D/g, '')); };
 function revisarArqueo() {
   const venta = Number($('arqVenta').value.replace(/\D/g, ''));
+  if (baseCorregida() !== null && !$('arqBaseMot').value.trim()) { $('arqErr').textContent = 'Escribe por qué corriges la base.'; return; }
   if (arq.datos.sin_base && !$('arqBase').value) { $('arqErr').textContent = 'Escribe la base inicial sugerida.'; return; }
   if (!$('arqVenta').value) { $('arqErr').textContent = 'Escribe la venta total del día.'; return; }
   const { total } = conteo();
   $('arqErr').textContent = '';
-  if (!confirm(`¿Guardar el arqueo de ${arq.caja.nombre}?\n\nVenta total: ${COP(venta)}\nEfectivo contado: ${COP(total)}\n\nAl guardarlo asumes la responsabilidad de este arqueo y no se puede volver a hacer.`)) return;
+  if (!confirm(`¿Guardar el arqueo de ${arq.caja.nombre}?\n\n${baseCorregida() !== null ? 'Base corregida (por validar): ' + COP(baseCorregida()) + '\n' : ''}Venta total: ${COP(venta)}\nEfectivo contado: ${COP(total)}\n\nAl guardarlo asumes la responsabilidad de este arqueo y no se puede volver a hacer.`)) return;
   guardarArqueo(venta);
 }
 async function guardarArqueo(venta) {
+  const bc = baseCorregida(), bm = $('arqBaseMot') ? $('arqBaseMot').value.trim() : '';
   const b = $('arqRevisar'); b.disabled = true; b.textContent = 'Guardando…';
   try {
     const r = await rpc('arq_guardar', { p_token: token, p_empresa: arq.caja.empresa_id, p_usuario: arq.caja.usuario_id, p_venta: venta, p_conteo: conteo().c,
       p_base_sugerida: arq.datos.sin_base ? Number($('arqBase').value.replace(/\D/g, '')) : null });
+    let r2 = r;
+    if (!arq.datos.sin_base && bc !== null && bc !== Number(r.base_inicial)) {
+      try { r2 = await rpc('arq_sugerir_base', { p_token: token, p_id: r.id, p_base: bc, p_motivo: bm }); }
+      catch (e2) { toast('El arqueo se guardó, pero la corrección de base no: ' + msgError(e2)); }
+    }
     $('arqForm').innerHTML = `<div class="card"><h2>Arqueo guardado ✓</h2><div class="muted">${esc(arq.caja.nombre)} · ${hora(r.creado)}</div>
-      ${detalleArqueo(r)}
+      ${detalleArqueo(r2)}
       <button class="btn sec" style="margin-top:14px" id="arqVolver">Volver a las cajas</button></div>`;
     $('arqVolver').onclick = cargarCajas;
   } catch (e) {

@@ -158,7 +158,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tSol" class="hidden"><div class="card"><h2>Solicitudes para ver otros días</h2><div id="lSol"></div></div></div>
 
   <!-- POR VALIDAR -->
-  <div id="tVal" class="hidden"><div class="card"><h2>Movimientos por validar</h2><p class="muted">Con fecha atrasada o registrados en una caja ya arqueada. Si los validas, cuentan en los totales y el arqueo se recalcula solo; si los rechazas, quedan anulados.</p><div id="lVal"></div></div></div>
+  <div id="tVal" class="hidden"><div class="card"><h2>Movimientos por validar</h2><p class="muted">Con fecha atrasada o registrados en una caja ya arqueada. Ya cuentan en el arqueo de su caja. Si los rechazas, quedan anulados y el arqueo se recalcula solo.</p><div id="lVal"></div></div></div>
 
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
@@ -180,7 +180,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- ARQUEOS -->
   <div id="tArq" class="hidden">
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
-      <p class="muted">Escribe responsable, base, venta o efectivo contado y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. Los arqueos hechos por empleados se corrigen desde "Ver arqueo".</p>
+      <p class="muted">Escribe responsable, base, venta o efectivo contado y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. En los arqueos hechos por empleados puedes corregir aquí la base y la venta; lo demás, desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
     <div class="card"><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
@@ -222,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221195134';
+  var V = '20261221212939';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221195134"></script>
+<script src="recargos.js?v=20261221212939"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -786,10 +786,11 @@ async function cargarCajasAdm() {
       const resp = lbl(a && !a.creado_por_admin ? 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')' : 'Responsable') + `<select class="inl" style="width:190px;text-align:left" data-campo="responsable" data-i="${i}">${optsResp(c, selR)}</select>`
         + (c.probable ? `<div class="muted" style="font-size:12px">Sugerido: ${esc(c.probable.nombre)} (${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
       let base;
-      if (a && a.base_validacion !== 'pendiente') base = lbl('Base (real)') + `<b>${COP(a.base_inicial)}</b>`;
-      else if (a) base = lbl('Base provisional') + (ed ? inl('base', i, Number(a.base_inicial) ? COP(a.base_inicial) : '') : `<b>${COP(a.base_inicial)}</b>`);
-      else base = c.sin_base ? lbl('Base provisional') + inl('base', i, '') : lbl('Base (real)') + `<b>${COP(c.base_auto)}</b>`;
-      const venta = lbl('Venta del día') + (a && a.sin_venta ? '<b>Sin venta</b>' : ed ? inl('venta', i, a && a.venta_registrada ? COP(a.venta_total) : '') : `<b>${COP(a.venta_total)}</b>`);
+      if (a && a.sin_venta) base = lbl('Base') + `<b>${COP(a.base_inicial)}</b>`;
+      else if (a) base = lbl(a.base_validacion === 'pendiente' ? (a.creado_por_admin ? 'Base (por confirmar)' : 'Base <span style="color:var(--naranja,#b54708)">(por validar)</span>') : 'Base') + inl('base', i, COP(a.base_inicial))
+        + (a.base_validacion === 'pendiente' && a.base_original != null ? `<div class="muted" style="font-size:11px">antes ${COP(a.base_original)}${a.base_motivo ? ' · ' + esc(a.base_motivo) : ''}</div>` : '');
+      else base = c.sin_base ? lbl('Base provisional') + inl('base', i, '') : lbl('Base (último conteo)') + inl('base', i, COP(c.base_auto));
+      const venta = lbl('Venta del día') + (a && a.sin_venta ? '<b>Sin venta</b>' : inl('venta', i, a && a.venta_registrada !== false ? COP(a.venta_total) : ''));
       const cont = lbl('Efectivo contado') + (a && a.sin_venta ? '<b>—</b>' : ed ? inl('contado', i, a && a.conteo_registrado ? COP(a.efectivo_contado) : '') : `<b>${COP(a.efectivo_contado)}</b>`);
       return `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
         <td>${resp}</td><td>${base}</td><td>${venta}</td><td>${cont}</td>
@@ -1020,7 +1021,7 @@ function verArqueo(r) {
     ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
     ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
     ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
-    ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>${r.creado_por_admin ? 'Confirmar base inicial' : 'Validar base sugerida'}</h3><input id="vbBase" inputmode="numeric" value="${r.creado_por_admin && Number(r.base_inicial) === 0 ? '' : COP(r.base_inicial)}" placeholder="$ 0"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
+    ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>${r.creado_por_admin ? 'Confirmar base inicial' : r.base_original != null ? 'Validar corrección de base' : 'Validar base sugerida'}</h3>${r.base_original != null ? `<p class="muted" style="margin:0 0 6px">${esc(r.responsable || r.empleado || 'El cajero')} propone ${COP(r.base_inicial)} en lugar de ${COP(r.base_original)}${r.base_motivo ? ' · 💬 ' + esc(r.base_motivo) : ''}. Si la rechazas, vuelve a ${COP(r.base_original)}.</p>` : ''}<input id="vbBase" inputmode="numeric" value="${r.creado_por_admin && Number(r.base_inicial) === 0 ? '' : COP(r.base_inicial)}" placeholder="$ 0"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
     ${!r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
     ${r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
       const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado' }[h.accion] || 'Cambio';
@@ -1034,7 +1035,7 @@ function verArqueo(r) {
   if ($('vbBase')) {
     $('vbBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
     $('vbSi').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: true, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base validada y arqueo recalculado'); } catch (e) { $('vErr').textContent = e.message; } };
-    $('vbNo').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: false, p_base: Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base marcada como rechazada'); } catch (e) { $('vErr').textContent = e.message; } };
+    $('vbNo').onclick = async () => { try { await rpc('arq_admin_validar_base', { p_id: r.id, p_ok: false, p_base: r.base_original != null ? null : Number($('vbBase').value.replace(/\D/g, '')) }); listo('Base marcada como rechazada'); } catch (e) { $('vErr').textContent = e.message; } };
   }
   if ($('vCuadrar')) $('vCuadrar').onclick = async () => {
     const c = prompt(r.cuadrado_admin ? 'Comentario (obligatorio): ¿por qué quitas el cuadre?' : `Comentario (obligatorio): ¿por qué cuadras este arqueo? Diferencia actual ${COP(r.diferencia)}`);
