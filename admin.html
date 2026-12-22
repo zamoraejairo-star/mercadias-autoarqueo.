@@ -222,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221214526';
+  var V = '20261221214711';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221214526"></script>
+<script src="recargos.js?v=20261221214711"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1046,7 +1046,7 @@ function verArqueo(r) {
       return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ${acc} por ${esc(h.por)}${h.comentario ? ' · 💬 ' + esc(h.comentario) : ''}${det ? '. Antes: ' + det : ''}</div>`;
     }).join('')}</div>` : ''}
     <div class="error" id="vErr"></div>
-    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '<button class="btn rojo" id="vAnular">Anular (permite rehacerlo)</button>' : ''}${!r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '' : ''}${!r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
   enlazarNav({ empresa_id: r.empresa_id, usuario_id: r.usuario_id, nombre: r.caja, empresa: r.empresa }, r.fecha);
   const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
   if ($('vbBase')) {
@@ -1074,7 +1074,6 @@ function verArqueo(r) {
       } else listo(n ? 'Corrección autorizada' : 'Autorización retirada');
     } catch (e) { $('vErr').textContent = e.message; }
   };
-  if ($('vAnular')) $('vAnular').onclick = async () => { const m = prompt('Motivo de la anulación (opcional):'); if (m === null) return; try { await rpc('arq_admin_anular', { p_id: r.id, p_motivo: m }); listo('Arqueo anulado'); } catch (e) { $('vErr').textContent = e.message; } };
   if ($('vResp')) $('vResp').onclick = async () => { try { await rpc('arq_admin_responsable', { p_id: r.id, p_empleado: $('vrResp').value || null }); listo('Responsable actualizado'); } catch (e) { $('vErr').textContent = e.message; } };
 }
 
