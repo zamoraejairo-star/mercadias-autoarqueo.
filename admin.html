@@ -127,8 +127,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div class="card" id="iniNom"><h2>Nómina</h2><p class="muted">Cargando…</p></div>
   </div>
   <div class="subtabs hidden" id="subMov">
-    <button class="chip on" data-tab="hoy">Hoy</button>
-    <button class="chip" data-tab="hist">Histórico</button>
+    <button class="chip on" data-tab="hist">Movimientos</button>
     <button class="chip" data-tab="val">Por validar <span class="num hidden" id="numVal"></span></button>
     <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
     <button class="btn peq" id="bCrearMov" style="margin-left:auto">＋ Registrar a nombre de empleado</button>
@@ -145,15 +144,21 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- HISTÓRICO -->
   <div id="tHist" class="hidden">
     <div class="card">
-      <div class="filtros">
-        <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
-        <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
-        <div><label for="hEmpresa">Empresa</label><select id="hEmpresa"></select></div>
-        <div><label for="hUsuario">Usuario</label><select id="hUsuario"></select></div>
-        <div><label for="hTipo">Tipo</label><select id="hTipo"></select></div>
-        <div><label for="hRep">Reportante</label><select id="hRep"></select></div>
-        <div><label for="hVerif">Verificación</label><select id="hVerif"><option value="">Todas</option><option value="por_verificar">Por verificar</option><option value="confirmado">Confirmado</option><option value="rechazado">No confirmado</option></select></div>
-        <div style="display:flex;gap:8px"><button class="btn" id="hBuscar">Consultar</button><button class="btn sec" id="hCsv">CSV</button></div>
+      <div class="top"><div class="chips" id="hRangos"></div><span style="display:flex;gap:8px;align-items:center"><span class="muted" id="hAct"></span><button class="btn peq sec" id="hToggle">Filtros ▾</button></span></div>
+      <div class="muted" id="hResumenF" style="margin-top:6px"></div>
+      <div id="hPanel" class="hidden">
+        <div class="filtros" style="margin-top:10px">
+          <div><label for="hDesde">Desde</label><input type="date" id="hDesde"></div>
+          <div><label for="hHasta">Hasta</label><input type="date" id="hHasta"></div>
+          <div><label for="hTipo">Tipo</label><select id="hTipo"></select></div>
+          <div><label for="hRep">Reportante</label><select id="hRep"></select></div>
+          <div><label for="hVerif">Verificación</label><select id="hVerif"><option value="">Todas</option><option value="por_verificar">Por verificar</option><option value="confirmado">Confirmado</option><option value="rechazado">No confirmado</option></select></div>
+          <div><label for="hOrden">Ordenar</label><select id="hOrden"><option value="reciente">Más reciente primero</option><option value="antiguo">Más antiguo primero</option><option value="mayor">Mayor valor</option><option value="menor">Menor valor</option><option value="usuario">Por usuario</option><option value="tipo">Por tipo</option><option value="reportante">Por reportante</option></select></div>
+          <div><label for="hVista">Vista</label><select id="hVista"><option value="todo">Resumen y detalle</option><option value="detalle">Solo detalle</option><option value="resumen">Solo resumen</option></select></div>
+          <div style="display:flex;gap:8px"><button class="btn sec" id="hLimpiar">Quitar filtros</button><button class="btn sec" id="hCsv">CSV</button></div>
+        </div>
+        <label>Empresa</label><select id="hEmpresa"></select>
+        <label>Usuario</label><select id="hUsuario"></select>
       </div>
     </div>
     <div id="histContenido"></div>
@@ -167,12 +172,22 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
-    <div class="card"><div class="filtros">
-      <div><label for="aDesde">Desde</label><input type="date" id="aDesde"></div>
-      <div><label for="aHasta">Hasta</label><input type="date" id="aHasta"></div>
-      <div><label for="aEmp">Empleado</label><select id="aEmp"></select></div>
-      <div style="display:flex;gap:8px"><button class="btn" id="aBuscar">Consultar</button><button class="btn sec" id="aNueva">＋ Registro manual</button></div>
-    </div></div>
+    <div class="card">
+      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
+      <div class="muted" id="aResumenF" style="margin-top:6px"></div>
+      <div id="aPanel" class="hidden">
+        <div class="filtros" style="margin-top:10px">
+          <div><label for="aDesde">Desde</label><input type="date" id="aDesde"></div>
+          <div><label for="aHasta">Hasta</label><input type="date" id="aHasta"></div>
+          <div><label for="aEstado">Mostrar</label><select id="aEstado"><option value="">Todos los registros</option><option value="pend">Con marcaciones por validar</option><option value="sinsal">Sin salida</option><option value="extras">Con recargos o extras</option><option value="porapr">Con horas por aprobar</option></select></div>
+          <div><label for="aOrden">Ordenar</label><select id="aOrden"><option value="reciente">Más reciente primero</option><option value="antiguo">Más antiguo primero</option><option value="empleado">Por empleado</option><option value="horas">Más horas trabajadas</option></select></div>
+          <div><label for="aVista">Vista</label><select id="aVista"><option value="todo">Registros y totales</option><option value="registros">Solo registros</option><option value="totales">Solo totales por empleado</option></select></div>
+          <div><button class="btn sec" id="aLimpiar">Quitar filtros</button></div>
+        </div>
+        <label>Empresa</label><select id="aEmpresa"></select>
+        <label>Empleado</label><select id="aEmp"></select>
+      </div>
+    </div>
     <div id="asisContenido"></div>
   </div>
 
@@ -226,7 +241,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221235551';
+  var V = '20261222103734';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -256,7 +271,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221235551"></script>
+<script src="recargos.js?v=20261222103734"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -331,8 +346,8 @@ async function entrar() {
   $('adminEmail').textContent = data.session.user.email;
   $('linkEmp').value = LINK_EMP;
   mostrar('vPanel');
-  if (!$('hDesde').value) { $('hHasta').value = E.hoy; $('hDesde').value = sumar(E.hoy, -29); }
-  if (!$('aDesde').value) { $('aHasta').value = E.hoy; $('aDesde').value = sumar(E.hoy, -6); $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
+  aplicarUIMov(); aplicarUIAsis();
+  if (!$('qFecha').value) { $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
   cargarNomFrame();
   irTab('inicio');
   limpiarFotos();
@@ -340,7 +355,8 @@ async function entrar() {
   timer = setInterval(async () => {
     if (document.hidden) return;
     try { await cargarEstado(); } catch { return; }
-    if (tabActual === 'hoy') cargarHoy();
+    if (tabActual === 'hist' && rangoFechas(FM)[1] === E.hoy) cargarHist(true);
+    if (tabActual === 'asis' && rangoFechas(FA)[1] === E.hoy) cargarAsis(true);
     if (tabActual === 'inicio' && $('ovModal').classList.contains('hidden')) cargarInicio();
     if (tabActual === 'sol') cargarSol();
     if (tabActual === 'val') cargarVal();
@@ -360,8 +376,9 @@ async function limpiarFotos() {
 
 // ---- Tabs ----
 const SUBMOV = ['hoy', 'hist', 'val', 'sol'];
-let tabActual = 'inicio', subMov = 'hoy';
+let tabActual = 'inicio', subMov = 'hist';
 function irTab(nombre) {
+  if (nombre === 'hoy') nombre = 'hist';
   tabActual = nombre;
   if (SUBMOV.includes(nombre)) subMov = nombre;
   const main = SUBMOV.includes(nombre) ? 'mov' : nombre;
@@ -373,7 +390,7 @@ function irTab(nombre) {
 }
 function recargarTab() {
   const n = tabActual;
-  if (n === 'hist') { if (histRows.length) cargarHist(); else cargarHist(); }
+  if (n === 'hist') cargarHist();
   if (n === 'sol') cargarSol();
   if (n === 'hoy') cargarHoy();
   if (n === 'inicio') cargarInicio();
@@ -398,7 +415,7 @@ function pintarAlertas() {
   num('numSol', E.pendientes); num('numVal', E.por_validar); num('numMov', E.pendientes + E.por_validar); num('numArq', E.bases); num('numAsis', E.asisPend);
   $('alertas').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irTab(b.dataset.ir));
   $('alertas').querySelectorAll('[data-verrech]').forEach(b => b.onclick = () => {
-    $('hVerif').value = 'rechazado'; $('hDesde').value = sumar(E.hoy, -89); $('hHasta').value = E.hoy; histRows = []; irTab('hist'); cargarHist();
+    Object.assign(FM, { verif: 'rechazado', rango: 'otro', desde: sumar(E.hoy, -89), hasta: E.hoy }); guardarF('mov', FM); aplicarUIMov(); irTab('hist');
   });
 }
 
@@ -648,32 +665,74 @@ function pintarFiltrosHist() {
   opciones('hTipo', E.tipos, 'Todos');
   opciones('hRep', E.empleados, 'Todos');
 }
-async function cargarHist() {
-  if ($('hDesde').value > $('hHasta').value) { toast('La fecha inicial es mayor que la final'); return; }
-  $('histContenido').innerHTML = '<div class="card muted">Cargando…</div>';
-  try { histRows = await rpc('mov_admin_movimientos', { p_desde: $('hDesde').value, p_hasta: $('hHasta').value }); pintarHist(); }
-  catch (e) { $('histContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+// ---- Filtros guardados (se mantienen entre visitas) ----
+const RANGOS = [['hoy', 'Hoy'], ['ayer', 'Ayer'], ['7d', 'Últimos 7 días'], ['mes', 'Este mes'], ['otro', 'Otro rango']];
+function rangoFechas(f) {
+  const h = E.hoy || new Date().toISOString().slice(0, 10);
+  return f.rango === 'ayer' ? [sumar(h, -1), sumar(h, -1)] : f.rango === '7d' ? [sumar(h, -6), h] : f.rango === 'mes' ? [h.slice(0, 8) + '01', h]
+    : f.rango === 'otro' ? [f.desde || h, f.hasta || h] : [h, h];
 }
+function leerF(k, def) { try { return { ...def, ...JSON.parse(localStorage.getItem('adm-filtros-' + k) || '{}') }; } catch (e) { return { ...def }; } }
+function guardarF(k, f) { try { localStorage.setItem('adm-filtros-' + k, JSON.stringify(f)); } catch (e) { } }
+const FM = leerF('mov', { rango: 'hoy', desde: '', hasta: '', empresa: '', usuario: '', tipo: '', rep: '', verif: '', orden: 'reciente', vista: 'todo', abierto: false });
+const FA = leerF('asis', { rango: 'hoy', desde: '', hasta: '', empresa: '', emp: '', estado: '', orden: 'reciente', vista: 'todo', abierto: false });
+function pintarRangos(id, f, alCambiar) {
+  $(id).innerHTML = RANGOS.map(([k, l]) => `<button class="chip ${f.rango === k ? 'on' : ''}" data-r="${k}">${l}</button>`).join('');
+  $(id).querySelectorAll('[data-r]').forEach(b => b.onclick = () => { f.rango = b.dataset.r; if (f.rango === 'otro') { f.abierto = true; } alCambiar(); });
+}
+const nomDe = (lista, id) => ((lista || []).find(x => x.id === id) || {}).nombre || '';
+function textoFiltros(partes) { const p = partes.filter(x => x[1]); return p.length ? 'Filtrando por ' + p.map(x => `<b>${esc(x[0])}:</b> ${esc(x[1])}`).join(' · ') : ''; }
+function aplicarUIMov() {
+  const [d, h] = rangoFechas(FM);
+  $('hDesde').value = d; $('hHasta').value = h; $('hDesde').max = $('hHasta').max = E.hoy;
+  pintarFiltrosHist();
+  [['hEmpresa', 'empresa'], ['hUsuario', 'usuario'], ['hTipo', 'tipo'], ['hRep', 'rep'], ['hVerif', 'verif'], ['hOrden', 'orden'], ['hVista', 'vista']].forEach(([id, k]) => { $(id).value = FM[k] || (k === 'orden' ? 'reciente' : k === 'vista' ? 'todo' : ''); });
+  ['hEmpresa', 'hUsuario'].forEach(id => { chipsDeSelect(id); $(id)._pintar && $(id)._pintar(); });
+  $('hPanel').classList.toggle('hidden', !FM.abierto);
+  const n = ['empresa', 'usuario', 'tipo', 'rep', 'verif'].filter(k => FM[k]).length + (FM.orden !== 'reciente' ? 1 : 0) + (FM.vista !== 'todo' ? 1 : 0);
+  $('hToggle').textContent = FM.abierto ? 'Ocultar filtros ▴' : 'Filtros' + (n ? ` (${n})` : '') + ' ▾';
+  $('hResumenF').innerHTML = FM.abierto ? '' : textoFiltros([['Empresa', nomDe(E.empresas, FM.empresa)], ['Usuario', nomDe(E.usuarios_pos, FM.usuario)], ['Tipo', nomDe(E.tipos, FM.tipo)], ['Reportante', nomDe(E.empleados, FM.rep)], ['Verificación', FM.verif ? VERIF[FM.verif] : '']]);
+  pintarRangos('hRangos', FM, () => { guardarF('mov', FM); aplicarUIMov(); cargarHist(); });
+}
+$('hToggle').onclick = () => { FM.abierto = !FM.abierto; guardarF('mov', FM); aplicarUIMov(); };
+$('hLimpiar').onclick = () => { Object.assign(FM, { empresa: '', usuario: '', tipo: '', rep: '', verif: '', orden: 'reciente', vista: 'todo' }); guardarF('mov', FM); aplicarUIMov(); pintarHist(); };
+['hDesde', 'hHasta'].forEach(id => $(id).onchange = () => { FM.rango = 'otro'; FM.desde = $('hDesde').value; FM.hasta = $('hHasta').value; guardarF('mov', FM); aplicarUIMov(); cargarHist(); });
+async function cargarHist(silencioso) {
+  const [d, h] = rangoFechas(FM);
+  if (d > h) { toast('La fecha inicial es mayor que la final'); return; }
+  if (!silencioso) $('histContenido').innerHTML = '<div class="card muted">Cargando…</div>';
+  try {
+    histRows = await rpc('mov_admin_movimientos', { p_desde: d, p_hasta: h });
+    $('hAct').textContent = (d === h ? fechaCorta(d) : fechaCorta(d) + ' – ' + fechaCorta(h)) + ' · ' + new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
+    pintarHist();
+  } catch (e) { $('histContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
+}
+const ORDEN_MOV = { reciente: (a, b) => (b.creado || '').localeCompare(a.creado || ''), antiguo: (a, b) => (a.creado || '').localeCompare(b.creado || ''),
+  mayor: (a, b) => Number(b.valor) - Number(a.valor), menor: (a, b) => Number(a.valor) - Number(b.valor),
+  usuario: (a, b) => (a.usuario || '').localeCompare(b.usuario || '') || (b.creado || '').localeCompare(a.creado || ''),
+  tipo: (a, b) => (a.tipo || '').localeCompare(b.tipo || '') || (b.creado || '').localeCompare(a.creado || ''),
+  reportante: (a, b) => (a.reportante || '').localeCompare(b.reportante || '') || (b.creado || '').localeCompare(a.creado || '') };
 function filtradosHist() {
   const f = id => $(id).value;
   return histRows.filter(r => (!f('hEmpresa') || r.empresa_id === f('hEmpresa')) && (!f('hUsuario') || r.usuario_id === f('hUsuario'))
     && (!f('hTipo') || r.tipo_id === f('hTipo')) && (!f('hRep') || r.reportante_id === f('hRep')) && (!f('hVerif') || r.verificacion === f('hVerif')));
 }
 function pintarHist() {
-  const rows = filtradosHist(), v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
+  const rows = filtradosHist().sort(ORDEN_MOV[FM.orden] || ORDEN_MOV.reciente), v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
+  const [rd, rh] = rangoFechas(FM), vista = FM.vista || 'todo';
   const dias = {};
   v.forEach(r => { dias[r.fecha] = dias[r.fecha] || { n: 0, v: 0, t: {} }; dias[r.fecha].n++; dias[r.fecha].v += Number(r.valor); dias[r.fecha].t[r.tipo] = (dias[r.fecha].t[r.tipo] || 0) + Number(r.valor); });
   const tipos = [...new Set(v.map(r => r.tipo))];
   const porDia = `<div class="card"><h2>Por día</h2><div class="scroll"><table><tr><th>Fecha</th>${tipos.map(t => `<th class="n">${esc(t)}</th>`).join('')}<th class="n">Cant.</th><th class="n">Total</th></tr>
     ${Object.keys(dias).sort().reverse().map(d => `<tr><td>${fechaTxt(d)}</td>${tipos.map(t => `<td class="n">${dias[d].t[t] ? COP(dias[d].t[t]) : ''}</td>`).join('')}<td class="n">${dias[d].n}</td><td class="n"><b>${COP(dias[d].v)}</b></td></tr>`).join('') || '<tr><td class="muted">Sin datos</td></tr>'}
   </table></div></div>`;
-  $('histContenido').innerHTML = kpis(rows) + porDia + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
-    ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Por empresa que cobra', agrupar(v.filter(r => r.proveedor), 'proveedor'))}</div>` + tablaDetalle(rows, true);
+  const resumen = kpis(rows) + (rd !== rh ? porDia : '') + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
+    ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Entregas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}${tablaGrupo('Por empresa que cobra', agrupar(v.filter(r => r.proveedor), 'proveedor'))}</div>`;
+  $('histContenido').innerHTML = (vista === 'detalle' ? kpis(rows) : resumen) + (vista === 'resumen' ? '' : tablaDetalle(rows, rd !== rh));
   enlazarAcciones($('histContenido'), cargarHist, histRows);
 }
-$('hBuscar').onclick = cargarHist;
-$('hEmpresa').onchange = () => { pintarFiltrosHist(); if ($('hUsuario').value && !E.usuarios_pos.some(u => u.id === $('hUsuario').value && u.empresa_id === $('hEmpresa').value)) $('hUsuario').value = ''; histRows.length && pintarHist(); };
-['hUsuario', 'hTipo', 'hRep', 'hVerif'].forEach(id => $(id).onchange = () => histRows.length && pintarHist());
+$('hEmpresa').onchange = () => { FM.empresa = $('hEmpresa').value; if (FM.usuario && !E.usuarios_pos.some(u => u.id === FM.usuario && (!FM.empresa || u.empresa_id === FM.empresa))) FM.usuario = ''; guardarF('mov', FM); aplicarUIMov(); pintarHist(); };
+[['hUsuario', 'usuario'], ['hTipo', 'tipo'], ['hRep', 'rep'], ['hVerif', 'verif'], ['hOrden', 'orden'], ['hVista', 'vista']].forEach(([id, k]) => $(id).onchange = () => { FM[k] = $(id).value; guardarF('mov', FM); aplicarUIMov(); pintarHist(); });
 $('hCsv').onclick = () => {
   const rows = filtradosHist();
   if (!rows.length) { toast('No hay datos para exportar'); return; }
@@ -683,7 +742,7 @@ $('hCsv').onclick = () => {
     .map(l => l.map(q).join(';')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
-  a.download = `movimientos_${$('hDesde').value}_a_${$('hHasta').value}.csv`; a.click();
+  a.download = `movimientos_${rangoFechas(FM)[0]}_a_${rangoFechas(FM)[1]}.csv`; a.click();
 };
 
 // ---- Fechas atrasadas ----
@@ -764,6 +823,7 @@ function chipsDeSelect(id) {
       || '<span class="muted" style="font-size:13px">Sin opciones</span>';
     box.querySelectorAll('.chip').forEach(b => b.onclick = () => { sel.value = b.dataset.v; sel.dispatchEvent(new Event('change')); pintar(); });
   };
+  sel._pintar = pintar;
   new MutationObserver(pintar).observe(sel, { childList: true });
   sel.addEventListener('change', pintar); pintar();
 }
@@ -864,22 +924,47 @@ function recargosHTML(r) {
   const est = { aprobado: '<span class="badge ok">aprobado</span>', no_aprobado: '<span class="badge">no aprobado</span>', cambio: '<span class="badge pendiente">cambió: revisar</span>', pendiente: '<span class="badge pendiente">por aprobar</span>' }[r.estado];
   return parts.join('<br>') + '<br>' + est;
 }
-async function cargarAsis() {
-  opciones('aEmp', E.empleados, 'Todos');
-  try { asisRows = await rpc('asis_admin', { p_desde: $('aDesde').value, p_hasta: $('aHasta').value }); await cargarNomW(); if (NOMW) NOMW._c = null; pintarAsis(); }
+function aplicarUIAsis() {
+  const [d, h] = rangoFechas(FA);
+  $('aDesde').value = d; $('aHasta').value = h; $('aDesde').max = $('aHasta').max = E.hoy;
+  opciones('aEmpresa', E.empresas, 'Todas');
+  opciones('aEmp', E.empleados.filter(e => !FA.empresa || !e.empresas || e.empresas.includes(FA.empresa)), 'Todos');
+  [['aEmpresa', 'empresa'], ['aEmp', 'emp'], ['aEstado', 'estado'], ['aOrden', 'orden'], ['aVista', 'vista']].forEach(([id, k]) => { $(id).value = FA[k] || (k === 'orden' ? 'reciente' : k === 'vista' ? 'todo' : ''); });
+  ['aEmpresa', 'aEmp'].forEach(id => { chipsDeSelect(id); $(id)._pintar && $(id)._pintar(); });
+  $('aPanel').classList.toggle('hidden', !FA.abierto);
+  const n = ['empresa', 'emp', 'estado'].filter(k => FA[k]).length + (FA.orden !== 'reciente' ? 1 : 0) + (FA.vista !== 'todo' ? 1 : 0);
+  $('aToggle').textContent = FA.abierto ? 'Ocultar filtros ▴' : 'Filtros' + (n ? ` (${n})` : '') + ' ▾';
+  $('aResumenF').innerHTML = FA.abierto ? '' : textoFiltros([['Empresa', nomDe(E.empresas, FA.empresa)], ['Empleado', nomDe(E.empleados, FA.emp)], ['Mostrar', FA.estado ? $('aEstado').selectedOptions[0].textContent : '']]);
+  pintarRangos('aRangos', FA, () => { guardarF('asis', FA); aplicarUIAsis(); cargarAsis(); });
+}
+$('aToggle').onclick = () => { FA.abierto = !FA.abierto; guardarF('asis', FA); aplicarUIAsis(); };
+$('aLimpiar').onclick = () => { Object.assign(FA, { empresa: '', emp: '', estado: '', orden: 'reciente', vista: 'todo' }); guardarF('asis', FA); aplicarUIAsis(); pintarAsis(); };
+['aDesde', 'aHasta'].forEach(id => $(id).onchange = () => { FA.rango = 'otro'; FA.desde = $('aDesde').value; FA.hasta = $('aHasta').value; guardarF('asis', FA); aplicarUIAsis(); cargarAsis(); });
+[['aEmpresa', 'empresa'], ['aEmp', 'emp'], ['aEstado', 'estado'], ['aOrden', 'orden'], ['aVista', 'vista']].forEach(([id, k]) => $(id).onchange = () => { FA[k] = $(id).value; if (k === 'empresa') FA.emp = ''; guardarF('asis', FA); aplicarUIAsis(); pintarAsis(); });
+async function cargarAsis(silencioso) {
+  const [d, h] = rangoFechas(FA);
+  if (d > h) { toast('La fecha inicial es mayor que la final'); return; }
+  try { asisRows = await rpc('asis_admin', { p_desde: d, p_hasta: h }); await cargarNomW(); if (NOMW) NOMW._c = null; pintarAsis(); }
   catch (e) { $('asisContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
 function pintarAsis() {
-  const rows = asisRows.filter(r => !$('aEmp').value || r.empleado_id === $('aEmp').value);
+  const empNom = nomDe(E.empresas, FA.empresa);
+  const extrasDe = r => { const x = recargosDe(r.empleado_id, r.fecha); return x && !x.sinPerfil ? x : null; };
+  const rows = asisRows.filter(r => (!FA.emp || r.empleado_id === FA.emp) && (!FA.empresa || r.empresa_id === FA.empresa || r.empresa === empNom)
+    && (!FA.estado || (FA.estado === 'pend' && r.pendientes && Object.keys(r.pendientes).length) || (FA.estado === 'sinsal' && !r.salida)
+      || (FA.estado === 'extras' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0)(extrasDe(r))) || (FA.estado === 'porapr' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0 && x.estado !== 'aprobado' && x.estado !== 'no_aprobado')(extrasDe(r)))))
+    .sort(FA.orden === 'antiguo' ? (a, b) => (a.fecha + (a.entrada || '')).localeCompare(b.fecha + (b.entrada || '')) : FA.orden === 'empleado' ? (a, b) => (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha)
+      : FA.orden === 'horas' ? (a, b) => minTrab(b) - minTrab(a) : (a, b) => (b.fecha + (b.entrada || '')).localeCompare(a.fecha + (a.entrada || '')));
+  const vistaA = FA.vista || 'todo';
   const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); });
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
-  $('asisContenido').innerHTML = `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
+  $('asisContenido').innerHTML = (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${rows.map(r => `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
       ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
       <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
       <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
-      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada ordinaria de 7 h al día —o la del perfil— y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>
-    ${Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Extra diurna</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
+      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada ordinaria de 7 h al día —o la del perfil— y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>`)
+    + `${vistaA !== 'registros' && Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Extra diurna</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
   $('asisContenido').querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
   if ($('irNomina')) $('irNomina').onclick = ev => { ev.preventDefault(); irTab('nom'); };
   $('asisContenido').querySelectorAll('[data-av]').forEach(b => b.onclick = async () => {
@@ -890,7 +975,6 @@ function pintarAsis() {
   });
   $('asisContenido').querySelectorAll('[data-asis]').forEach(b => b.onclick = () => editarAsis(asisRows.find(r => r.id === Number(b.dataset.asis))));
 }
-$('aBuscar').onclick = cargarAsis; $('aEmp').onchange = pintarAsis;
 $('aNueva').onclick = () => editarAsis(null);
 const aLocal = iso => { if (!iso) return ''; const d = new Date(iso); const p = new Date(d.getTime() - 5 * 3600e3); return p.toISOString().slice(11, 16); };
 function editarAsis(r) {
