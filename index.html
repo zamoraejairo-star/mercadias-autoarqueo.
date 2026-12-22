@@ -120,6 +120,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     <div id="pMov">
     <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
 
+<div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
     <div class="card hidden" id="cardRechazados" style="background:#fef3f2;border-color:#fecdca">
       <h2 style="color:var(--rojo)">Movimientos que debes corregir</h2>
       <p class="muted" style="margin:6px 0 0">La persona que indicaste dice que <b>no recibió</b> el dinero. No suman hasta que corrijas quién lo recibió o el tipo de movimiento.</p>
@@ -174,6 +175,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
     <!-- AUTOARQUEO -->
     <div id="pArq" class="hidden">
+<div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
       <div class="card" id="arqLista">
         <div class="top"><h2>Autoarqueo</h2><button class="link" id="bArqAct">↻ Actualizar</button></div>
         <label for="aqFecha">Fecha</label><select id="aqFecha"></select>
@@ -288,7 +290,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222103734';
+  var V = '20261222112631';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -424,7 +426,7 @@ async function iniciar() {
     $('nombre').textContent = cfg.nombre;
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio');
-    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados();
+    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') cargarAsis(); if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
@@ -471,7 +473,29 @@ function pintarHoy() {
   });
 }
 setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
-$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); };
+$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend(); };
+// Arqueos a cargo del empleado: es el responsable probable (quien más reportó en esa caja ese día)
+let misPend = [];
+async function cargarMisPend() {
+  try { misPend = await rpc('arq_mis_pendientes', { p_token: token }); } catch (e) { return; }
+  const hoyP = misPend.filter(x => x.hoy), antes = misPend.filter(x => !x.hoy);
+  document.querySelectorAll('[data-mispend]').forEach(box => {
+    box.classList.toggle('hidden', !misPend.length);
+    if (!misPend.length) { box.innerHTML = ''; return; }
+    box.innerHTML = `<h2 style="color:#b54708">Arqueos a tu cargo</h2>
+      <p class="muted" style="margin:4px 0 6px">Eres quien más reportó en ${misPend.length > 1 ? 'estas cajas' : 'esta caja'}: te corresponde hacer el arqueo. Si no se hace, el descuadre queda a tu cargo, a menos que otra persona lo haga o el administrador decida otra cosa.</p>
+      ${hoyP.map(x => `<div class="item"><div><b>${esc(x.caja)}</b>${x.usuario_id ? ' · ' + esc(x.empresa) : ''}<span class="muted">Hoy · ${x.n} movimiento${x.n > 1 ? 's' : ''} tuyos</span></div><button class="btn peq" data-irarq="${x.empresa_id}|${x.usuario_id || ''}">Hacer arqueo</button></div>`).join('')}
+      ${antes.length ? `<div class="muted" style="margin-top:6px"><b>Días anteriores sin arqueo:</b> ${antes.map(x => `${fechaCortaE(x.fecha)} · ${esc(x.caja)}`).join(', ')}. Avísale al administrador para que los registre.</div>` : ''}`;
+    box.querySelectorAll('[data-irarq]').forEach(b => b.onclick = () => irArqueoCaja(b.dataset.irarq));
+  });
+}
+async function irArqueoCaja(clave) {
+  const [e, u] = clave.split('|');
+  document.querySelector('[data-p="pArq"]').click();
+  await cargarCajas();
+  $('aqFecha').value = cfg.hoy; pintarSelectores();
+  const k = claveCaja(e, u || null); if ([...$('aqCaja').options].some(o => o.value === k)) { $('aqCaja').value = k; pintarSeleccion(); }
+}
 async function cargarRechazados() {
   try {
     const rows = await rpc('mov_mis_rechazados', { p_token: token });
@@ -825,6 +849,8 @@ async function marcar(ev, b) {
     let d = new Date(`${hoyB}T${v}:00-05:00`); if (d.getTime() > Date.now() + 120000) d = new Date(d.getTime() - 86400e3);
     horaManual = d.toISOString();
   }
+  const pendHoy = ev === 'salida' ? misPend.filter(x => x.hoy) : [];
+  if (pendHoy.length && !confirm(`Tienes pendiente el arqueo de: ${pendHoy.map(x => x.caja).join(', ')}.\n\nEres el responsable de esa caja hoy: si no haces el arqueo, el descuadre queda a tu cargo.\n\n¿Marcar la salida de todas formas?\n(Cancelar para ir a hacer el arqueo)`)) { irArqueoCaja(pendHoy[0].empresa_id + '|' + (pendHoy[0].usuario_id || '')); return; }
   const pidePos = ev === 'salida' && requierePos();
   if (ev === 'salida' && !confirm(pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
   marcaPend = { ev, b, horaManual, nombre, empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null };
@@ -1016,7 +1042,7 @@ async function cargarCajas() {
     pintarSeleccion(); pintarMisArqueos();
   } catch (e) { if (token) $('cajas').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
 }
-$('bArqAct').onclick = cargarCajas;
+$('bArqAct').onclick = () => { cargarCajas(); cargarMisPend(); };
 async function abrirArqueo(c) {
   let d;
   try { d = await rpc('arq_preparar', { p_token: token, p_empresa: c.empresa_id, p_usuario: c.usuario_id }); }
@@ -1091,7 +1117,7 @@ async function guardarArqueo(venta) {
   try {
     const r = await rpc('arq_guardar', { p_token: token, p_empresa: arq.caja.empresa_id, p_usuario: arq.caja.usuario_id, p_venta: venta, p_conteo: conteo().c,
       p_base_sugerida: arq.datos.sin_base ? Number($('arqBase').value.replace(/\D/g, '')) : null });
-    let r2 = r;
+    let r2 = r; cargarMisPend();
     if (!arq.datos.sin_base && bc !== null && bc !== Number(r.base_inicial)) {
       try { r2 = await rpc('arq_sugerir_base', { p_token: token, p_id: r.id, p_base: bc, p_motivo: bm }); }
       catch (e2) { toast('El arqueo se guardó, pero la corrección de base no: ' + msgError(e2)); }
@@ -1132,7 +1158,7 @@ $('fRegistro').addEventListener('submit', async ev => {
 
 // ---- Arranque ----
 if (inv) iniciarRegistro(); else if (token) iniciar(); else salir(false);
-setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); cargarRechazados(); } }, 60000);
+setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); cargarRechazados(); cargarMisPend(); } }, 60000);
 </script>
 </body>
 </html>

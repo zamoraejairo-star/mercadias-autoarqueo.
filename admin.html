@@ -241,7 +241,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222103734';
+  var V = '20261222112631';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -271,7 +271,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222103734"></script>
+<script src="recargos.js?v=20261222112631"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1039,7 +1039,7 @@ async function cargarCajasAdm() {
       const a = c.arqueo, ed = !a || !!a.creado_por_admin;
       const selR = a ? a.empleado_id : (c.probable ? c.probable.id : '');
       const resp = lbl(a && !a.creado_por_admin ? 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')' : 'Responsable') + `<select class="inl" style="width:190px;text-align:left" data-campo="responsable" data-i="${i}">${optsResp(c, selR)}</select>`
-        + (c.probable ? `<div class="muted" style="font-size:12px">Sugerido: ${esc(c.probable.nombre)} (${c.probable.n} reporte${c.probable.n > 1 ? 's' : ''})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
+        + (c.probable ? `<div class="muted" style="font-size:12px">Le corresponde: ${esc(c.probable.nombre)} (más reportes: ${c.probable.n})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
       let base;
       const dest = destinoBase(c, fecha), bv = a ? Number(a.base_inicial) : Number(c.base_auto || 0);
       const lblB = a && a.base_validacion === 'pendiente' ? (a.creado_por_admin ? 'Base (por confirmar)' : 'Base <span style="color:var(--ambar)">(por validar)</span>') : 'Base';
