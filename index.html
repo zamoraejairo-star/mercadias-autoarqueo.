@@ -288,7 +288,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221214711';
+  var V = '20261221220322';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -337,6 +337,7 @@ const ERRORES = {
   EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
+  VALOR_MINIMO: 'El valor mínimo es $1.000.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
   RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
   ACCESO_VENCIDO: 'Ese acceso ya venció o no está autorizado.',
@@ -636,6 +637,7 @@ $('bContinuar').onclick = () => {
   else if (!t) err = 'Selecciona el tipo de movimiento.';
   else if (pideUsuario(emp, t) && !sel.usuario) err = 'Selecciona el usuario.';
   else if (t.pide_valor !== false && valorNum() <= 0) err = 'Escribe el valor.';
+  else if (t.pide_valor !== false && valorNum() < 1000) err = 'El valor mínimo es $1.000.';
   else if (pideRec(t) && !sel.receptor) err = t.pide === 'empleado' ? 'Selecciona a quién se le entregó.' : 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor && !sel.proveedorNuevo) err = 'Selecciona o agrega la empresa que cobra.';
   else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';

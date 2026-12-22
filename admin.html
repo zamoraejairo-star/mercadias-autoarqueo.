@@ -222,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221214711';
+  var V = '20261221220322';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221214711"></script>
+<script src="recargos.js?v=20261221220322"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -587,7 +587,7 @@ function editarMov(r, recargar) {
   $('emGuardar').onclick = async () => {
     const t = tSel(); const valor = Number($('emValor').value.replace(/\D/g, ''));
     let err = '';
-    if (!$('emFecha').value) err = 'Escribe la fecha.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
+    if (!$('emFecha').value) err = 'Escribe la fecha.'; else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.'; else if (t.pide_valor !== false && valor < 1000) err = 'El valor mínimo es $1.000.';
     else if (esRec(t) && !$('emRec').value) err = 'Selecciona quién recibió.';
     else if (t.pide === 'proveedor' && !$('emProv').value && !$('emProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
     $('emErr').textContent = err; if (err) return;
@@ -621,39 +621,43 @@ let fotoAdm = null;
 $('bCrearMov').onclick = () => {
   const emps = E.empleados.filter(e => e.registrado || true);
   fotoAdm = null;
-  abrirModal(`<h2>Registrar a nombre de un empleado</h2><p class="muted">Quedará registrado que lo creaste tú como administrador. Solo son obligatorios el empleado, la empresa y el tipo: lo demás puede quedar en blanco y el movimiento queda válido de una vez (lo puedes completar después con "Editar").</p>
+  abrirModal(`<h2>Registrar a nombre de un empleado</h2><p class="muted">Quedará registrado que lo creaste tú como administrador. Queda válido de una vez. Todo es obligatorio excepto la foto; el valor mínimo es $1.000.</p>
     <label for="cmEmp">Empleado (reportante)</label><select id="cmEmp"><option value="">Selecciona…</option>${emps.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
     <label for="cmFecha">Fecha</label><input type="date" id="cmFecha" value="${E.hoy}" max="${E.hoy}">
     <label for="cmEmpresa">Empresa</label><select id="cmEmpresa">${E.empresas.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
     <div id="cmGUsu"><label for="cmUsu">Usuario (caja)</label><select id="cmUsu"></select></div>
-    <label for="cmTipo">Tipo</label><select id="cmTipo">${E.tipos.map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select>
+    <label for="cmTipo">Tipo</label><select id="cmTipo"><option value="">Selecciona…</option>${E.tipos.filter(t => t.activo !== false).map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select>
     <label for="cmValor">Valor</label><input id="cmValor" inputmode="numeric" placeholder="$ 0">
     <div id="cmGRec" class="hidden"><label for="cmRec">¿Quién recibió?</label><select id="cmRec"><option value="">Selecciona…</option>${E.empleados.filter(e => e.puede_recibir).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
     <div id="cmGProv" class="hidden"><label for="cmProv">Empresa que cobra</label><select id="cmProv"></select>
       <input id="cmProvNuevo" placeholder="…o escribe una nueva" style="margin-top:6px"></div>
-    <label for="cmNota">Comentario (opcional)</label><input id="cmNota" maxlength="300">
+    <label for="cmNota" id="cmLNota">Comentario (opcional)</label><input id="cmNota" maxlength="300">
     <div id="cmGFoto"><label for="cmFoto">Foto del soporte (opcional)</label><input type="file" id="cmFoto" accept="image/*"></div>
     <div class="error" id="cmErr"></div>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="cmGuardar">Registrar</button></div>`);
   const tSel = () => E.tipos.find(x => x.id === $('cmTipo').value) || {};
   const usu = () => {
     const us = E.usuarios_pos.filter(u => u.empresa_id === $('cmEmpresa').value && u.activo);
-    $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = '<option value="">Sin caja (no la sé)</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
+    $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = '<option value="">Selecciona…</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
     $('cmProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => p.activo && (!p.empresa_id || p.empresa_id === $('cmEmpresa').value)).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
   };
-  const tip = () => { const t = tSel(); $('cmGRec').classList.toggle('hidden', !esRec(t)); if (esRec(t)) $('cmRec').innerHTML = recOpts(t, $('cmRec').value); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
+  const tip = () => { const t = tSel(); if ($('cmLNota')) $('cmLNota').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)'); $('cmGRec').classList.toggle('hidden', !esRec(t)); if (esRec(t)) $('cmRec').innerHTML = recOpts(t, $('cmRec').value); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
   $('cmEmpresa').onchange = usu; $('cmTipo').onchange = tip; usu(); tip();
   ['cmEmp', 'cmEmpresa', 'cmUsu', 'cmTipo', 'cmRec', 'cmProv'].forEach(chipsDeSelect);
   $('cmEmp').onchange = () => { const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; $('cmEmpresa').dispatchEvent(new Event('change')); } };
   $('cmValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
   $('cmGuardar').onclick = async () => {
-    const t = E.tipos.find(x => x.id === $('cmTipo').value); const valor = Number($('cmValor').value.replace(/\D/g, ''));
+    const t = E.tipos.find(x => x.id === $('cmTipo').value) || null; const valor = Number($('cmValor').value.replace(/\D/g, ''));
     let err = '';
     if (!$('cmEmp').value) err = 'Selecciona el empleado.';
+    else if (!t) err = 'Selecciona el tipo de movimiento.';
+    else if (!$('cmGUsu').classList.contains('hidden') && !$('cmUsu').value) err = 'Selecciona el usuario (caja).';
+    else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
+    else if (t.pide_valor !== false && valor < 1000) err = 'El valor mínimo es $1.000.';
+    else if (esRec(t) && !$('cmRec').value) err = t.pide === 'empleado' ? 'Selecciona a quién se le entregó.' : 'Selecciona quién recibió.';
+    else if (t.pide === 'proveedor' && !$('cmProv').value && !$('cmProvNuevo').value.trim()) err = 'Selecciona o escribe la empresa que cobra.';
+    else if (t.comentario === 'obligatorio' && !$('cmNota').value.trim()) err = 'Escribe el comentario.';
     $('cmErr').textContent = err; if (err) return;
-    const faltan = [t.pide_valor !== false && !valor ? 'valor' : '', esRec(t) && !$('cmRec').value ? 'quién recibió' : '', t.pide === 'proveedor' && !$('cmProv').value && !$('cmProvNuevo').value.trim() ? 'empresa que cobra' : '',
-      !$('cmGUsu').classList.contains('hidden') && !$('cmUsu').value ? 'caja' : ''].filter(Boolean);
-    if (faltan.length && !confirm('Falta: ' + faltan.join(', ') + '.\n\n¿Registrarlo así? Queda válido de una vez y lo puedes completar después con "Editar".')) return;
     $('cmGuardar').disabled = true;
     try {
       let foto = null; const f = $('cmFoto').files[0];
@@ -661,10 +665,10 @@ $('bCrearMov').onclick = () => {
         const blob = await reducirFoto(f); foto = `${$('cmFecha').value.replace(/-/g, '/')}/admin-${crypto.randomUUID()}.jpg`;
         const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
       }
-      await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : ($('cmUsu').value || null),
-        p_tipo: t.id, p_valor: t.pide_valor === false || !valor ? null : valor, p_receptor: esRec(t) ? ($('cmRec').value || null) : null,
+      await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
+        p_tipo: t.id, p_valor: t.pide_valor === false ? null : valor, p_receptor: esRec(t) ? $('cmRec').value : null,
         p_proveedor: t.pide === 'proveedor' ? ($('cmProv').value || null) : null, p_proveedor_nuevo: t.pide === 'proveedor' && !$('cmProv').value ? $('cmProvNuevo').value.trim() : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
-      cerrarModal(); toast(faltan.length ? 'Movimiento registrado (faltan datos: ' + faltan.join(', ') + ')' : 'Movimiento registrado'); recargarTab();
+      cerrarModal(); toast('Movimiento registrado'); recargarTab();
     } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
   };
 };
