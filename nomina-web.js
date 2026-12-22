@@ -141,3 +141,20 @@ document.addEventListener("click", ev => {
   else if (a === "web-recargar") webRecargar();
   else if (a === "web-aprobar-todo") { porAprobar().forEach(d => guardarAprob(d, d._calc, true)); toast("Horas aprobadas"); closeSheet(); render(); }
 });
+
+/* ---- Resumen para la pantalla de Inicio del panel ---- */
+window.nomResumen = () => {
+  if (!ready() || !webPostHecho) return null;
+  const strip = h => String(h || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  const d = taskData(), grupos = [];
+  const suma = g => g.items.reduce((a, i) => a + (i.n || 1), 0);
+  if (d.asist) grupos.push({ key: "asist", titulo: "Asistencia por registrar en nómina", n: suma(d.asist), ejemplo: strip(d.asist.items[0].t), tono: "bad" });
+  if (d.pv) grupos.push({ key: "prov", titulo: "Aprovisionamiento por registrar", n: suma(d.pv), ejemplo: strip(d.pv.items[0].t), tono: "soon" });
+  (d.cats || []).forEach(c => grupos.push({ key: c.key, titulo: strip(c.label), n: c.items.length, ejemplo: strip(c.items[0] && c.items[0].t), tono: c.tone }));
+  return { horas: porAprobar().length, sinPerfil: sinPerfil().map(w => ({ id: w.id, nombre: w.nombre })), grupos };
+};
+window.nomAbrir = key => {
+  if (key === "horas") return sheetAprobar();
+  if (key && key.startsWith("perfil:")) return crearPerfilWeb(key.slice(7));
+  const b = document.createElement("button"); b.dataset.act = "tasks"; b.dataset.w = key; b.hidden = true; document.body.appendChild(b); b.click(); b.remove();
+};

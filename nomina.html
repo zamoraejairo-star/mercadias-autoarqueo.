@@ -504,6 +504,23 @@ body.desk .cog-b{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 body.desk .panel:has(.adl){max-width:960px}
 .vkp{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.vkp>div{background:var(--surface2);border-radius:12px;padding:10px}.vkp small{display:block;font-size:11px;color:var(--muted)}.vkp b{display:block;font:700 20px var(--f-display);margin-top:2px;overflow-wrap:anywhere}
 .vgrid{display:grid;gap:14px;margin:14px 0}body.desk .vgrid{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}.vco .chip{white-space:normal}
+
+/* ===== Integrada al panel (dentro del panel administrativo) ===== */
+html.emb{--head:#14532d;--brand:#14532d;--brand-ink:#fff;--brand-soft:#ecfdf3;--bg:#f3f6f4;--surface:#fff;--surface2:#f6f8f7;--ink:#14241b;--muted:#5f7268;--line:#d7e3dc;
+  --ok:#166534;--ok-soft:#ecfdf3;--warn:#b54708;--warn-soft:#fffaeb;--bad:#b42318;--bad-soft:#fef3f2;--f-display:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--f-body:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:light}
+html.emb body{display:flex;flex-direction:column;background:var(--bg);padding-top:0!important}
+html.emb body::before,html.emb .top{display:none!important}
+html.emb body.desk{padding-left:0}
+html.emb .tabs,html.emb body.desk .tabs{order:-1;position:sticky;top:0;left:auto;right:auto;bottom:auto;width:auto;border:0;border-bottom:1px solid var(--line);background:var(--bg);padding:10px 0;z-index:20;overflow:visible}
+html.emb .tabs .inner,html.emb body.desk .tabs .inner{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;padding:0 16px;max-width:none;margin:0}
+html.emb body.desk .tabs .inner::before{display:none}
+html.emb .tab,html.emb body.desk .tab{flex-direction:row;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;color:var(--ink)}
+html.emb .tab .pill,html.emb body.desk .tab .pill{width:auto;height:auto;background:none!important;border-radius:0}
+html.emb .tab .pill svg{width:16px;height:16px}
+html.emb .tab[aria-current="page"],html.emb body.desk .tab[aria-current="page"]{background:var(--brand);color:#fff;border-color:var(--brand)}
+html.emb main.wrap,html.emb body.desk main.wrap{max-width:none;padding-top:12px;padding-bottom:90px}
+html.emb .fab,html.emb body.desk .fab{bottom:24px;right:24px}
+html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 </style>
 <div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -527,10 +544,11 @@ body.desk .panel:has(.adl){max-width:960px}
 <button class="fab" id="fab" type="button" hidden></button>
 <nav class="tabs"><div class="inner" id="tabs"></div></nav>
 <div id="webGate" hidden style="position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px;text-align:center"><div><h2>Nómina</h2><p></p><a class="btn primary" href="admin.html" target="_top">Ir al panel administrativo</a></div></div><div id="sheet" hidden></div><div id="toast" role="status" aria-live="polite"></div>
+<script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221220322"></script>
-<script src="nomina-web.js?v=20261221220322"></script>
+<script src="recargos.js?v=20261221224203"></script>
+<script src="nomina-web.js?v=20261221224203"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2753,7 +2771,7 @@ function clearDemo() {
 }
 
 /* ---------- render principal ---------- */
-const TABS = [["panel", "Inicio", "home"], ["empleados", "Empleados", "people"], ["nomina", "Nómina", "liq"], ["liquid", "Liquidaciones", "file"], ["pagos", "Novedades", "pay"], ["ventas", "Ventas", "chart"], ["ajustes", "Ajustes", "cog"]];
+const TABS = [["panel", "Resumen", "home"], ["empleados", "Empleados", "people"], ["nomina", "Liquidar mes", "liq"], ["liquid", "Liquidaciones", "file"], ["pagos", "Novedades", "pay"], ["ventas", "Ventas", "chart"], ["ajustes", "Ajustes", "cog"]];
 /* ---------- vista: automática, celular o computador ---------- */
 let viewPref = "auto";
 try { viewPref = localStorage.getItem("nom-view") || "auto"; } catch (e) { }
