@@ -4,7 +4,9 @@
    - Trae los movimientos "Adelanto Nomina" como adelantos de salario. */
 const SB_URL = "https://qmqutxdshqnwvejjkojm.supabase.co", SB_KEY = "sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO";
 const MARCAS_DESDE = "2026-12-21";
-const sbc = window.supabase.createClient(SB_URL, SB_KEY);
+// Dentro del panel usa la misma sesión del administrador; abierta sola, lee la sesión guardada por el panel
+const sbc = (() => { try { if (window.parent !== window && window.parent.sbAdmin) return window.parent.sbAdmin; } catch (e) { }
+  return window.supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: "mov-admin-auth" } }); })();
 let WEB = { empleados: [], marcas: [], adelantos: [], docs: {} }, webP = null, webPostHecho = false;
 
 async function webCargar() {
