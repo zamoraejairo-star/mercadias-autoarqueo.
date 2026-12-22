@@ -222,7 +222,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261221214000';
+  var V = '20261221214526';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261221214000"></script>
+<script src="recargos.js?v=20261221214526"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -811,9 +811,10 @@ async function cargarCajasAdm() {
       return `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
         <td>${resp}</td><td>${base}</td><td>${venta}</td><td>${cont}</td>
         <td data-res="${i}" style="min-width:190px">${resCaja(c)}</td>
-        <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>` : `<button class="btn peq" data-hacer="${i}">Hacer arqueo</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
+        <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>${!a.sin_venta ? ` <button class="btn peq sec" data-contar="${i}" title="Contar billetes y monedas">🪙 Conteo</button>` : ''}` : `<button class="btn peq" data-hacer="${i}">Hacer arqueo</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
     }).join('')}</table></div>`;
     $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => arqueoAdmin(cajas[Number(b.dataset.hacer)], false));
+    $('qCajas').querySelectorAll('[data-contar]').forEach(b => b.onclick = () => conteoAdmin(cajas[Number(b.dataset.contar)]));
     // guardado: al dejar de escribir (1 s), al salir del campo y con Enter
     const guardarCampo = async inp => {
       clearTimeout(inp._t); if (!inp._sucio) return; inp._sucio = false;
@@ -1077,8 +1078,30 @@ function verArqueo(r) {
   if ($('vResp')) $('vResp').onclick = async () => { try { await rpc('arq_admin_responsable', { p_id: r.id, p_empleado: $('vrResp').value || null }); listo('Responsable actualizado'); } catch (e) { $('vErr').textContent = e.message; } };
 }
 
+// Conteo billete por billete hecho por el administrador sobre un arqueo que ya existe (de empleado o creado desde la lista)
+function conteoAdmin(c) {
+  const a = c.arqueo; if (!a) return;
+  const cont = a.conteo || {};
+  abrirModal(`<h2>Conteo de efectivo · ${esc(c.nombre)}</h2><p class="muted">${fechaTxt($('qFecha').value)}${c.usuario_id ? ' · ' + esc(c.empresa) : ''} · actual: ${COP(a.efectivo_contado)}${Object.keys(cont).length ? ' (con detalle)' : ' (total sin detalle)'}</p>
+    ${DENS.map(v => `<div class="den"><span>${COP(v)}</span><input type="number" min="0" inputmode="numeric" data-cden="${v}" value="${cont[v] || ''}" placeholder="0"><span class="st" data-cst="${v}">${COP((cont[v] || 0) * v)}</span></div>`).join('')}
+    <div class="top" style="margin-top:8px"><b>Efectivo contado</b><b id="caSum">$ 0</b></div>
+    <div id="caRes" class="muted" style="margin-top:4px"></div>
+    <label for="caComent">Comentario</label><input id="caComent" maxlength="500" value="Conteo billete por billete del administrador">
+    <div class="error" id="caErr"></div>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="caGuardar">Guardar conteo</button></div>`, true);
+  const esperado = Number(a.esperado || 0);
+  const sum = () => { const o = {}; let t = 0; $('modal').querySelectorAll('[data-cden]').forEach(i => { const n = Math.max(0, Math.floor(Number(i.value) || 0)); $('modal').querySelector(`[data-cst="${i.dataset.cden}"]`).textContent = COP(n * i.dataset.cden); if (n) { o[i.dataset.cden] = n; t += n * i.dataset.cden; } });
+    $('caSum').textContent = COP(t); const d = t - esperado; $('caRes').innerHTML = `Esperado ${COP(esperado)} · ${Math.abs(d) < 5000 ? 'Cuadrada' + (d ? ' (tolerancia)' : '') : (d < 0 ? 'Faltante ' : 'Sobrante ') + COP(Math.abs(d))}`; return o; };
+  $('modal').querySelectorAll('[data-cden]').forEach(i => i.oninput = sum); sum();
+  $('caGuardar').onclick = async () => {
+    const o = sum(); if (!Object.keys(o).length && !confirm('El conteo quedará en $0. ¿Guardar así?')) return;
+    $('caGuardar').disabled = true;
+    try { await rpc('arq_admin_editar', { p_id: a.id, p: { conteo: o }, p_comentario: $('caComent').value.trim() || 'Conteo billete por billete del administrador' }); cerrarModal(); toast('Conteo guardado'); cargarCajasAdm(); }
+    catch (e) { $('caErr').textContent = e.message; $('caGuardar').disabled = false; }
+  };
+}
 function editarArqueo(r, listo) {
-  const cont = r.conteo || {}; const tieneConteo = Object.keys(cont).length > 0;
+  const cont = r.conteo || {}; const tieneConteo = Object.keys(cont).length > 0 || r.conteo_registrado === false || !Number(r.efectivo_contado);
   const fmt = v => v ? COP(v) : '';
   abrirModal(`<h2>Editar arqueo · ${esc(r.caja)}</h2><p class="muted">${fechaTxt(r.fecha)} · ${esc(r.empresa)}</p>
     <div class="grid2" style="gap:0 12px">
