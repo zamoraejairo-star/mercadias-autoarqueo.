@@ -263,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223102216';
+  var V = '20261223130721';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223102216"></script>
+<script src="recargos.js?v=20261223130721"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1420,11 +1420,25 @@ function marcarDescanso() {
   abrirModal(`<h2>Marcar descanso</h2>
     <p class="muted">El día queda como descanso en la nómina (no cuenta como trabajado). Si el empleado ya tiene marcas ese día, primero corrige su asistencia.</p>
     <label for="mdFecha">Fecha</label><input type="date" id="mdFecha" value="${E.hoy}">
-    <label>Empleado</label><div class="chips" id="mdEmps">${emps.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('')}</div>
+    <label>Empleado</label><div class="chips" id="mdEmps"><span class="muted">Cargando…</span></div><p class="muted" id="mdInfo" style="font-size:13px;margin:4px 0 0"></p>
     <label for="mdNota">Nota (opcional)</label><input id="mdNota" maxlength="200" placeholder="Ej.: día libre de la semana, permiso…">
     <p class="error" id="mdErr"></p>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mdOk">Marcar descanso</button></div>`);
-  $('mdEmps').querySelectorAll('[data-mde]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  // Solo quienes ese día no han marcado ni tienen ya el descanso confirmado
+  const pintarEmps = async () => {
+    const f = $('mdFecha').value; if (!f) return;
+    $('mdEmps').innerHTML = '<span class="muted">Cargando…</span>';
+    let rows = []; try { rows = await rpc('asis_admin', { p_desde: f, p_hasta: f }) || []; } catch (e) { }
+    try { await cargarNomW(); } catch (e) { }
+    const docs = ((NOMW && NOMW.docs) || {}).days || [];
+    const marco = id => rows.some(r => r.empleado_id === id && r.fecha === f && r.entrada);
+    const descansa = id => docs.some(d => d.id === id + '_' + f && (d.kind || (d.data || {}).kind) === 'rest' && !d.eliminado_en);
+    const ok = emps.filter(e => !marco(e.id) && !descansa(e.id)), nM = emps.filter(e => marco(e.id)).length, nD = emps.filter(e => !marco(e.id) && descansa(e.id)).length;
+    $('mdEmps').innerHTML = ok.length ? ok.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('') : '<span class="muted">Todos ya marcaron o ya tienen el descanso confirmado ese día.</span>';
+    $('mdInfo').textContent = [nM ? `${nM} ya marcó asistencia` : '', nD ? `${nD} ya tiene descanso confirmado` : ''].filter(Boolean).join(' · ') + (nM || nD ? ' (no aparecen en la lista).' : '');
+    $('mdEmps').querySelectorAll('[data-mde]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  };
+  $('mdFecha').onchange = pintarEmps; pintarEmps();
   $('mdOk').onclick = async () => {
     const f = $('mdFecha').value, sel = [...$('mdEmps').querySelectorAll('[data-mde].on')].map(b => b.dataset.mde), nota = $('mdNota').value.trim();
     if (!f) { $('mdErr').textContent = 'Elige la fecha.'; return; }
