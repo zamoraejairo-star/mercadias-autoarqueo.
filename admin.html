@@ -224,7 +224,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
       <p class="muted">Se muestran a los empleados que tengan un módulo en "Solo consulta": a dónde seguir reportando y cómo escribirte para que les reactives el módulo.</p>
       <div class="filtros">
         <div><label for="ajWa">Tu WhatsApp</label><input id="ajWa" inputmode="tel" placeholder="Ej.: 3001234567"></div>
-        <div><label for="ajMov">Grupo de WhatsApp de movimientos (enlace)</label><input id="ajMov" placeholder="https://chat.whatsapp.com/..."></div>
+        <div id="ajMovs" style="display:contents"></div>
         <div><label for="ajAsis">Grupo de Telegram de asistencia (enlace)</label><input id="ajAsis" placeholder="https://t.me/..."></div>
         <div><label for="ajArq">Grupo de Telegram de arqueos (enlace)</label><input id="ajArq" placeholder="https://t.me/..."></div>
         <div><button class="btn" id="ajGuardar">Guardar</button></div>
@@ -252,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222225453';
+  var V = '20261222225857';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -282,7 +282,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222225453"></script>
+<script src="recargos.js?v=20261222225857"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1664,13 +1664,17 @@ function fila(nombre, sub, activo, ent, id) {
 }
 function pintarAjustes() {
   const a = E.ajustes || {};
-  $('ajWa').value = a.wa_admin || ''; $('ajMov').value = a.wa_grupo_mov || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';
+  $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
+  $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';
 }
 $('ajGuardar').onclick = async () => {
   const wa = $('ajWa').value.replace(/\D/g, ''), url = v => v.trim();
   if (wa && wa.length < 10) { toast('Revisa tu número de WhatsApp'); return; }
-  for (const [id, n] of [['ajMov', 'WhatsApp'], ['ajAsis', 'Telegram'], ['ajArq', 'Telegram']]) if (url($(id).value) && !/^https:\/\//.test(url($(id).value))) { toast(`El enlace del grupo de ${n} debe empezar por https://`); return; }
-  try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { wa_admin: wa.length === 10 ? '57' + wa : wa, wa_grupo_mov: url($('ajMov').value), tg_grupo_asis: url($('ajAsis').value), tg_grupo_arq: url($('ajArq').value) } }); pintarAjustes(); toast('Guardado'); }
+  const ins = [...document.querySelectorAll('[data-ajmov]'), $('ajAsis'), $('ajArq')];
+  if (ins.some(i => url(i.value) && !/^https:\/\//.test(url(i.value)))) { toast('Los enlaces de los grupos deben empezar por https://'); return; }
+  const p = { wa_admin: wa.length === 10 ? '57' + wa : wa, tg_grupo_asis: url($('ajAsis').value), tg_grupo_arq: url($('ajArq').value) };
+  document.querySelectorAll('[data-ajmov]').forEach(i => p['wa_grupo_mov:' + i.dataset.ajmov] = url(i.value));
+  try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p }); pintarAjustes(); toast('Guardado'); }
   catch (e) { toast(e.message); }
 };
 function pintarConfig() {

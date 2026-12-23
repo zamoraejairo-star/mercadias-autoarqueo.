@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222225453';
+  var V = '20261222225857';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -440,15 +440,17 @@ const mod = k => (cfg && cfg.modulos && cfg.modulos[k]) || 'editar';
 const puede = k => mod(k) === 'editar';
 const PANEL_MOD = { pMov: 'mov', pAsis: 'asis', pArq: 'arq' };
 const AVISO_SOLO = {
-  mov: { n: 'Movimientos', txt: 'Para reportar movimientos hazlo por el <b>grupo de WhatsApp</b> del negocio, como siempre.', grupo: 'wa_grupo_mov', btn: '💬 Abrir grupo de WhatsApp' },
+  mov: { n: 'Movimientos', txt: 'Para reportar movimientos hazlo por el <b>grupo de WhatsApp</b> de cada negocio, como siempre.', grupo: 'wa_grupo_mov', btn: '💬 Abrir grupo de WhatsApp' },
   asis: { n: 'Asistencia', txt: 'Sigue reportando tu asistencia por el <b>grupo de Telegram</b>, como siempre.', grupo: 'tg_grupo_asis', btn: '✈️ Abrir grupo de Telegram' },
   arq: { n: 'Autoarqueo', txt: 'Sigue reportando tu arqueo por el <b>grupo de Telegram de arqueos</b>, como siempre.', grupo: 'tg_grupo_arq', btn: '✈️ Abrir grupo de Telegram' }
 };
 function avisoSolo(k) {
-  const a = AVISO_SOLO[k], c = (cfg && cfg.contacto) || {}, g = c[a.grupo], wa = c.wa_admin;
+  const a = AVISO_SOLO[k], c = (cfg && cfg.contacto) || {}, wa = c.wa_admin;
+  // Movimientos: un grupo de WhatsApp por empresa (MERCADÍAS, VET MI REBAÑO…)
+  const grupos = k === 'mov' ? (cfg.empresas || []).map(e => [e.nombre, c['wa_grupo_mov:' + e.id]]).filter(x => x[1]) : (c[a.grupo] ? [['', c[a.grupo]]] : []);
   const msg = encodeURIComponent(`Hola, soy ${cfg ? cfg.nombre : ''}. Quiero que me reactives el módulo de ${a.n} en el aplicativo.`);
   return `<b>👁️ ${a.n}: modo solo lectura</b><div style="margin-top:4px">Aquí puedes consultar tu información, pero no registrar. ${a.txt}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${g ? `<a class="btn sec peq" href="${esc(g)}" target="_blank" rel="noopener" style="text-decoration:none">${a.btn}</a>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${grupos.map(([n, g]) => `<a class="btn sec peq" href="${esc(g)}" target="_blank" rel="noopener" style="text-decoration:none">${a.btn}${n && grupos.length > 1 ? ' · ' + esc(n) : ''}</a>`).join('')}
     ${wa ? `<a class="btn peq" href="https://wa.me/${esc(wa)}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">Pedir que me reactiven el módulo</a>` : ''}</div>
     ${wa ? '' : '<div class="muted" style="margin-top:6px;font-size:13px">Si quieres que te reactiven este módulo, escríbele al administrador por WhatsApp.</div>'}`;
 }
