@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223085108';
+  var V = '20261223085602';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -359,6 +359,7 @@ const ERRORES = {
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
   SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
   SOLO_DIRECTIVOS: 'Esta función es solo para directivos.',
+  NO_A_SI_MISMO: 'No puedes registrarte pagos a ti mismo: tus pagos los registra el administrador.',
   EMPLEADO_DE_OTRA_EMPRESA: 'Ese empleado no pertenece a tu empresa.',
   SUPERA_DISPONIBLE: 'El valor supera lo que tienes disponible por cobrar este mes.',
   MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
@@ -452,7 +453,7 @@ async function iniciar() {
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
-    if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); else cargarAsis(); } if (panel === 'pArq') cargarCajas();
+    if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
@@ -836,25 +837,27 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
   window.scrollTo(0, 0);
-  if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); else cargarAsis(); }
+  if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); }
   if (panel === 'pArq') cargarCajas();
   if (panel === 'pDesp') cargarDesp();
   if (panel === 'pMov' && esDir()) cargarMovDir();
 });
 // ================= PERFIL DIRECTIVO =================
 // Directivos (dueños o directivos de una empresa): consultan y gestionan en lugar de registrar su propia asistencia o pedir adelantos
-const esDir = () => cfg && cfg.perfil === 'directivo';
+const esDir = () => !!cfg && (cfg.perfil === 'directivo' || cfg.perfil === 'ambos');
+const esEmp = () => !cfg || cfg.perfil !== 'directivo'; /* empleado o ambos: registra lo suyo */
 const dirEmpTxt = () => (cfg.dir_empresas || []).map(e => e.nombre).join(', ');
 function aplicarPerfil() {
   const d = esDir();
   let tag = $('perfilTag'); if (!tag) { $('nombre').insertAdjacentHTML('afterend', '<div class="muted" id="perfilTag" style="font-size:13px"></div>'); tag = $('perfilTag'); }
-  tag.textContent = d ? 'Directivo · ' + dirEmpTxt() : '';
-  $('asisDir').classList.toggle('hidden', !d); $('asisPropio').classList.toggle('hidden', d);
+  const emp = esEmp();
+  tag.textContent = d ? (emp ? 'Directivo y colaborador · ' : 'Directivo · ') + dirEmpTxt() : '';
+  $('asisDir').classList.toggle('hidden', !d); $('asisPropio').classList.toggle('hidden', d && !emp);
   $('movDir').classList.toggle('hidden', !d); $('despDir').classList.toggle('hidden', !d);
   const bA = document.querySelector('#nav button[data-p="pAsis"]'), bD = document.querySelector('#nav button[data-p="pDesp"]');
-  if (bA) bA.innerHTML = '<span>🕘</span>' + (d ? 'Asistencia equipo' : 'Asistencia');
+  if (bA) bA.innerHTML = '<span>🕘</span>' + (d && !emp ? 'Asistencia equipo' : 'Asistencia');
   if (bD) bD.innerHTML = '<span>🧾</span>' + (d ? 'Nómina' : 'Desprendible');
-  if (d) document.querySelectorAll('[data-solo="asis"],[data-solo="desp"]').forEach(x => x.classList.add('hidden'));
+  if (d && !emp) document.querySelectorAll('[data-solo="asis"],[data-solo="desp"]').forEach(x => x.classList.add('hidden'));
   if (d && panel === 'pMov') cargarMovDir();
 }
 const hm = t => t ? hora(t) : '—';
@@ -938,14 +941,15 @@ const mesTxt = ym => MESL_E[+ym.slice(5, 7) - 1] + ' de ' + ym.slice(0, 4);
 let despData = [];
 async function cargarDesp() {
   $('despVer').classList.add('hidden');
-  if (esDir()) { cargarDespDir(); $('despAdel').classList.add('hidden'); }
+  if (esDir()) cargarDespDir();
+  if (!esEmp()) $('despAdel').classList.add('hidden');
   try {
     despData = await rpc('desp_mis', { p_token: token });
     $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${esc(mesTxt(d.periodo))}</b><span class="muted">${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
       : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
-  if (!esDir()) cargarAdel();
+  if (esEmp()) cargarAdel();
 }
 function cuentasHTML(c, titulo) {
   if (!c) return '';
