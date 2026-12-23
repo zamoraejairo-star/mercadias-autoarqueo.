@@ -257,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223014738';
+  var V = '20261223015138';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223014738"></script>
+<script src="recargos.js?v=20261223015138"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1135,7 +1135,8 @@ function leerLineaMov(linea, defs) {
   if (!r.empresa) r.err.push('Falta el usuario (caja)');
   else if (r.tipo && r.tipo.pide_usuario !== false && hayPos && !r.usuario) r.err.push('Falta el usuario (caja)');
   if (r.tipo && r.tipo.pide_valor !== false) { if (!r.valor) r.err.push('Falta el valor'); else if (r.valor < 1000) r.err.push('El valor mínimo es $1.000'); }
-  if (r.tipo && r.tipo.comentario === 'obligatorio' && !r.nota) r.err.push('Este tipo pide comentario ("Nota: ...")');
+  // En la importación no se exige comentario: si falta, queda "Sin justificación" (editable en la revisión)
+  if (r.tipo && r.tipo.comentario === 'obligatorio' && !r.nota) { r.nota = 'Sin justificación'; r.notaEdit = true; }
   // Si se abrió desde la alerta de un día, todas las líneas son de ese día
   if (defs && defs.fecha) { if (r.fecha !== defs.fecha && !fechaPorDefecto) r.fechaTexto = r.fecha; r.fecha = defs.fecha; }
   if (r.fecha > E.hoy) r.err.push('La fecha no puede ser futura');
@@ -1194,7 +1195,7 @@ function textoMov(defs) {
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
       ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
         <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : f.tipo && f.tipo.pide === 'proveedor' && !f.prov && !f.provNuevo ? selProv(f, filas.indexOf(f)) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + (f.provDef ? '' : ' (nuevo)') : '')}${f.provDef ? '<br><span class="muted" style="font-size:12px">el texto no dice el proveedor</span>' : ''}</td>
-        <td>${f.tipo && f.tipo.comentario === 'obligatorio' && (!f.nota || f.notaEdit) ? `<input data-nota="${filas.indexOf(f)}" value="${esc(f.nota || '')}" placeholder="Comentario (obligatorio)" style="padding:4px 6px;font-size:13px;max-width:170px">` : esc(f.nota || '')}</td></tr>
+        <td>${f.tipo && f.tipo.comentario === 'obligatorio' && (!f.nota || f.notaEdit) ? `<input data-nota="${filas.indexOf(f)}" value="${esc(f.nota || '')}"  placeholder="Comentario" style="padding:4px 6px;font-size:13px;max-width:170px">` : esc(f.nota || '')}</td></tr>
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
       ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
@@ -1212,9 +1213,7 @@ function textoMov(defs) {
       f.prov = pv; f.err = f.err.filter(m => !/^Falta la empresa que cobra/.test(m)); pintarPrev();
     });
     $('tmPrev').querySelectorAll('[data-nota]').forEach(inp => inp.onchange = () => {
-      const f = filas[Number(inp.dataset.nota)]; f.nota = inp.value.trim(); f.notaEdit = true;
-      const habia = f.err.length; f.err = f.err.filter(m => !/^Este tipo pide comentario/.test(m)); if (!f.nota) f.err.push('Este tipo pide comentario ("Nota: ...")');
-      if (habia !== f.err.length || !f.nota) pintarPrev();
+      const f = filas[Number(inp.dataset.nota)]; f.nota = inp.value.trim() || 'Sin justificación'; f.notaEdit = true; inp.value = f.nota;
     });
     if ($('tmRecDef')) $('tmRecDef').onchange = () => {
       const e = E.empleados.find(x => x.id === $('tmRecDef').value); if (!e) return;
