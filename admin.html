@@ -263,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223031810';
+  var V = '20261223085108';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223031810"></script>
+<script src="recargos.js?v=20261223085108"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1316,9 +1316,12 @@ function exportarTexto() {
 }
 $('bExportTexto').onclick = exportarTexto;
 // Grupos de botones de módulos en la ficha del empleado
-document.addEventListener('click', e => { const b = e.target.closest('[data-modv]'); if (!b) return; b.parentElement.querySelectorAll('[data-modv]').forEach(x => x.classList.toggle('on', x === b)); });
+document.addEventListener('click', e => {
+  const pf = e.target.closest('[data-perf]'); if (pf) { pf.parentElement.querySelectorAll('[data-perf]').forEach(x => x.classList.toggle('on', x === pf)); const box = $('fDirBox'); if (box) box.classList.toggle('hidden', pf.dataset.perf !== 'directivo'); return; }
+  const de = e.target.closest('[data-dire]'); if (de) { de.classList.toggle('on'); return; }
+  const b = e.target.closest('[data-modv]'); if (!b) return; b.parentElement.querySelectorAll('[data-modv]').forEach(x => x.classList.toggle('on', x === b)); });
 const MODN = { mov: 'Movimientos', asis: 'Asistencia', arq: 'Arqueo' };
-const modsBadge = e => { const m = e.modulos || {}; return Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
+const modsBadge = e => { const m = e.modulos || {}; return (e.perfil === 'directivo' ? ` <span class="badge ok">Directivo${(e.dir_empresas || []).length ? ' · ' + e.dir_empresas.map(id => (E.empresas.find(x => x.id === id) || {}).nombre || '').join(', ') : ''}</span>` : '') + Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
 // Convierte un <select> en botones (chips); el select queda oculto y sigue guardando el valor
 function chipsDeSelect(id) {
   const sel = $(id); if (!sel || sel._chips) return;
@@ -2014,8 +2017,13 @@ function abrirFicha(id) {
       <div><label for="fCedula">Cédula (opcional)</label><input id="fCedula" inputmode="numeric" value="${esc(r.cedula || '')}"><div class="muted" style="margin-top:4px">${r.cedula ? 'Clave = últimos 4 dígitos: <b>' + esc(r.cedula.slice(-4)) + '</b>' : 'Si la dejas vacía, la completa el empleado con el enlace de registro.'}</div></div>
       <div><label for="fWa">WhatsApp</label><input id="fWa" inputmode="tel" value="${esc(r.whatsapp || '')}" placeholder="300 123 4567"><div class="muted" style="margin-top:4px">Se agrega el 57 si escribes 10 dígitos.</div></div>
     </div>
+    <h3>Perfil</h3>
+    <div class="chips" id="fPerfil" style="margin-top:4px">${[['empleado', 'Empleado'], ['directivo', 'Directivo / dueño']].map(([v, l]) => `<button type="button" class="chip ${(r.perfil || 'empleado') === v ? 'on' : ''}" data-perf="${v}">${l}</button>`).join('')}</div>
+    <div id="fDirBox" class="${(r.perfil || 'empleado') === 'directivo' ? '' : 'hidden'}" style="margin-top:6px"><label>Es directivo de</label>
+      <div class="chips" id="fDirEmp">${E.empresas.map(em => `<button type="button" class="chip ${(r.dir_empresas || []).includes(em.id) ? 'on' : ''}" data-dire="${em.id}">${esc(em.nombre)}</button>`).join('')}</div>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Un directivo no marca asistencia: ve la del equipo en tiempo real. En Nómina ve a los empleados de su empresa (devengado, descuadres, saldo y disponible) y puede registrar pagos y adelantos. Movimientos y autoarqueo funcionan igual.</p></div>
     <h3>Módulos del aplicativo</h3>
-    <p class="muted" style="margin:0 0 4px">Qué ve y qué puede registrar en su app.</p>
+    <p class="muted" style="margin:0 0 4px">Qué ve y qué puede registrar en su app (a un directivo, "Asistencia" le muestra la del equipo y "Desprendible" la nómina de su empresa).</p>
     ${[['mov', 'Movimientos'], ['asis', 'Asistencia'], ['arq', 'Autoarqueo']].map(([k, n]) => `<div style="margin-top:8px"><b style="font-size:14px">${n}</b><div class="chips" data-modg="${k}" style="margin-top:4px">${[['editar', 'Ve y registra'], ['ver', 'Solo consulta'], ['no', 'No lo ve']].map(([v, l]) => `<button type="button" class="chip ${((r.modulos || {})[k] || 'editar') === v ? 'on' : ''}" data-modv="${v}">${l}</button>`).join('')}</div></div>`).join('')}
     <div style="margin-top:8px"><b style="font-size:14px">Desprendible de nómina</b> <span class="muted" style="font-size:12px">(solo los meses que publiques en Configuración)</span><div class="chips" data-modg="desp" style="margin-top:4px">${[['ver', 'Lo ve'], ['no', 'No lo ve']].map(([v, l]) => `<button type="button" class="chip ${((r.modulos || {}).desp || 'no') === v ? 'on' : ''}" data-modv="${v}">${l}</button>`).join('')}</div></div>
     <label class="check"><input type="checkbox" id="fRecibe" ${r.puede_recibir ? 'checked' : ''}> Puede recibir dinero (aparece en "¿Quién recibió?" y debe confirmar lo que le entregan)</label>
@@ -2066,6 +2074,8 @@ function abrirFicha(id) {
       id: id || '', nombre: $('fNombre').value.trim(), usuario: $('fUsuario').value.trim().toLowerCase(), cedula: $('fCedula').value.replace(/\D/g, ''),
       whatsapp: $('fWa').value, puede_recibir: $('fRecibe').checked, activo: $('fActivo').checked,
       modulos: Object.fromEntries([...$('modal').querySelectorAll('[data-modg]')].map(g => [g.dataset.modg, (g.querySelector('.chip.on') || {}).dataset?.modv || 'editar'])),
+      perfil: ($('modal').querySelector('[data-perf].on') || {}).dataset?.perf || 'empleado',
+      dir_empresas: [...$('modal').querySelectorAll('[data-dire].on')].map(b => b.dataset.dire),
       empresas: [...$('modal').querySelectorAll('.fEmp:checked')].map(c => c.value),
       usuarios: [...$('modal').querySelectorAll('.fUsu:checked')].map(c => c.value)
     };

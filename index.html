@@ -118,6 +118,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <button class="link" id="bSalir">Salir</button>
     </div>
     <div id="pMov">
+    <div id="movDir" class="hidden"></div>
     <div style="margin-top:18px" id="boxRegistrar"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
     <div class="aviso hidden" data-solo="mov" style="margin-top:14px">👁️ Solo consulta: puedes ver tus movimientos; el administrador los registra.</div>
 
@@ -156,6 +157,8 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
     <!-- ASISTENCIA -->
     <div id="pAsis" class="hidden">
+      <div id="asisDir" class="hidden"></div>
+      <div id="asisPropio">
       <div class="card">
         <h2>Asistencia de hoy</h2>
         <div class="muted" id="asisFecha"></div>
@@ -174,6 +177,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       </div>
       <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
       <div class="card"><h2>Mis registros recientes</h2><div id="asisHist" class="muted" style="margin-top:6px">Cargando…</div></div>
+      </div>
     </div>
 
     <!-- AUTOARQUEO -->
@@ -200,6 +204,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
     <!-- DESPRENDIBLE DE NÓMINA -->
     <div id="pDesp" class="hidden">
+      <div id="despDir" class="hidden"></div>
       <div class="card" id="despAdel"></div>
       <div class="card"><h2>Mis desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
       <div class="card hidden" id="despVer"></div>
@@ -302,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223031810';
+  var V = '20261223085108';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -353,6 +358,8 @@ const ERRORES = {
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
   SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
+  SOLO_DIRECTIVOS: 'Esta función es solo para directivos.',
+  EMPLEADO_DE_OTRA_EMPRESA: 'Ese empleado no pertenece a tu empresa.',
   SUPERA_DISPONIBLE: 'El valor supera lo que tienes disponible por cobrar este mes.',
   MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
   YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
@@ -441,10 +448,11 @@ async function iniciar() {
   try {
     cfg = await rpc('mov_config', { p_token: token });
     $('nombre').textContent = cfg.nombre;
+    aplicarPerfil();
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
-    if (panel === 'pAsis') cargarAsis(); if (panel === 'pArq') cargarCajas();
+    if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); else cargarAsis(); } if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
@@ -828,10 +836,101 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
   window.scrollTo(0, 0);
-  if (panel === 'pAsis') cargarAsis();
+  if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); else cargarAsis(); }
   if (panel === 'pArq') cargarCajas();
   if (panel === 'pDesp') cargarDesp();
+  if (panel === 'pMov' && esDir()) cargarMovDir();
 });
+// ================= PERFIL DIRECTIVO =================
+// Directivos (dueños o directivos de una empresa): consultan y gestionan en lugar de registrar su propia asistencia o pedir adelantos
+const esDir = () => cfg && cfg.perfil === 'directivo';
+const dirEmpTxt = () => (cfg.dir_empresas || []).map(e => e.nombre).join(', ');
+function aplicarPerfil() {
+  const d = esDir();
+  let tag = $('perfilTag'); if (!tag) { $('nombre').insertAdjacentHTML('afterend', '<div class="muted" id="perfilTag" style="font-size:13px"></div>'); tag = $('perfilTag'); }
+  tag.textContent = d ? 'Directivo · ' + dirEmpTxt() : '';
+  $('asisDir').classList.toggle('hidden', !d); $('asisPropio').classList.toggle('hidden', d);
+  $('movDir').classList.toggle('hidden', !d); $('despDir').classList.toggle('hidden', !d);
+  const bA = document.querySelector('#nav button[data-p="pAsis"]'), bD = document.querySelector('#nav button[data-p="pDesp"]');
+  if (bA) bA.innerHTML = '<span>🕘</span>' + (d ? 'Asistencia equipo' : 'Asistencia');
+  if (bD) bD.innerHTML = '<span>🧾</span>' + (d ? 'Nómina' : 'Desprendible');
+  if (d) document.querySelectorAll('[data-solo="asis"],[data-solo="desp"]').forEach(x => x.classList.add('hidden'));
+  if (d && panel === 'pMov') cargarMovDir();
+}
+const hm = t => t ? hora(t) : '—';
+let fAsisDir = null, fMovDir = null;
+function sumarDias(f, n) { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+const chipsFecha = (actual, attr) => { const h = cfg.hoy, ay = sumarDias(h, -1); return `<div class="chips" style="margin:6px 0">${[[h, 'Hoy'], [ay, 'Ayer']].map(([f, l]) => `<button class="chip ${actual === f ? 'on' : ''}" ${attr}="${f}">${l}</button>`).join('')}<input type="date" ${attr}-otra value="${actual}" max="${h}" style="max-width:160px;padding:6px 8px"></div>`; };
+async function cargarAsisDir() {
+  const box = $('asisDir'); fAsisDir = fAsisDir || cfg.hoy;
+  let r; try { r = await rpc('dir_asistencia', { p_token: token, p_fecha: fAsisDir }); } catch (e) { box.innerHTML = `<div class="card"><p class="error">${esc(msgError(e))}</p></div>`; return; }
+  const est = x => { const j = x.jornada;
+    if (!j) return x.descanso ? ['😴 Declaró descanso', 'ok'] : !x.marca ? ['No marca en el aplicativo', ''] : ['Sin marcar', 'pendiente'];
+    if (j.salida) return [j.salida_auto ? 'Salida (completada por el sistema)' : 'Ya salió', ''];
+    if ((j.sal_r2 && !j.lle_r2) || (j.sal_r1 && !j.lle_r1)) return ['En receso', 'pendiente'];
+    return ['Trabajando', 'ok']; };
+  const ord = r.empleados.slice().sort((a, b) => (a.jornada && !a.jornada.salida ? 0 : 1) - (b.jornada && !b.jornada.salida ? 0 : 1));
+  const trab = r.empleados.filter(x => x.jornada && !x.jornada.salida).length;
+  box.innerHTML = `<div class="card"><div class="top"><h2 style="margin:0">Asistencia del equipo</h2><button class="link" id="adRef">↻ Actualizar</button></div>
+    <p class="muted" style="margin:4px 0">${esc(dirEmpTxt())} · ${fechaCortaE(r.fecha)}${r.fecha === r.hoy ? ` · ${trab} trabajando ahora` : ''}</p>
+    ${chipsFecha(r.fecha, 'data-adf')}
+    ${ord.length ? ord.map(x => { const [t, c] = est(x), j = x.jornada || {}; return `<div style="padding:10px 0;border-top:1px solid #eef2ef">
+      <div class="top"><b>${esc(x.nombre)}</b><span class="badge ${c}">${t}</span></div>
+      ${x.jornada ? `<div class="muted" style="font-size:13px;margin-top:2px">Entrada ${hm(j.entrada)}${j.sal_r1 ? ` · Receso ${hm(j.sal_r1)}–${hm(j.lle_r1)}` : ''}${j.sal_r2 ? ` · Receso ${hm(j.sal_r2)}–${hm(j.lle_r2)}` : ''} · Salida ${hm(j.salida)}${x.horas != null ? ` · <b>${String(x.horas).replace('.', ',')} h</b>` : ''}${j.pendientes && Object.keys(j.pendientes).length ? ' · por validar' : ''}</div>` : ''}</div>`; }).join('') : '<p class="muted">No hay empleados para mostrar.</p>'}</div>`;
+  box.querySelectorAll('[data-adf]').forEach(b => b.onclick = () => { fAsisDir = b.dataset.adf; cargarAsisDir(); });
+  const o = box.querySelector('[data-adf-otra]'); if (o) o.onchange = () => { if (o.value) { fAsisDir = o.value; cargarAsisDir(); } };
+  $('adRef').onclick = cargarAsisDir;
+}
+async function cargarMovDir() {
+  const box = $('movDir'); fMovDir = fMovDir || cfg.hoy;
+  let r; try { r = await rpc('dir_movimientos', { p_token: token, p_fecha: fMovDir }); } catch (e) { box.innerHTML = ''; return; }
+  const v = r.movs.filter(x => Number(x.valor) > 0), porTipo = {}; v.forEach(x => porTipo[x.tipo] = (porTipo[x.tipo] || 0) + Number(x.valor));
+  box.innerHTML = `<div class="card" style="margin-top:14px"><div class="top"><h2 style="margin:0">Movimientos de ${esc(dirEmpTxt())}</h2><button class="link" id="mdRef">↻ Actualizar</button></div>
+    ${chipsFecha(r.fecha, 'data-mdf')}
+    ${r.movs.length ? Object.entries(porTipo).sort((a, b) => b[1] - a[1]).map(([t, x]) => `<div class="tot"><span>${esc(t)}</span><span>${COP(x)}</span></div>`).join('') + `<div class="tot final"><span>Total (${v.length})</span><span>${COP(v.reduce((a, x) => a + Number(x.valor), 0))}</span></div>
+      <details style="margin-top:8px"><summary class="link">Ver los ${r.movs.length} movimientos</summary>${r.movs.map(x => `<div class="linea" style="font-size:14px"><span>${x.hora} · ${esc(x.tipo)}${x.caja ? ' · ' + esc(x.caja) : ''}<br><span class="muted" style="font-size:12px">${esc(x.reportante || '')}${x.recibe ? ' → ' + esc(x.recibe) : ''}${x.proveedor ? ' · ' + esc(x.proveedor) : ''}${x.nota ? ' · ' + esc(x.nota) : ''}</span></span><span>${COP(x.valor)}</span></div>`).join('')}</details>` : '<p class="muted">No hay movimientos ese día.</p>'}</div>`;
+  box.querySelectorAll('[data-mdf]').forEach(b => b.onclick = () => { fMovDir = b.dataset.mdf; cargarMovDir(); });
+  const o = box.querySelector('[data-mdf-otra]'); if (o) o.onchange = () => { if (o.value) { fMovDir = o.value; cargarMovDir(); } };
+  $('mdRef').onclick = cargarMovDir;
+}
+async function cargarDespDir() {
+  const box = $('despDir');
+  let r; try { r = await rpc('dir_nomina', { p_token: token }); } catch (e) { box.innerHTML = `<div class="card"><p class="error">${esc(msgError(e))}</p></div>`; return; }
+  const tot = k => r.empleados.reduce((a, x) => a + Number((x.detalle || {})[k] || 0), 0);
+  box.innerHTML = `<div class="card"><h2>Nómina de ${esc((r.empresas || []).join(', '))}</h2>
+    <p class="muted" style="margin:4px 0 8px">Mes en curso (${esc(mesTxt(r.mes))}), causado a la fecha. Toca un empleado para ver sus cuentas y registrar un pago o un adelanto.</p>
+    <div class="resumen"><div><span>Empleados activos</span><b>${r.empleados.length}</b></div><div><span>Devengado del mes</span><b>${COP(tot('devengado'))}</b></div><div><span>Descuadres</span><b>${COP(tot('descuadres'))}</b></div><div><span>Saldo por pagar</span><b>${COP(r.empleados.reduce((a, x) => a + Math.max(0, Number((x.detalle || {}).saldo || 0)), 0))}</b></div></div>
+    ${r.empleados.map((x, i) => { const d = x.detalle; return `<div style="padding:10px 0;border-top:1px solid #eef2ef">
+      <div data-dde="${i}" style="cursor:pointer"><div class="top"><b>${esc(x.nombre)}</b><b style="color:${d && d.saldo < 0 ? 'var(--rojo)' : 'inherit'}">${d ? (d.saldo < 0 ? 'Debe ' : 'Saldo ') + COP(Math.abs(d.saldo)) : '—'}</b></div>
+      <div class="muted" style="font-size:13px">${d ? `Devengado ${COP(d.devengado)} · Descuadres ${COP(d.descuadres)} · Disponible ${COP(Math.max(0, Number(x.disponible || 0) - Number(x.pendiente || 0)))}` : 'Sin cálculo del mes todavía (se actualiza cuando el administrador abre la nómina)'}</div></div>
+      <div data-ddet="${i}" class="hidden"></div></div>`; }).join('') || '<p class="muted">No hay empleados activos.</p>'}</div>`;
+  box.querySelectorAll('[data-dde]').forEach(el => el.onclick = () => {
+    const i = Number(el.dataset.dde), x = r.empleados[i], det = box.querySelector(`[data-ddet="${i}"]`);
+    if (!det.classList.contains('hidden')) { det.classList.add('hidden'); return; }
+    box.querySelectorAll('[data-ddet]').forEach(z => z.classList.add('hidden'));
+    const disp = Math.max(0, Number(x.disponible || 0) - Number(x.pendiente || 0));
+    det.innerHTML = (x.detalle ? cuentasHTML(x.detalle, 'Cuentas del mes') + (x.pendiente ? `<div class="linea"><span>Solicitudes de adelanto sin entregar</span><span>−${COP(x.pendiente)}</span></div>` : '') + `<div class="linea"><b>Disponible para pagar o adelantar</b><b>${COP(disp)}</b></div>` : '')
+      + (disp >= 1000 ? `<h3 style="margin:12px 0 4px">Registrar entrega de dinero</h3>
+      <div class="chips" data-dtipo><button class="chip on" data-v="adelanto">Adelanto</button><button class="chip" data-v="nomina">Pago de nómina</button></div>
+      <label>Valor</label><input data-dval inputmode="numeric" placeholder="$ 0">
+      <label>Medio</label><div class="chips" data-dmed>${['Efectivo', 'Nequi', 'Daviplata', 'Transferencia'].map((m, k) => `<button class="chip ${k ? '' : 'on'}" data-v="${m}">${m}</button>`).join('')}</div>
+      <label>Nota (opcional)</label><input data-dnota maxlength="200">
+      <p class="error" data-derr></p><button class="btn" data-dok>Registrar</button>` : '<p class="muted" style="margin-top:8px">No tiene saldo disponible para pagar o adelantar este mes.</p>');
+    det.classList.remove('hidden');
+    det.querySelectorAll('[data-dtipo] .chip, [data-dmed] .chip').forEach(c => c.onclick = () => { c.parentElement.querySelectorAll('.chip').forEach(z => z.classList.remove('on')); c.classList.add('on'); });
+    const val = det.querySelector('[data-dval]'); if (!val) return;
+    val.oninput = () => { const v = val.value.replace(/\D/g, '').slice(0, 10); val.value = v ? COP(v) : ''; };
+    det.querySelector('[data-dok]').onclick = async () => {
+      const v = Number(val.value.replace(/\D/g, '')), tipo = det.querySelector('[data-dtipo] .on').dataset.v, med = det.querySelector('[data-dmed] .on').dataset.v, err = det.querySelector('[data-derr]');
+      if (!v) { err.textContent = 'Escribe el valor.'; return; }
+      if (v > disp) { err.textContent = 'No puede superar lo disponible (' + COP(disp) + ').'; return; }
+      if (!confirm(`¿Confirmas que entregaste ${COP(v)} a ${x.nombre} como ${tipo === 'adelanto' ? 'adelanto' : 'pago de nómina'} (${med})?`)) return;
+      try { await rpc('dir_registrar_pago', { p_token: token, p_emp: x.id, p_tipo: tipo, p_valor: v, p_medio: med, p_nota: det.querySelector('[data-dnota]').value }); toast('Registrado en la nómina'); cargarDespDir(); }
+      catch (e) { err.textContent = msgError(e); }
+    };
+  });
+}
+
 
 // ---- Desprendible de nómina y solicitud de adelanto (solo mes en curso) ----
 const MESL_E = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -839,13 +938,14 @@ const mesTxt = ym => MESL_E[+ym.slice(5, 7) - 1] + ' de ' + ym.slice(0, 4);
 let despData = [];
 async function cargarDesp() {
   $('despVer').classList.add('hidden');
+  if (esDir()) { cargarDespDir(); $('despAdel').classList.add('hidden'); }
   try {
     despData = await rpc('desp_mis', { p_token: token });
     $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${esc(mesTxt(d.periodo))}</b><span class="muted">${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
       : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
-  cargarAdel();
+  if (!esDir()) cargarAdel();
 }
 function cuentasHTML(c, titulo) {
   if (!c) return '';
