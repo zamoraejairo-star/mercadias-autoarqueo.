@@ -14,7 +14,7 @@ async function webCargar() {
   if (!session) throw { code: "auth" };
   const { data, error } = await sbc.rpc("nom_admin_cargar");
   if (error) throw (/NO_AUTORIZADO/.test(error.message) ? { code: "auth" } : error);
-  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], docs: data.docs || {} };
+  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], descansos: data.descansos || [], docs: data.docs || {} };
 }
 function webGate(e) {
   const g = document.getElementById("webGate"); if (!g) return;
@@ -77,7 +77,7 @@ function nomPost() {
       const id = dayKey(e.id, d);
       if (S.days.some(x => x.id === id)) continue;
       if (WEB.marcas.some(m => m.empleado_id === e.id && m.fecha === d)) continue;
-      S.days.push({ id, empId: e.id, date: d, kind: "rest", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Sin marcas en el aplicativo · por confirmar en Asistencias", _virt: true, _sinMarca: true });
+      S.days.push({ id, empId: e.id, date: d, kind: "rest", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: (WEB.descansos || []).some(x => x.empleado_id === e.id && x.fecha === d) ? "El empleado declaró descanso · por confirmar en Asistencias" : "Sin marcas en el aplicativo · por confirmar en Asistencias", _virt: true, _sinMarca: true });
     }
   });
   WEB.adelantos.forEach(a => {

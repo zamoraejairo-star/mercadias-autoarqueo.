@@ -257,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223022123';
+  var V = '20261223022757';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223022123"></script>
+<script src="recargos.js?v=20261223022757"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -542,7 +542,7 @@ async function pintarIniDesc() {
   E.descPend = pend.length;
   let box = $('iniDesc');
   if (!box) { box = document.createElement('div'); box.id = 'iniDesc'; $('alertas').after(box); }
-  box.innerHTML = pend.length ? `<div class="alerta"><span>🛌 <b>${pend.length} día${pend.length > 1 ? 's' : ''} sin marcas por confirmar</b><br><span style="font-weight:400;font-size:13px">${[...new Set(pend.map(x => x.empleado))].slice(0, 4).map(esc).join(', ')}${new Set(pend.map(x => x.empleado)).size > 4 ? '…' : ''}. Confirma si descansó o registra su asistencia.</span></span><button class="btn peq" id="iniDescIr">Revisar</button></div>` : '';
+  box.innerHTML = pend.length ? `<div class="alerta"><span>🛌 <b>${pend.length} día${pend.length > 1 ? 's' : ''} sin marcas por confirmar</b><br><span style="font-weight:400;font-size:13px">${[...new Set(pend.map(x => x.empleado))].slice(0, 4).map(esc).join(', ')}${new Set(pend.map(x => x.empleado)).size > 4 ? '…' : ''}.${pend.some(x => x.declarado) ? ` ${pend.filter(x => x.declarado).length} declarado${pend.filter(x => x.declarado).length > 1 ? 's' : ''} por el empleado.` : ''} Confirma si descansó o registra su asistencia.</span></span><button class="btn peq" id="iniDescIr">Revisar</button></div>` : '';
   if ($('iniDescIr')) $('iniDescIr').onclick = () => { Object.assign(FA, { estado: 'descpend', rango: 'otro', desde: '2026-12-21', hasta: E.hoy, abierto: false }); guardarF('asis', FA); aplicarUIAsis(); irTab('asis'); };
 }
 function pintarIniArq() {
@@ -1388,10 +1388,12 @@ function diasSinMarca(rows, desde, hasta) {
   const horaB = new Date(Date.now() - 5 * 3600e3).getUTCHours(), out = [];
   const docs = ((NOMW && NOMW.docs) || {}).days || [];
   for (let d = desde < '2026-12-21' ? '2026-12-21' : desde; d <= hasta; d = sumar(d, 1)) {
-    if (d > E.hoy || (d === E.hoy && horaB < 21)) continue;
+    if (d > E.hoy) continue;
     E.empleados.filter(e => e.activo && ((e.modulos || {}).asis || 'editar') === 'editar' && (e.creado || '').slice(0, 10) <= d).forEach(e => {
       if (rows.some(r => r.empleado_id === e.id && r.fecha === d)) return;
-      out.push({ fecha: d, empleado: e.nombre, empleado_id: e.id, empresas: e.empresas, doc: docs.find(x => x.id === e.id + '_' + d) || null });
+      const decl = ((NOMW && NOMW.descansos) || []).find(x => x.empleado_id === e.id && x.fecha === d) || null;
+      if (d === E.hoy && horaB < 21 && !decl) return;
+      out.push({ fecha: d, empleado: e.nombre, empleado_id: e.id, empresas: e.empresas, doc: docs.find(x => x.id === e.id + '_' + d) || null, declarado: decl ? decl.declarado_en : null });
     });
   }
   return out;
@@ -1457,7 +1459,7 @@ function pintarAsis() {
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
   $('asisContenido').innerHTML = (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${[...(verRegistros ? rows : []), ...filasDesc.map(x => ({ ...x, _desc: true }))].sort((a, b) => FA.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : FA.orden === 'empleado' ? (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha) : FA.orden === 'horas' ? (b._desc ? -1 : 0) : b.fecha.localeCompare(a.fecha) || (a._desc ? 1 : -1)).map(r => r._desc
-      ? `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b></td><td colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
+      ? `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b></td><td colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : (r.declarado ? `<span class="badge">😴 Declaró descanso · ${hora(r.declarado)}</span> ` : '') + '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
         <td style="white-space:nowrap">${r.doc ? '' : `<button class="btn peq" data-desc-ok="${r.empleado_id}|${r.fecha}">Confirmar descanso</button> <button class="btn peq sec" data-desc-asis="${r.empleado_id}|${r.fecha}">Registrar asistencia</button>`}</td></tr>`
       : `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
       ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${k === 'salida' && r.salida_auto ? '<div style="font-size:11px;color:var(--ambar)">completada por el sistema</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>

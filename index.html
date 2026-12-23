@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223022123';
+  var V = '20261223022757';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -345,6 +345,7 @@ const ERRORES = {
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
   SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
+  YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
   CONTEO_AUTOMATICO: 'El administrador dejó esta caja con conteo automático este día: no necesitas hacer el arqueo.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
   RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
@@ -862,7 +863,21 @@ function pintarAsis() {
   $('asisAcciones').innerHTML = sig.length ? sig.map((k, i) => `<button class="btn ${i === 0 && sig.length > 1 ? 'sec' : ''} ${k === 'entrada' || k === 'salida' ? 'grande' : ''}" style="margin-top:8px" data-ev="${k}">${EVENTOS.find(e => e[0] === k)[1]}</button>`).join('')
     : '<div class="resumen" style="text-align:center"><b>Jornada terminada ✓</b></div>';
   if (sig.length === 2) $('asisAcciones').insertAdjacentHTML('beforeend', '<div class="muted centro" style="margin-top:8px">Los recesos son opcionales.</div>');
+  // Declaración expresa de descanso (solo si hoy no ha marcado nada)
+  if (!j && puede('asis')) {
+    const tarde = (asis.hora_local || '00:00') >= '12:00';
+    if (asis.descanso) $('asisAcciones').insertAdjacentHTML('afterbegin', `<div class="resumen" style="text-align:center;margin-bottom:6px"><b>Hoy descansas ✓</b><div class="muted" style="font-size:13px">Lo declaraste a las ${hora(asis.descanso)} · Si vienes a trabajar, marca tu entrada y se quita.</div><button class="link" id="bDescNo" style="margin-top:4px">Deshacer</button></div>`);
+    else $('asisAcciones').insertAdjacentHTML('beforeend', `<button class="btn sec" style="margin-top:14px" id="bDesc">${tarde ? '😴 Hoy descansé' : '😴 Hoy descanso'}</button>`);
+  }
   if (!puede('asis')) { $('asisAcciones').innerHTML = ''; $('asisEmpresa').classList.add('hidden'); }
+  if ($('bDesc')) $('bDesc').onclick = async () => {
+    const tarde = (asis.hora_local || '00:00') >= '12:00';
+    if (!confirm(tarde ? '¿Confirmas que hoy descansaste y no trabajaste?' : '¿Confirmas que hoy descansas y no vas a trabajar?')) return;
+    try { await rpc('asis_descanso', { p_token: token, p_declarar: true }); toast('Descanso registrado'); cargarAsis(); } catch (e) { $('asisErr').textContent = msgError(e); }
+  };
+  if ($('bDescNo')) $('bDescNo').onclick = async () => {
+    try { await rpc('asis_descanso', { p_token: token, p_declarar: false }); toast('Descanso quitado'); cargarAsis(); } catch (e) { $('asisErr').textContent = msgError(e); }
+  };
   $('asisAcciones').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => marcar(b.dataset.ev, b));
   $('asisOtraBox').classList.toggle('hidden', !sig.length || !puede('asis'));
   const pend = (j && j.pendientes) || {};
@@ -1038,6 +1053,8 @@ async function cargarMisArqueos() {
   try { misArq = await rpc('arq_mis', { p_token: token }); pintarMisArqueos(); pintarSeleccion(); } catch (e) { /* silencioso */ }
 }
 // Fecha y caja en listas desplegables
+// El arqueo solo se sugiere cuando ya lleva al menos 6 horas de turno (o ya marcó salida)
+const turnoListo = () => { const j = asis && asis.jornada; return !!(j && j.entrada && j.fecha === cfg.hoy && (j.salida || minutos(j) >= 360)); };
 function pintarSelectores() {
   const multi = new Set(cajasHoy.map(c => c.empresa_id)).size > 1;
   const fechas = [cfg.hoy, ...new Set(misArq.map(r => r.fecha).filter(f => f !== cfg.hoy))].sort().reverse();
@@ -1067,7 +1084,7 @@ function pintarSeleccion() {
       if (mio) $('aqVer').onclick = () => abrirDetalleArq(mio);
       return;
     }
-    box.innerHTML = `${c.probable ? `<p class="muted" style="margin:0 0 8px">Responsable probable: ${c.probable.id === cfg.id ? '<b>tú</b>' : esc(c.probable.nombre)}</p>` : ''}<button class="btn" id="aqHacer">Hacer arqueo de ${esc(c.nombre)}</button>`;
+    box.innerHTML = `${c.probable && (c.probable.id !== cfg.id || turnoListo()) ? `<p class="muted" style="margin:0 0 8px">Responsable probable: ${c.probable.id === cfg.id ? '<b>tú</b>' : esc(c.probable.nombre)}</p>` : ''}<button class="btn" id="aqHacer">Hacer arqueo de ${esc(c.nombre)}</button>`;
     if (!puede('arq')) { $('aqHacer').outerHTML = '<p class="muted">Pendiente de arqueo. Lo registra el administrador.</p>'; return; }
     $('aqHacer').onclick = () => { $('cierreCaja').textContent = c.nombre; $('bCierreOk').onclick = () => { $('ovCierre').classList.add('hidden'); abrirArqueo(c); }; $('ovCierre').classList.remove('hidden'); };
     return;
@@ -1081,9 +1098,10 @@ $('aqCaja').onchange = pintarSeleccion;
 async function cargarCajas() {
   $('arqForm').classList.add('hidden'); $('arqLista').classList.remove('hidden'); $('arqMisCard').classList.remove('hidden');
   try {
-    [cajasHoy, misArq] = await Promise.all([rpc('arq_cajas', { p_token: token }), rpc('arq_mis', { p_token: token })]);
+    let est; [cajasHoy, misArq, est] = await Promise.all([rpc('arq_cajas', { p_token: token }), rpc('arq_mis', { p_token: token }), rpc('asis_estado', { p_token: token }).catch(() => null)]);
+    if (est) asis = est;
     pintarSelectores();
-    if (!$('aqCaja').value) { const pend = cajasHoy.filter(c => !c.hecho); const pref = pend.find(c => c.probable && c.probable.id === cfg.id) || (pend.length === 1 ? pend[0] : null); if (pref && $('aqFecha').value === cfg.hoy) $('aqCaja').value = claveCaja(pref.empresa_id, pref.usuario_id); }
+    if (!$('aqCaja').value && turnoListo()) { const pend = cajasHoy.filter(c => !c.hecho); const pref = pend.find(c => c.probable && c.probable.id === cfg.id) || (pend.length === 1 ? pend[0] : null); if (pref && $('aqFecha').value === cfg.hoy) $('aqCaja').value = claveCaja(pref.empresa_id, pref.usuario_id); }
     pintarSeleccion(); pintarMisArqueos();
   } catch (e) { if (token) $('cajas').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
 }
