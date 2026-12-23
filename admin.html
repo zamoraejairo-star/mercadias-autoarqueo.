@@ -130,7 +130,8 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <button class="chip on" data-tab="hist">Movimientos</button>
     <button class="chip" data-tab="val">Por validar <span class="num hidden" id="numVal"></span></button>
     <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
-    <button class="btn peq" id="bCrearMov" style="margin-left:auto">＋ Registrar a nombre de empleado</button>
+    <button class="btn peq sec" id="bTextoMov" style="margin-left:auto">📝 Registrar por texto</button>
+    <button class="btn peq" id="bCrearMov">＋ Registrar a nombre de empleado</button>
   </div>
 
   <!-- HOY -->
@@ -241,7 +242,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222112631';
+  var V = '20261222222401';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -271,7 +272,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222112631"></script>
+<script src="recargos.js?v=20261222222401"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -813,6 +814,119 @@ function editarMov(r, recargar) {
   };
 }
 
+// ---- Registrar movimientos escribiéndolos en texto (uno por línea) ----
+const normT = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+function buscarPersona(txt, excluir) {
+  const t = ' ' + normT(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' ';
+  let mejor = null, empate = false;
+  E.empleados.filter(e => e.activo !== false && e.id !== excluir).forEach(e => {
+    const partes = normT(e.nombre).split(' ').filter(p => p.length > 2);
+    const pts = partes.filter(p => t.includes(' ' + p + ' ')).length;
+    if (!pts) return;
+    const sc = pts * 10 + (t.includes(' ' + partes[0] + ' ') ? 5 : 0);
+    if (!mejor || sc > mejor.sc) { mejor = { e, sc }; empate = false; } else if (sc === mejor.sc) empate = true;
+  });
+  return mejor && !empate ? mejor.e : null;
+}
+function leerLineaMov(linea) {
+  const L = linea.trim(), n = normT(L), r = { linea: L, err: [] };
+  const corta = rx => { const m = L.match(rx); return m ? m[m.length - 1].trim() : ''; };
+  // nota
+  r.nota = corta(/(?:nota|comentario|obs(?:ervaci[oó]n)?)\s*[:\-]?\s*(.+)$/i);
+  const sinNota = r.nota ? L.slice(0, L.search(/(?:nota|comentario|obs(?:ervaci[oó]n)?)\s*[:\-]?\s*/i)) : L;
+  // fecha
+  const mf = sinNota.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
+  const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const mm = normT(sinNota).match(/\b(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?(?:\s*(?:de\s+)?(\d{4}))?/) || null;
+  const mm2 = !mm && normT(sinNota).match(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?\s+(\d{1,2})\b/);
+  if (/\banteayer\b|\bantier\b/i.test(normT(sinNota))) r.fecha = sumar(E.hoy, -2);
+  else if (mm) r.fecha = `${mm[3] || E.hoy.slice(0, 4)}-${String(MESES.indexOf(mm[2]) + 1).padStart(2, '0')}-${mm[1].padStart(2, '0')}`;
+  else if (mm2) r.fecha = `${E.hoy.slice(0, 4)}-${String(MESES.indexOf(mm2[1]) + 1).padStart(2, '0')}-${mm2[2].padStart(2, '0')}`;
+  else if (/\bayer\b/i.test(sinNota)) r.fecha = sumar(E.hoy, -1);
+  else if (mf) { const y = mf[3] ? (mf[3].length === 2 ? '20' + mf[3] : mf[3]) : E.hoy.slice(0, 4); r.fecha = `${y}-${mf[2].padStart(2, '0')}-${mf[1].padStart(2, '0')}`; }
+  else r.fecha = E.hoy;
+  // valor
+  const sinFecha = sinNota.replace(mf ? mf[0] : '\u0000', ' ').replace(/\b\d{1,2}\s*(?:de\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?(?:\s*(?:de\s+)?\d{4})?/i, ' ').replace(/\b(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?\s+\d{1,2}\b/i, ' ');
+  const mv = sinFecha.match(/\$\s*([\d.,]+)\s*(k|mil)?|\b(\d{1,3}(?:[.,]\d{3})+|\d{4,})\b\s*(k|mil)?|\b(\d+)\s*(k|mil)\b/i);
+  if (mv) { const num = Number((mv[1] || mv[3] || mv[5]).replace(/[.,]/g, '')); r.valor = (mv[2] || mv[4] || mv[6]) ? num * 1000 : num; }
+  // usuario (caja)
+  const mu = sinNota.match(/\b(?:usuario|caja|pos)\s*(?:n[°ºo.]?\s*)?([a-z0-9]+)/i);
+  if (mu) {
+    const tok = normT(mu[1]), cand = E.usuarios_pos.filter(u => u.activo !== false && (normT(u.nombre) === tok || normT(u.nombre) === tok.padStart(2, '0') || normT(u.nombre).replace(/^0+/, '') === tok.replace(/^0+/, '')));
+    if (cand.length === 1) r.usuario = cand[0]; else r.err.push(cand.length ? 'Usuario ' + mu[1] + ' existe en varias empresas' : 'No encontré el usuario ' + mu[1]);
+  }
+  // tipo
+  const sin = { 'adelanto': 'adelanto nomina', 'anticipo': 'adelanto nomina', 'factura': 'factura / proveedor', 'proveedor': 'factura / proveedor', 'nequi': 'nequi', 'transferencia': 'bancolombia' };
+  const tipos = [...E.tipos].filter(t => t.activo !== false).sort((a, b) => b.nombre.length - a.nombre.length);
+  r.tipo = tipos.find(t => n.includes(normT(t.nombre))) || null;
+  if (!r.tipo) { const k = Object.keys(sin).find(k => n.includes(k)); if (k) r.tipo = tipos.find(t => normT(t.nombre) === sin[k]) || null; }
+  if (!r.tipo) r.err.push('No reconocí el tipo de movimiento');
+  // receptor
+  const recTxt = corta(/(?:recibe|recibi[oó]|recibido por|entregado a|se le entreg[oó] a|para)\s+([^\-\$,]+?)(?=\s+(?:usuario|caja|pos|nota|comentario|proveedor)\b|[\-\$,]|$)/i);
+  // proveedor
+  r.provTxt = corta(/(?:proveedor|empresa que cobra|cobra|factura de)\s*[:\-]?\s*([^\-\$,]+?)(?=\s+(?:usuario|caja|pos|nota|comentario|recibe)\b|[\-\$,]|$)/i);
+  // empleado: primer tramo antes de " - "; si no, toda la línea sin el receptor
+  const tramo1 = sinNota.split(/\s[-–—]\s/)[0];
+  r.emp = buscarPersona(tramo1) || buscarPersona(recTxt ? sinNota.replace(recTxt, ' ') : sinNota);
+  if (!r.emp) r.err.push('No reconocí el empleado');
+  if (r.tipo && (r.tipo.pide === 'receptor' || r.tipo.pide === 'empleado')) {
+    r.rec = recTxt ? buscarPersona(recTxt, null) : null;
+    if (!r.rec) r.err.push(recTxt ? 'No encontré a quien recibe: ' + recTxt : 'Falta quién recibe ("Recibe Nombre")');
+  }
+  if (r.tipo && r.tipo.pide === 'proveedor') {
+    const pvs = (E.proveedores || []).filter(p => !r.usuario || !p.empresa_id || p.empresa_id === r.usuario.empresa_id), pt = normT(r.provTxt);
+    const parc = pt ? pvs.filter(p => normT(p.nombre).includes(pt) || pt.includes(normT(p.nombre))) : [];
+    const pv = pt && (pvs.find(p => normT(p.nombre) === pt) || (parc.length === 1 ? parc[0] : null));
+    if (pv) r.prov = pv; else if (r.provTxt) r.provNuevo = r.provTxt; else r.err.push('Falta la empresa que cobra ("Proveedor Nombre")');
+  }
+  // empresa
+  r.empresa = r.usuario ? r.usuario.empresa_id : (r.emp && r.emp.empresas && r.emp.empresas.length === 1 ? r.emp.empresas[0] : null);
+  const hayPos = r.empresa && E.usuarios_pos.some(u => u.empresa_id === r.empresa && u.activo !== false);
+  if (!r.empresa) r.err.push('Falta el usuario (caja)');
+  else if (r.tipo && r.tipo.pide_usuario !== false && hayPos && !r.usuario) r.err.push('Falta el usuario (caja)');
+  if (r.tipo && r.tipo.pide_valor !== false) { if (!r.valor) r.err.push('Falta el valor'); else if (r.valor < 1000) r.err.push('El valor mínimo es $1.000'); }
+  if (r.tipo && r.tipo.comentario === 'obligatorio' && !r.nota) r.err.push('Este tipo pide comentario ("Nota: ...")');
+  if (r.fecha > E.hoy) r.err.push('La fecha no puede ser futura');
+  return r;
+}
+function textoMov() {
+  abrirModal(`<h2>Registrar movimientos por texto</h2>
+    <p class="muted">Escribe o pega un movimiento por línea. Ejemplos:<br>
+      <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code><br>
+      <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
+      <code>Jair - Usuario 02 - Factura $180.000 Proveedor Bimbo - ayer</code><br>
+      Puedes poner la fecha (<i>ayer</i> o <i>20/12</i>); si no, queda con la de hoy. Quedan registrados a nombre del empleado y válidos de una vez.</p>
+    <textarea id="tmTexto" rows="7" style="width:100%;font:inherit;padding:10px;border:1.5px solid var(--borde);border-radius:10px" placeholder="Empleado - Usuario XX - Tipo $valor Recibe Nombre"></textarea>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="tmRevisar">Revisar</button></div>
+    <div id="tmPrev"></div>`, true);
+  let filas = [];
+  $('tmRevisar').onclick = () => {
+    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(leerLineaMov);
+    if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
+    const ok = filas.filter(f => !f.err.length);
+    const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
+    $('tmPrev').innerHTML = `<h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
+      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}</td><td>${esc(f.emp ? f.emp.nombre : '—')}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
+        <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${esc(f.rec ? f.rec.nombre : f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + ' (nuevo)' : '')}</td><td>${esc(f.nota || '')}</td></tr>
+        ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
+      ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: corrígelas en el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    if ($('tmCrear')) $('tmCrear').onclick = async () => {
+      $('tmCrear').disabled = true; let hechos = 0; const fallos = [];
+      for (const f of ok) {
+        try {
+          await rpc('mov_admin_crear', { p_empleado: f.emp.id, p_empresa: f.empresa, p_usuario_pos: f.usuario ? f.usuario.id : null, p_tipo: f.tipo.id,
+            p_valor: f.tipo.pide_valor === false ? null : f.valor, p_receptor: f.rec ? f.rec.id : null, p_proveedor: f.prov ? f.prov.id : null, p_foto: null,
+            p_fecha: f.fecha, p_nota: f.nota || null, p_proveedor_nuevo: f.provNuevo || null });
+          hechos++;
+        } catch (e) { fallos.push(f.linea + ' → ' + e.message); }
+      }
+      toast(`${hechos} movimiento${hechos === 1 ? '' : 's'} creado${hechos === 1 ? '' : 's'}`);
+      if (fallos.length) { $('tmPrev').innerHTML = `<p class="error">No se pudieron crear:<br>${fallos.map(esc).join('<br>')}</p>`; } else cerrarModal();
+      recargarTab();
+    };
+  };
+}
+$('bTextoMov').onclick = textoMov;
 // Convierte un <select> en botones (chips); el select queda oculto y sigue guardando el valor
 function chipsDeSelect(id) {
   const sel = $(id); if (!sel || sel._chips) return;
