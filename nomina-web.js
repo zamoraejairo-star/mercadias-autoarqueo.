@@ -14,7 +14,7 @@ async function webCargar() {
   if (!session) throw { code: "auth" };
   const { data, error } = await sbc.rpc("nom_admin_cargar");
   if (error) throw (/NO_AUTORIZADO/.test(error.message) ? { code: "auth" } : error);
-  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], descansos: data.descansos || [], desp_meses: data.desp_meses || [], docs: data.docs || {} };
+  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], descansos: data.descansos || [], descuadres: data.descuadres || [], desp_meses: data.desp_meses || [], docs: data.docs || {} };
 }
 function webGate(e) {
   const g = document.getElementById("webGate"); if (!g) return;
@@ -51,6 +51,14 @@ async function webRecargar() {
 const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7 });
 function nomPost() {
   S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
+  // Descuadres de los arqueos del aplicativo: suma de valores absolutos por empleado y mes (1.ª y 2.ª quincena).
+  // Si registras a mano los descuadres de un mes en la nómina, ese valor manda.
+  S.cuadres = (S.cuadres || []).filter(c => !c._virt);
+  const cuW = {};
+  (WEB.descuadres || []).forEach(d => { const k = d.empleado_id + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: d.empleado_id, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
+    if (+d.fecha.slice(8, 10) <= 15) x.q1 += +d.valor; else x.q2 += +d.valor; x.n++; });
+  Object.entries(cuW).forEach(([k, x]) => { if (S.cuadres.some(c => c.id === k)) return;
+    S.cuadres.push({ id: k, empId: x.empId, ym: x.ym, amount: x.q1 + x.q2, q1: x.q1, q2: x.q2, n: x.n, at: new Date().toISOString(), _virt: true, _web: true }); });
   S.days.forEach(d => { delete d._calc; });
   const ids = new Set(S.employees.map(e => e.id));
   S.employees.forEach(e => {
@@ -104,10 +112,10 @@ async function nomSyncInt() {
         desp.push({ empleado_id: e.id, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
           neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null } });
       });
-      // Disponible para adelanto: neto causado a hoy del mes en curso menos lo ya pagado de nómina en el mes
+      // Disponible para adelanto (mes en curso)
       if (!e.retiredOn && activeIn(e, ymHoy)) {
-        const m = monthCalc(e, ymHoy, hoyS), pag = sum(S.pays.filter(p => p.empId === e.id && p.kind === "nomina" && p.period === ymHoy && !p.liqId), "amount");
-        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(m.neto - pag)) });
+        // Saldo a cobrar del mes a hoy: devengado − descuentos − adelantos − descuadres − pagos de nómina
+        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(saldoInfo(e, ymHoy).saldo)) });
       }
     });
     if (desp.length) await sbc.rpc("nom_admin_desp_guardar", { p: desp });

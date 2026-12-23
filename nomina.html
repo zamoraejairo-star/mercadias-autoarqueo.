@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223030531"></script>
-<script src="nomina-web.js?v=20261223030531"></script>
+<script src="recargos.js?v=20261223030847"></script>
+<script src="nomina-web.js?v=20261223030847"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -833,7 +833,7 @@ function monthCalc(e, ym, endOverride) {
     if (!e.pensionado) lines.push({ g: "ded", label: "Pensión " + c.pPension + "%", detail: dt, amt: Math.round(bs * c.pPension / 100) });
   }
   const cu = hasCu(e) ? cuadreSum(e, ym) : { amt: 0, days: 0 };
-  if (cu.amt > 0) lines.push({ g: "ded", label: "Descuadres del mes", detail: cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : ""), amt: cu.amt });
+  if (cu.amt > 0) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con descuadre (suma de valores absolutos)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : ""), amt: cu.amt });
   adj.filter(a => a.type === "descuento").forEach(a => lines.push({ g: "ded", label: a.note || "Descuento autorizado", detail: "", amt: a.amount, adjId: a.id }));
   const advs = advOf(e, p => p.concept === "salario" && p.period === ym);
   advs.slice().sort((x, y) => (x.date || "").localeCompare(y.date || "") || (x.at || "").localeCompare(y.at || "")).forEach(p => lines.push({ g: "ded", label: "Adelanto de salario", detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id, date: p.date }));
@@ -2405,7 +2405,7 @@ function sheetNovGen(empId) {
   });
 }
 /* ---------- descuadres de caja: un acumulado por empleado y mes (se reemplaza, no se suma) ---------- */
-const hasCu = e => e.cuadre !== false && !!mod(e).cu;
+const hasCu = e => e.cuadre !== false && (!!mod(e).cu || (S.cuadres || []).some(c => c._web && c.empId === e.id)); /* los descuadres de arqueos del aplicativo se descuentan a quien sea responsable */
 const cuKey = (id, ym) => id + "_" + ym;
 const cuMonth = (id, ym) => S.cuadres.find(c => c.id === cuKey(id, ym));
 const liqClosed = (id, ym) => S.liqs.some(l => l.empId === id && l.type === "mensual" && l.period === ym);
