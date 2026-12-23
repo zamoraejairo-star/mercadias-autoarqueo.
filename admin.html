@@ -228,6 +228,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
       <div class="filtros">
         <div><label for="ajWa">Tu WhatsApp</label><input id="ajWa" inputmode="tel" placeholder="Ej.: 3001234567"></div>
         <div id="ajMovs" style="display:contents"></div>
+        <div id="ajRec" style="display:contents"></div>
         <div><label for="ajAsis">Grupo de Telegram de asistencia (enlace)</label><input id="ajAsis" placeholder="https://t.me/..."></div>
         <div><label for="ajArq">Grupo de Telegram de arqueos (enlace)</label><input id="ajArq" placeholder="https://t.me/..."></div>
         <div><button class="btn" id="ajGuardar">Guardar</button></div>
@@ -255,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223002028';
+  var V = '20261223002353';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -285,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223002028"></script>
+<script src="recargos.js?v=20261223002353"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1028,7 +1029,7 @@ function textoMov(defs) {
   abrirModal(`<h2>Registrar movimientos por texto</h2>
     ${defs ? `<div class="alerta" style="margin-top:6px"><span>Fecha: <b>${fechaCorta(defs.fecha)}</b>${cajaDef ? ` · Caja: <b>${esc(cajaDef.nombre)}</b>` : ''}<br><span style="font-weight:400;font-size:13px">Las líneas sin fecha${cajaDef ? ' o sin caja' : ''} toman ${cajaDef ? 'estos datos' : 'esta fecha'}.</span></span></div>` : ''}
     <p class="muted">Escribe o pega un movimiento por línea. Ejemplos:<br>
-      <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code> (si no dice quién recibe, lo eliges al revisar)<br>
+      <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code> (si no dice quién recibe, se pone el de la empresa por defecto)<br>
       <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
       <code>Jair - Usuario 02 - Factura $180.000 Proveedor Bimbo - ayer</code><br>
       Puedes poner la fecha (<i>ayer</i> o <i>20/12</i>); si no, queda con la de hoy. Quedan registrados a nombre del empleado y válidos de una vez.</p>
@@ -1040,8 +1041,8 @@ function textoMov(defs) {
     filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => leerLineaMov(l, defs));
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
     // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
-    let def = null; try { def = E.empleados.find(e => e.id === localStorage.getItem('adm-rec-def') && e.activo !== false) || null; } catch (e) { }
-    if (def) filas.forEach(f => { if (f.recFalta && !f.rec) ponerRec(f, def, true); });
+    const aj = E.ajustes || {};
+    filas.forEach(f => { if (!f.recFalta || f.rec) return; const def = f.empresa && E.empleados.find(e => e.id === aj['rec_def:' + f.empresa] && e.activo !== false); if (def) ponerRec(f, def, true); });
     pintarPrev();
   };
   const ponerRec = (f, e, porDef) => { f.rec = e; f.recAprox = false; f.recDef = !!porDef; f.err = f.err.filter(m => !/^Recibe: elige/.test(m)); };
@@ -1059,7 +1060,7 @@ function textoMov(defs) {
   const pintarPrev = () => {
     const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta);
     const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
-    $('tmPrev').innerHTML = `${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Elige quién recibe en todas esas líneas (queda como opción por defecto la próxima vez) o cámbialo línea por línea.</span></span>
+    $('tmPrev').innerHTML = `${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Se pone quién recibe por defecto según la empresa (se cambia en Configuración → Contacto y grupos). Puedes cambiarlo para todas aquí o línea por línea.</span></span>
         <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
       ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
@@ -1069,7 +1070,6 @@ function textoMov(defs) {
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
     if ($('tmRecDef')) $('tmRecDef').onchange = () => {
       const e = E.empleados.find(x => x.id === $('tmRecDef').value); if (!e) return;
-      try { localStorage.setItem('adm-rec-def', e.id); } catch (x) { }
       faltanRec.forEach(f => ponerRec(f, e, true)); pintarPrev();
     };
     $('tmPrev').querySelectorAll('[data-pers]').forEach(sel => sel.onchange = () => {
@@ -1893,6 +1893,7 @@ function fila(nombre, sub, activo, ent, id) {
 function pintarAjustes() {
   const a = E.ajustes || {};
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
+  $('ajRec').innerHTML = E.empresas.map(e => `<div><label for="ajRec_${e.id}">Quién recibe las recogidas importadas sin receptor · ${esc(e.nombre)}</label><select id="ajRec_${e.id}" data-ajrec="${e.id}"><option value="">— Nadie por defecto —</option>${E.empleados.filter(x => x.activo !== false).map(x => `<option value="${x.id}" ${a['rec_def:' + e.id] === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`).join('');
   $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';
 }
 $('ajGuardar').onclick = async () => {
@@ -1902,6 +1903,7 @@ $('ajGuardar').onclick = async () => {
   if (ins.some(i => url(i.value) && !/^https:\/\//.test(url(i.value)))) { toast('Los enlaces de los grupos deben empezar por https://'); return; }
   const p = { wa_admin: wa.length === 10 ? '57' + wa : wa, tg_grupo_asis: url($('ajAsis').value), tg_grupo_arq: url($('ajArq').value) };
   document.querySelectorAll('[data-ajmov]').forEach(i => p['wa_grupo_mov:' + i.dataset.ajmov] = url(i.value));
+  document.querySelectorAll('[data-ajrec]').forEach(i => p['rec_def:' + i.dataset.ajrec] = i.value);
   try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p }); pintarAjustes(); toast('Guardado'); }
   catch (e) { toast(e.message); }
 };
