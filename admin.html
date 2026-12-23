@@ -124,6 +124,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniMovs"></div>
     <div class="card" id="iniNom"><h2>Nómina</h2><p class="muted">Cargando…</p></div>
   </div>
   <div class="subtabs hidden" id="subMov">
@@ -253,7 +254,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223001237';
+  var V = '20261223001401';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -283,7 +284,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223001237"></script>
+<script src="recargos.js?v=20261223001401"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -438,7 +439,19 @@ const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_vent
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs();
+}
+async function pintarIniMovs() {
+  let dias = [];
+  try { dias = await rpc('arq_admin_sin_movs', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { }
+  const n = dias.reduce((a, d) => a + d.cajas.length, 0);
+  $('iniMovs').classList.toggle('hidden', !n);
+  if (!n) return;
+  $('iniMovs').innerHTML = `<h2>Días sin movimientos <span class="muted">${n} caja${n > 1 ? 's' : ''}-día</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Estas cajas no tienen ningún movimiento registrado ese día. Pega el texto con los movimientos para importarlos (o márcalas "Sin venta" en el arqueo).</p>
+    <div style="max-height:260px;overflow:auto">${dias.map((d, i) => `<div style="padding:6px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;min-width:120px">${fechaCorta(d.fecha)}</b>
+      <span class="muted" style="font-size:13px;flex:1">${d.cajas.map(c => esc(c.caja)).join(', ')}</span><button class="btn peq sec" data-movdia="${i}">📝 Pegar movimientos</button></div>`).join('')}</div>`;
+  $('iniMovs').querySelectorAll('[data-movdia]').forEach(b => b.onclick = () => { const d = dias[Number(b.dataset.movdia)]; textoMov({ fecha: d.fecha, alTerminar: cargarInicio }); });
 }
 async function pintarIniDesc() {
   let pend = [];
@@ -536,6 +549,7 @@ async function abrirArqRapido(ref) {
       ${dest && !baseInput ? `<div class="muted" style="font-size:12px;text-align:right">Sale del conteo del ${fechaCorta(dest)} · tócala para ir a ese conteo</div>` : ''}
       <div class="top"><span>Movimientos del día</span><b>${COP(movs)}</b></div>
     </div>
+ ${!movs && !(a && a.sin_venta) ? `<div class="alerta" style="margin-top:10px"><span>Esta caja no tiene movimientos registrados este día.<br><span style="font-weight:400;font-size:13px">Si los tienes en texto, impórtalos antes de cerrar el arqueo.</span></span><button class="btn peq" id="arImportar">📝 Pegar movimientos</button></div>` : ''}
     <label for="arVenta">Venta del día</label><input id="arVenta" inputmode="numeric" placeholder="$ 0" value="${a && a.venta_registrada !== false && !a.sin_venta ? COP(a.venta_total) : ''}">
     <div class="chips" id="arModo" style="margin-top:12px"><button type="button" class="chip" data-modo="den">Conteo por billetes y monedas</button><button type="button" class="chip" data-modo="total">Solo el total contado</button></div>
     <div id="arGDen">${filasConteoHTML(a ? a.conteo || {} : {}, a ? a.conteo_retiro || {} : {})}</div>
@@ -562,6 +576,7 @@ async function abrirArqRapido(ref) {
   m.querySelectorAll('[data-k]').forEach(i => i.oninput = res); pintarModo(); res();
   setTimeout(() => { const f = $('arVenta').value ? m.querySelector('[data-k]') : $('arVenta'); f && f.focus(); }, 50);
   if ($('arOrigen')) $('arOrigen').onclick = () => irOrigenBase(c, fecha);
+  if ($('arImportar')) $('arImportar').onclick = () => { const colaAntes = cola; textoMov({ fecha, usuario_id: c.usuario_id, alTerminar: () => { cola = colaAntes; abrirArqRapido(ref); } }); };
   if ($('arAnt')) $('arAnt').onclick = () => { cola.i = Math.max(0, cola.i - 1); abrirCola(cola.i); };
   if ($('arSaltar')) $('arSaltar').onclick = () => siguienteCola(false);
   $('arCancelar').onclick = () => { cola = null; cerrarModal(); };
@@ -866,7 +881,7 @@ function buscarPersona(txt, excluir) {
   });
   return mejor && !empate ? mejor.e : null;
 }
-function leerLineaMov(linea) {
+function leerLineaMov(linea, defs) {
   const L = linea.trim(), n = normT(L), r = { linea: L, err: [] };
   const corta = rx => { const m = L.match(rx); return m ? m[m.length - 1].trim() : ''; };
   // nota
@@ -882,7 +897,7 @@ function leerLineaMov(linea) {
   else if (mm2) r.fecha = `${E.hoy.slice(0, 4)}-${String(MESES.indexOf(mm2[1]) + 1).padStart(2, '0')}-${mm2[2].padStart(2, '0')}`;
   else if (/\bayer\b/i.test(L)) r.fecha = sumar(E.hoy, -1);
   else if (mf) { const y = mf[3] ? (mf[3].length === 2 ? '20' + mf[3] : mf[3]) : E.hoy.slice(0, 4); r.fecha = `${y}-${mf[2].padStart(2, '0')}-${mf[1].padStart(2, '0')}`; }
-  else r.fecha = E.hoy;
+  else r.fecha = (defs && defs.fecha) || E.hoy;
   if (r.nota) r.nota = r.nota.replace(mf ? mf[0] : '\u0000', '').replace(/\b(?:el\s+)?(?:anteayer|antier|ayer|hoy)\b/gi, '').replace(/\b(?:el\s+)?\d{1,2}\s*(?:de\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?(?:\s*(?:de\s+)?\d{4})?/i, '').replace(/[\s\-–—,]+$/, '').trim();
   // valor
   const sinFecha = sinNota.replace(mf ? mf[0] : '\u0000', ' ').replace(/\b\d{1,2}\s*(?:de\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?(?:\s*(?:de\s+)?\d{4})?/i, ' ').replace(/\b(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?\s+\d{1,2}\b/i, ' ');
@@ -897,6 +912,7 @@ function leerLineaMov(linea) {
     const tok = normT(mu[1]), cand = E.usuarios_pos.filter(u => u.activo !== false && (normT(u.nombre) === tok || normT(u.nombre) === tok.padStart(2, '0') || normT(u.nombre).replace(/^0+/, '') === tok.replace(/^0+/, '')));
     if (cand.length === 1) r.usuario = cand[0]; else r.err.push(cand.length ? 'Usuario ' + mu[1] + ' existe en varias empresas' : 'No encontré el usuario ' + mu[1]);
   }
+  if (!r.usuario && !mu && defs && defs.usuario_id) r.usuario = E.usuarios_pos.find(u => u.id === defs.usuario_id) || null;
   // tipo
   const sin = { 'adelanto': 'adelanto nomina', 'anticipo': 'adelanto nomina', 'factura': 'factura / proveedor', 'proveedor': 'factura / proveedor', 'nequi': 'nequi', 'transferencia': 'bancolombia' };
   const tipos = [...E.tipos].filter(t => t.activo !== false).sort((a, b) => b.nombre.length - a.nombre.length);
@@ -931,8 +947,11 @@ function leerLineaMov(linea) {
   if (r.fecha > E.hoy) r.err.push('La fecha no puede ser futura');
   return r;
 }
-function textoMov() {
+function textoMov(defs) {
+  defs = defs && defs.fecha ? defs : null;
+  const cajaDef = defs && defs.usuario_id ? E.usuarios_pos.find(u => u.id === defs.usuario_id) : null;
   abrirModal(`<h2>Registrar movimientos por texto</h2>
+    ${defs ? `<div class="alerta" style="margin-top:6px"><span>Fecha: <b>${fechaCorta(defs.fecha)}</b>${cajaDef ? ` · Caja: <b>${esc(cajaDef.nombre)}</b>` : ''}<br><span style="font-weight:400;font-size:13px">Las líneas sin fecha${cajaDef ? ' o sin caja' : ''} toman ${cajaDef ? 'estos datos' : 'esta fecha'}.</span></span></div>` : ''}
     <p class="muted">Escribe o pega un movimiento por línea. Ejemplos:<br>
       <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code><br>
       <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
@@ -943,7 +962,7 @@ function textoMov() {
     <div id="tmPrev"></div>`, true);
   let filas = [];
   $('tmRevisar').onclick = () => {
-    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(leerLineaMov);
+    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => leerLineaMov(l, defs));
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
     const ok = filas.filter(f => !f.err.length);
     const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
@@ -964,7 +983,7 @@ function textoMov() {
       }
       toast(`${hechos} movimiento${hechos === 1 ? '' : 's'} creado${hechos === 1 ? '' : 's'}`);
       if (fallos.length) { $('tmPrev').innerHTML = `<p class="error">No se pudieron crear:<br>${fallos.map(esc).join('<br>')}</p>`; } else cerrarModal();
-      recargarTab();
+      if (defs && defs.alTerminar && !fallos.length) defs.alTerminar(); else recargarTab();
     };
   };
 }
