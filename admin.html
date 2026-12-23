@@ -206,7 +206,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><button class="btn peq sec" id="bConteoAuto" title="Activar o quitar el conteo automático por caja y rango de días">⚙︎ Conteo automático</button><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
       <p class="muted">Escribe responsable, venta o efectivo contado (o toca la base para ir al conteo de donde sale) y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. En los arqueos hechos por empleados puedes corregir aquí la base y la venta; lo demás, desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
-    <div class="card"><div class="filtros">
+    <div class="card"><div class="chips" id="qRangos" style="margin-bottom:8px"></div><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
       <div><label for="qHasta">Hasta</label><input type="date" id="qHasta"></div>
       <div><label for="qEmpresa">Empresa</label><select id="qEmpresa"></select></div>
@@ -257,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223015138';
+  var V = '20261223021513';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223015138"></script>
+<script src="recargos.js?v=20261223021513"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -363,7 +363,7 @@ async function entrar() {
   $('linkEmp').value = LINK_EMP;
   mostrar('vPanel');
   aplicarUIMov(); aplicarUIAsis();
-  if (!$('qFecha').value) { $('qHasta').value = E.hoy; $('qDesde').value = sumar(E.hoy, -6); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
+  if (!$('qFecha').value) { aplicarRangoArq(false); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
   cargarNomFrame();
   irTab('inicio');
   limpiarFotos();
@@ -1735,7 +1735,16 @@ async function cargarArq() {
   try { arqRows = await rpc('arq_admin', { p_desde: $('qDesde').value, p_hasta: $('qHasta').value }); pintarArq(); }
   catch (e) { $('arqContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
-let arqF = { fecha: '', caja: '', resp: '', res: '' }, arqOrden = { k: 'fecha', dir: -1 };
+let arqF = { fecha: '', caja: '', resp: '', res: '' }, arqOrden = { k: 'resultado', dir: 1 };
+// Rango rápido del histórico de arqueos (Hoy, Ayer, Últimos 7 días, Este mes, Otro rango); se recuerda
+const FQ = leerF('arq', { rango: '7d', desde: '', hasta: '' });
+function aplicarRangoArq(cargar) {
+  if (FQ.rango !== 'otro') { const [d, h] = rangoFechas(FQ); $('qDesde').value = d; $('qHasta').value = h; }
+  else { $('qDesde').value = FQ.desde || $('qDesde').value || E.hoy; $('qHasta').value = FQ.hasta || $('qHasta').value || E.hoy; }
+  pintarRangos('qRangos', FQ, () => { guardarF('arq', FQ); aplicarRangoArq(true); });
+  if (cargar) cargarArq();
+}
+['qDesde', 'qHasta'].forEach(id => $(id).addEventListener('change', () => { FQ.rango = 'otro'; FQ.desde = $('qDesde').value; FQ.hasta = $('qHasta').value; guardarF('arq', FQ); aplicarRangoArq(false); }));
 const resTipo = r => r.anulado ? 'anulado' : r.sin_venta ? 'sinventa' : difFinal(r) < 0 ? 'faltante' : difFinal(r) > 0 ? 'sobrante' : 'cuadrada';
 const tieneAvisos = r => !r.anulado && !r.sin_venta && (r.venta_registrada === false || r.conteo_registrado === false || r.base_validacion === 'pendiente' || r.mov_manual);
 function pintarArq() {
