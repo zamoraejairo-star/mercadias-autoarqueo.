@@ -124,6 +124,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniVentas"></div>
     <div class="card hidden" id="iniMovs"></div>
     <div class="card" id="iniNom"><h2>Nómina</h2><p class="muted">Cargando…</p></div>
   </div>
@@ -254,7 +255,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223001401';
+  var V = '20261223001609';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -284,7 +285,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223001401"></script>
+<script src="recargos.js?v=20261223001609"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -370,7 +371,7 @@ async function entrar() {
     try { await cargarEstado(); } catch { return; }
     if (tabActual === 'hist' && rangoFechas(FM)[1] === E.hoy) cargarHist(true);
     if (tabActual === 'asis' && rangoFechas(FA)[1] === E.hoy) cargarAsis(true);
-    if (tabActual === 'inicio' && $('ovModal').classList.contains('hidden')) cargarInicio();
+    if (tabActual === 'inicio' && $('ovModal').classList.contains('hidden') && !(document.activeElement && document.activeElement.tagName === 'INPUT') && ![...document.querySelectorAll('#tInicio input')].some(i => i.value && !i.disabled)) cargarInicio();
     if (tabActual === 'sol') cargarSol();
     if (tabActual === 'val') cargarVal();
   }, 60000);
@@ -439,7 +440,42 @@ const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_vent
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas();
+}
+// Cajas-día sin venta reportada: escribir la venta o confirmar que no hubo venta
+function pintarIniVentas() {
+  const items = pendArq.filter(x => x.estado === 'sin_arqueo' || x.estado === 'sin_venta_reg');
+  $('iniVentas').classList.toggle('hidden', !items.length);
+  if (!items.length) return;
+  const dias = {}; items.forEach(x => (dias[x.fecha] = dias[x.fecha] || []).push(x));
+  $('iniVentas').innerHTML = `<h2>Ventas por reportar <span class="muted">${items.length} caja${items.length > 1 ? 's' : ''}-día</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Escribe la venta del día de cada caja (Enter guarda y pasa a la siguiente) o confirma que no hubo venta.</p>
+    <div style="max-height:380px;overflow:auto">${Object.entries(dias).map(([f, xs]) => `<div style="padding:6px 0;border-top:1px solid #eef2ef"><b style="font-size:13px">${fechaCorta(f)}</b>
+      ${xs.map(x => { const k = items.indexOf(x); return `<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="min-width:110px">${esc(x.caja)} <span class="muted" style="font-size:12px">${esc(x.empresa)}</span></span>
+        <input data-vent="${k}" inputmode="numeric" placeholder="$ venta" style="max-width:150px;padding:6px 10px">
+        <button class="btn peq" data-ventok="${k}">Guardar</button><button class="btn peq sec" data-ventno="${k}">No hubo venta</button><span class="muted" data-ventmsg="${k}" style="font-size:12px"></span></div>`; }).join('')}</div>`).join('')}</div>`;
+  const box = $('iniVentas');
+  const fila = k => box.querySelector(`[data-vent="${k}"]`);
+  const marcar = (k, txt) => { const i = fila(k); i.disabled = true; box.querySelectorAll(`[data-ventok="${k}"],[data-ventno="${k}"]`).forEach(b => b.disabled = true); box.querySelector(`[data-ventmsg="${k}"]`).textContent = txt; };
+  const siguiente = k => { const ins = [...box.querySelectorAll('[data-vent]')].filter(i => !i.disabled); const n = ins.find(i => Number(i.dataset.vent) > k) || ins[0]; n && n.focus(); };
+  const guardarV = async k => {
+    const x = items[k], v = fila(k).value.replace(/\D/g, '');
+    if (!v) { fila(k).focus(); toast('Escribe la venta o marca "No hubo venta"'); return; }
+    try { await rpc('arq_admin_rapido', { p_empresa: x.empresa_id, p_usuario: x.usuario_id, p_fecha: x.fecha, p_campo: 'venta', p_valor: v }); marcar(k, '✓ ' + COP(v)); siguiente(k); }
+    catch (e) { toast(e.message); }
+  };
+  const sinVenta = async k => {
+    const x = items[k];
+    try {
+      let id = x.arqueo_id;
+      if (!id) id = (await rpc('arq_admin_rapido', { p_empresa: x.empresa_id, p_usuario: x.usuario_id, p_fecha: x.fecha, p_campo: 'venta', p_valor: '0' })).id;
+      await rpc('arq_admin_editar', { p_id: id, p: { sin_venta: true }, p_comentario: 'Sin venta (confirmado por el administrador)' });
+      marcar(k, '✓ Sin venta'); siguiente(k);
+    } catch (e) { toast(e.message); }
+  };
+  box.querySelectorAll('[data-vent]').forEach(i => { i.oninput = () => { const v = i.value.replace(/\D/g, '').slice(0, 12); i.value = v ? COP(v) : ''; }; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarV(Number(i.dataset.vent)); } }; });
+  box.querySelectorAll('[data-ventok]').forEach(b => b.onclick = () => guardarV(Number(b.dataset.ventok)));
+  box.querySelectorAll('[data-ventno]').forEach(b => b.onclick = () => sinVenta(Number(b.dataset.ventno)));
 }
 async function pintarIniMovs() {
   let dias = [];
