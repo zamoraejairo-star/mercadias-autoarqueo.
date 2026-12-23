@@ -256,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223002948';
+  var V = '20261223005714';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223002948"></script>
+<script src="recargos.js?v=20261223005714"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -946,6 +946,8 @@ function buscarPersonaInfo(txt, excluir) {
       toks.forEach((t, ti) => { if (usados.has(ti)) return; const v = parecido(t, p); if (v > mejor) { mejor = v; cual = ti; } });
       if (mejor) { usados.add(cual); sc += mejor + (k === 0 ? 3 : 0); if (mejor < 10) exacto = false; }
     });
+    // Inicial del apellido ("D. Yaneth" = Yaneth Duarte) ayuda a distinguir entre personas con el mismo nombre
+    if (sc) toks.filter(t => t.length === 1).forEach(t => { if (partes.slice(1).some(p => p[0] === t)) sc += 2; else if (partes.length > 1) sc -= 1; });
     return { e, sc, exacto };
   }).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
   if (!res.length) return { e: null, aprox: false, cands: [] };
@@ -953,6 +955,35 @@ function buscarPersonaInfo(txt, excluir) {
   return { e: res[0].e, aprox: !res[0].exacto, cands: res.slice(0, 4).map(x => x.e) };
 }
 function buscarPersona(txt, excluir) { return buscarPersonaInfo(txt, excluir).e; }
+// Formato de tabla (columnas separadas por tabulador), valores en miles:
+// "martes, 1 de diciembre	8	$450,0	💰 Recogida	9:26	D. Yaneth"
+const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function tablaACanonica(L) {
+  const cols = L.split(/\t+|\s{3,}/).map(x => x.trim()).filter(Boolean);
+  if (cols.length < 4) return null;
+  const o = {};
+  cols.forEach(c => {
+    const n = normT(c);
+    let m;
+    if (!o.fecha && (m = n.match(/(\d{1,2})\s*(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z]*\.?(?:\s*(?:de\s+)?(\d{4}))?/))) {
+      const mes = MESES_L.findIndex(x => x.startsWith(m[2])) + 1, hoyM = Number(E.hoy.slice(5, 7));
+      const y = m[3] || String(Number(E.hoy.slice(0, 4)) - (mes > hoyM ? 1 : 0));
+      o.fecha = `${y}-${String(mes).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    } else if (!o.hora && /^\d{1,2}:\d{2}(\s*[ap]\.?\s*m\.?)?$/.test(n)) {
+      let [h, mi] = n.match(/\d+/g).map(Number); if (/p/.test(n) && h < 12) h += 12; if (/a/.test(n) && h === 12) h = 0;
+      o.hora = String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+    } else if (o.caja === undefined && /^\d{1,2}$/.test(n)) o.caja = n.padStart(2, '0');
+    else if (o.valor === undefined && /^\$?\s*[\d.,]+$/.test(c) && /\d/.test(c)) {
+      const t = c.replace(/[$\s]/g, '');
+      if (t.includes(',')) o.valor = Math.round(Number(t.replace(/\./g, '').replace(',', '.')) * 1000);
+      else { const v = Number(t.replace(/\./g, '')); o.valor = v < 10000 ? v * 1000 : v; }
+    } else if (!o.tipo && /[a-z]/.test(n) && E.tipos.some(t => n.includes(normT(t.nombre).split(' ')[0])) || (!o.tipo && /credito|factura|proveedor/.test(n))) o.tipo = c.replace(/[^\p{L}\p{N} \/]/gu, '').trim();
+    else if (/[a-z]/.test(n)) o.persona = c;
+  });
+  if (!o.fecha || o.valor === undefined || !o.tipo) return null;
+  const [y, mo, d] = o.fecha.split('-');
+  return { txt: `${o.persona || ''} - ${o.caja ? 'Usuario ' + o.caja + ' - ' : ''}${o.tipo} $${o.valor} - ${d}/${mo}/${y}`, hora: o.hora || null };
+}
 function leerLineaMov(linea, defs) {
   const L = linea.trim(), n = normT(L), r = { linea: L, err: [] };
   const corta = rx => { const m = L.match(rx); return m ? m[m.length - 1].trim() : ''; };
@@ -986,7 +1017,7 @@ function leerLineaMov(linea, defs) {
   }
   if (!r.usuario && !mu && defs && defs.usuario_id) r.usuario = E.usuarios_pos.find(u => u.id === defs.usuario_id) || null;
   // tipo
-  const sin = { 'adelanto': 'adelanto nomina', 'anticipo': 'adelanto nomina', 'factura': 'factura / proveedor', 'proveedor': 'factura / proveedor', 'nequi': 'nequi', 'transferencia': 'bancolombia' };
+  const sin = { 'credito': 'factura / proveedor', 'adelanto': 'adelanto nomina', 'anticipo': 'adelanto nomina', 'factura': 'factura / proveedor', 'proveedor': 'factura / proveedor', 'nequi': 'nequi', 'transferencia': 'bancolombia' };
   const tipos = [...E.tipos].filter(t => t.activo !== false).sort((a, b) => b.nombre.length - a.nombre.length);
   r.tipo = tipos.find(t => n.includes(normT(t.nombre))) || null;
   if (!r.tipo) { const k = Object.keys(sin).find(k => n.includes(k)); if (k) r.tipo = tipos.find(t => normT(t.nombre) === sin[k]) || null; }
@@ -1032,13 +1063,14 @@ function textoMov(defs) {
       <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code> (si no dice quién recibe, se pone el de la empresa por defecto)<br>
       <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
       <code>Jair - Usuario 02 - Factura $180.000 Proveedor Bimbo - ayer</code><br>
+      También puedes pegar la tabla (fecha · caja · valor en miles · tipo · hora · persona), por ejemplo <code>martes, 1 de diciembre	8	$450,0	💰 Recogida	9:26	D. Yaneth</code>.<br>
       Puedes poner la fecha (<i>ayer</i> o <i>20/12</i>); si no, queda con la de hoy. Quedan registrados a nombre del empleado y válidos de una vez.</p>
     <textarea id="tmTexto" rows="7" style="width:100%;font:inherit;padding:10px;border:1.5px solid var(--borde);border-radius:10px" placeholder="Empleado - Usuario XX - Tipo $valor Recibe Nombre"></textarea>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="tmRevisar">Revisar</button></div>
     <div id="tmPrev"></div>`, true);
   let filas = [];
   $('tmRevisar').onclick = () => {
-    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => leerLineaMov(l, defs));
+    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
     // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
     const aj = E.ajustes || {};
@@ -1057,17 +1089,31 @@ function textoMov(defs) {
     if (p && !f[campo + 'Aprox']) return esc(p.nombre);
     return selPersona(f, k, campo) + (txt ? `<br><span class="muted" style="font-size:12px">${p ? '≈ ' : ''}escrito: "${esc(txt)}"</span>` : '');
   };
+  const selProv = (f, k) => {
+    const pvs = (E.proveedores || []).filter(p => !f.empresa || !p.empresa_id || p.empresa_id === f.empresa);
+    return `<select data-prov="${k}" style="padding:4px 6px;font-size:13px;max-width:170px"><option value="">— Empresa que cobra —</option>${pvs.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`;
+  };
   const pintarPrev = () => {
     const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta);
     const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
     $('tmPrev').innerHTML = `${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Se pone quién recibe por defecto según la empresa (se cambia en Configuración → Contacto y grupos). Puedes cambiarlo para todas aquí o línea por línea.</span></span>
         <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
-      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
-        <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + ' (nuevo)' : '')}</td><td>${esc(f.nota || '')}</td></tr>
+      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
+        <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : f.tipo && f.tipo.pide === 'proveedor' && !f.prov && !f.provNuevo ? selProv(f, filas.indexOf(f)) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + ' (nuevo)' : '')}</td>
+        <td>${f.tipo && f.tipo.comentario === 'obligatorio' && (!f.nota || f.notaEdit) ? `<input data-nota="${filas.indexOf(f)}" value="${esc(f.nota || '')}" placeholder="Comentario (obligatorio)" style="padding:4px 6px;font-size:13px;max-width:170px">` : esc(f.nota || '')}</td></tr>
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
       ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    $('tmPrev').querySelectorAll('[data-prov]').forEach(sel => sel.onchange = () => {
+      const f = filas[Number(sel.dataset.prov)], pv = (E.proveedores || []).find(p => p.id === sel.value); if (!pv) return;
+      f.prov = pv; f.err = f.err.filter(m => !/^Falta la empresa que cobra/.test(m)); pintarPrev();
+    });
+    $('tmPrev').querySelectorAll('[data-nota]').forEach(inp => inp.onchange = () => {
+      const f = filas[Number(inp.dataset.nota)]; f.nota = inp.value.trim(); f.notaEdit = true;
+      const habia = f.err.length; f.err = f.err.filter(m => !/^Este tipo pide comentario/.test(m)); if (!f.nota) f.err.push('Este tipo pide comentario ("Nota: ...")');
+      if (habia !== f.err.length || !f.nota) pintarPrev();
+    });
     if ($('tmRecDef')) $('tmRecDef').onchange = () => {
       const e = E.empleados.find(x => x.id === $('tmRecDef').value); if (!e) return;
       faltanRec.forEach(f => ponerRec(f, e, true)); pintarPrev();
@@ -1087,7 +1133,7 @@ function textoMov(defs) {
         try {
           await rpc('mov_admin_crear', { p_empleado: f.emp.id, p_empresa: f.empresa, p_usuario_pos: f.usuario ? f.usuario.id : null, p_tipo: f.tipo.id,
             p_valor: f.tipo.pide_valor === false ? null : f.valor, p_receptor: f.rec ? f.rec.id : null, p_proveedor: f.prov ? f.prov.id : null, p_foto: null,
-            p_fecha: f.fecha, p_nota: f.nota || null, p_proveedor_nuevo: f.provNuevo || null });
+            p_fecha: f.fecha, p_nota: f.nota || null, p_proveedor_nuevo: f.provNuevo || null, p_hora: f.hora || null });
           hechos++;
         } catch (e) { fallos.push(f.linea + ' → ' + e.message); }
       }
