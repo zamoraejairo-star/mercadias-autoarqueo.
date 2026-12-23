@@ -256,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223010502';
+  var V = '20261223010626';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223010502"></script>
+<script src="recargos.js?v=20261223010626"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1098,8 +1098,14 @@ function textoMov(defs) {
   };
   const pintarPrev = () => {
     const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta);
+    // Reportantes que no existen o no coinciden: se definen una sola vez por nombre
+    const sinEmp = {}; filas.forEach(f => { if (!f.emp && f.empTxt) { const k = normT(f.empTxt); (sinEmp[k] = sinEmp[k] || { txt: f.empTxt, filas: [] }).filas.push(f); } });
+    const nombresSin = Object.values(sinEmp);
     const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
-    $('tmPrev').innerHTML = `${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Se pone quién recibe por defecto según la empresa (se cambia en Configuración → Contacto y grupos). Puedes cambiarlo para todas aquí o línea por línea.</span></span>
+    $('tmPrev').innerHTML = `${nombresSin.length ? `<div class="alerta" style="margin-top:10px;display:block"><b>¿Quién es cada reportante?</b><br><span style="font-weight:400;font-size:13px">Estos nombres no coinciden con ningún empleado (puede ser alguien que ya no trabaja). Elige a quién se le asignan sus movimientos; el sistema lo recordará.</span>
+        ${nombresSin.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap"><b style="min-width:120px">"${esc(x.txt)}"</b><span class="muted" style="font-size:13px">${x.filas.length} movimiento${x.filas.length > 1 ? 's' : ''}</span>
+          <select data-sinemp="${i}" style="padding:6px 8px;max-width:220px"><option value="">— Elige el empleado —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
+      ${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Se pone quién recibe por defecto según la empresa (se cambia en Configuración → Contacto y grupos). Puedes cambiarlo para todas aquí o línea por línea.</span></span>
         <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
       ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
@@ -1108,6 +1114,15 @@ function textoMov(defs) {
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
       ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    $('tmPrev').querySelectorAll('[data-sinemp]').forEach(sel => sel.onchange = () => {
+      const x = nombresSin[Number(sel.dataset.sinemp)], e = E.empleados.find(y => y.id === sel.value); if (!e) return;
+      aprenderAlias(x.txt, e);
+      x.filas.forEach(f => {
+        f.emp = e; f.empAprox = false; f.err = f.err.filter(m => !/^(Empleado: elige|No reconocí el empleado)/.test(m));
+        if (!f.usuario && !f.empresa && e.empresas && e.empresas.length === 1) { f.empresa = e.empresas[0]; f.err = f.err.filter(m => m !== 'Falta el usuario (caja)'); }
+      });
+      pintarPrev();
+    });
     $('tmPrev').querySelectorAll('[data-prov]').forEach(sel => sel.onchange = () => {
       const f = filas[Number(sel.dataset.prov)], pv = (E.proveedores || []).find(p => p.id === sel.value); if (!pv) return;
       f.prov = pv; f.err = f.err.filter(m => !/^Falta la empresa que cobra/.test(m)); pintarPrev();
