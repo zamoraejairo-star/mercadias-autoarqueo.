@@ -257,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223013937';
+  var V = '20261223014251';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223013937"></script>
+<script src="recargos.js?v=20261223014251"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -723,10 +723,16 @@ async function abrirArqRapido(ref) {
     try { await rpc('arq_admin_conteo_auto', { p_empresa: c.empresa_id, p_usuario: c.usuario_id || null, p_desde: fecha, p_hasta: fecha, p_activar: false }); toast('Conteo automático quitado'); abrirArqRapido(ref); }
     catch (e) { $('arErr').textContent = e.message; }
   };
-  if ($('arAuto')) $('arAuto').onclick = () => {
-    const venta = num('arVenta');
-    if (venta == null) { $('arErr').textContent = 'Escribe la venta del día para el conteo automático.'; $('arVenta').focus(); return; }
-    guardar({ venta_total: venta, conteo_auto: true }, 'Conteo automático (administrador): el efectivo se ajusta solo para que el cuadre dé $0', 'arAuto');
+  if ($('arAuto')) $('arAuto').onclick = async () => {
+    // Sin condiciones: no exige venta ni base. Si escribiste la venta, también se guarda.
+    $('arErr').textContent = ''; const b = $('arAuto'); b.disabled = true;
+    try {
+      const venta = num('arVenta');
+      if (venta != null) { const id = await asegurar(); await rpc('arq_admin_editar', { p_id: id, p: { venta_total: venta }, p_comentario: 'Venta registrada (administrador)' }); }
+      await rpc('arq_admin_conteo_auto', { p_empresa: c.empresa_id, p_usuario: c.usuario_id || null, p_desde: fecha, p_hasta: fecha, p_activar: true });
+      toast('Conteo automático activado');
+      if (cola) siguienteCola(true); else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
+    } catch (e) { $('arErr').textContent = e.message; b.disabled = false; }
   };
   $('arSinVenta').onclick = () => { if (confirm('¿Marcar este día como SIN VENTA? No lleva conteo y la base se mantiene para el día siguiente.')) guardar({ sin_venta: true }, 'Día sin venta (administrador)', 'arSinVenta'); };
 }

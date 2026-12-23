@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223013937';
+  var V = '20261223014251';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -345,6 +345,7 @@ const ERRORES = {
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
   SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
+  CONTEO_AUTOMATICO: 'El administrador dejó esta caja con conteo automático este día: no necesitas hacer el arqueo.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
   RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
   ACCESO_VENCIDO: 'Ese acceso ya venció o no está autorizado.',
