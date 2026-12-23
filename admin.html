@@ -257,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223014251';
+  var V = '20261223014738';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223014251"></script>
+<script src="recargos.js?v=20261223014738"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1555,14 +1555,26 @@ async function cargarCajasAdm() {
       else base = lbl('Base provisional') + inl('base', i, a ? COP(a.base_inicial) : '');
       if (a && a.base_validacion === 'pendiente' && a.base_original != null) base += `<div class="muted" style="font-size:11px">antes ${COP(a.base_original)}${a.base_motivo ? ' · ' + esc(a.base_motivo) : ''}</div>`;
       const venta = lbl('Venta del día') + (a && a.sin_venta ? '<b>Sin venta</b>' : inl('venta', i, a && a.venta_registrada !== false ? COP(a.venta_total) : ''));
-      const cont = lbl('Efectivo contado') + (a && a.sin_venta ? '<b>—</b>' : ed ? inl('contado', i, a && a.conteo_registrado ? COP(a.efectivo_contado) : '') : `<b>${COP(a.efectivo_contado)}</b>`);
+      const auto = a && a.conteo_auto;
+      const cont = lbl('Efectivo contado') + (auto ? `<b>${COP(a.efectivo_contado)}</b><div style="font-size:12px;margin-top:2px"><span class="badge ok">🔄 automático</span> <button class="link" data-autooff="${i}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--rojo);text-decoration:underline;font:inherit;font-size:12px">Quitar</button></div>${Number(a.esperado) < 0 ? `<div class="muted" style="font-size:11px">no puede ser negativo: falta registrar la venta</div>` : ''}`
+        : (a && a.sin_venta ? '' : `<div style="font-size:12px;margin-top:2px"><button class="link" data-autoon="${i}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--verde);text-decoration:underline;font:inherit;font-size:12px">🔄 Activar automático</button></div>`))
+        + (auto ? '' : '') ;
+      const contIn = auto ? '' : (a && a.sin_venta ? '<b>—</b>' : ed ? inl('contado', i, a && a.conteo_registrado ? COP(a.efectivo_contado) : '') : `<b>${COP(a.efectivo_contado)}</b>`);
       return `<tr><td><b>${esc(c.nombre)}</b>${c.usuario_id ? `<div class="muted">${esc(c.empresa)}</div>` : ''}</td>
-        <td>${resp}</td><td>${base}</td><td>${venta}</td><td>${cont}</td>
+        <td>${resp}</td><td>${base}</td><td>${venta}</td><td>${auto ? cont : cont.replace(lbl('Efectivo contado'), lbl('Efectivo contado') + contIn)}</td>
         <td data-res="${i}" style="min-width:190px">${resCaja(c)}</td>
         <td class="n">${a ? `<button class="btn peq sec" data-vercaja="${i}">Ver arqueo</button>${!a.sin_venta ? ` <button class="btn peq sec" data-contar="${i}" title="Contar billetes y monedas">🪙 Conteo</button>` : ''}` : `<button class="btn peq" data-hacer="${i}">Hacer arqueo</button> <button class="btn peq sec" data-sinventa="${i}">Sin venta</button>`}</td></tr>`;
     }).join('')}</table></div>`;
     $('qCajas').querySelectorAll('[data-hacer]').forEach(b => b.onclick = () => { const c = cajas[Number(b.dataset.hacer)]; abrirArqRapido({ fecha, empresa_id: c.empresa_id, usuario_id: c.usuario_id }); });
     $('qCajas').querySelectorAll('[data-contar]').forEach(b => b.onclick = () => { const c = cajas[Number(b.dataset.contar)]; abrirArqRapido({ fecha, empresa_id: c.empresa_id, usuario_id: c.usuario_id }); });
+    const cambiarAuto = async (i, activar) => {
+      const c = cajas[i];
+      if (!activar && !confirm('¿Quitar el conteo automático? El efectivo queda fijo en ' + COP(c.arqueo.efectivo_contado) + ' y ya no se ajusta solo.')) return;
+      try { await rpc('arq_admin_conteo_auto', { p_empresa: c.empresa_id, p_usuario: c.usuario_id || null, p_desde: fecha, p_hasta: fecha, p_activar: activar }); toast(activar ? 'Conteo automático activado' : 'Conteo automático quitado'); cargarCajasAdm(); }
+      catch (e) { toast(e.message); }
+    };
+    $('qCajas').querySelectorAll('[data-autooff]').forEach(b => b.onclick = () => cambiarAuto(Number(b.dataset.autooff), false));
+    $('qCajas').querySelectorAll('[data-autoon]').forEach(b => b.onclick = () => cambiarAuto(Number(b.dataset.autoon), true));
     $('qCajas').querySelectorAll('[data-origen]').forEach(b => b.onclick = () => irOrigenBase(cajas[Number(b.dataset.origen)], fecha));
     // guardado: al dejar de escribir (1 s), al salir del campo y con Enter
     const guardarCampo = async inp => {
