@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223021513';
+  var V = '20261223022123';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -513,12 +513,14 @@ let misPend = [];
 async function cargarMisPend() {
   if (!puede('arq')) { misPend = []; document.querySelectorAll('[data-mispend]').forEach(b => b.classList.add('hidden')); return; }
   try { misPend = await rpc('arq_mis_pendientes', { p_token: token }); } catch (e) { return; }
-  const hoyP = misPend.filter(x => x.hoy), antes = misPend.filter(x => !x.hoy);
+  // El aviso solo aparece cuando ya lleva al menos 6 horas de turno (o ya marcó salida); al marcar salida sí se avisa siempre
+  const vis = misPend.filter(x => x.listo !== false);
+  const hoyP = vis.filter(x => x.hoy), antes = vis.filter(x => !x.hoy);
   document.querySelectorAll('[data-mispend]').forEach(box => {
-    box.classList.toggle('hidden', !misPend.length);
-    if (!misPend.length) { box.innerHTML = ''; return; }
+    box.classList.toggle('hidden', !vis.length);
+    if (!vis.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h2 style="color:#b54708">Arqueos a tu cargo</h2>
-      <p class="muted" style="margin:4px 0 6px">Eres quien más reportó en ${misPend.length > 1 ? 'estas cajas' : 'esta caja'} o eres su responsable: te corresponde hacer el arqueo. Si no se hace, el descuadre queda a tu cargo, a menos que otra persona lo haga o el administrador decida otra cosa.</p>
+      <p class="muted" style="margin:4px 0 6px">Eres quien más reportó en ${vis.length > 1 ? 'estas cajas' : 'esta caja'} o eres su responsable: te corresponde hacer el arqueo. Si no se hace, el descuadre queda a tu cargo, a menos que otra persona lo haga o el administrador decida otra cosa.</p>
       ${hoyP.map(x => `<div class="item"><div><b>${esc(x.caja)}</b>${x.usuario_id ? ' · ' + esc(x.empresa) : ''}<span class="muted">Hoy · ${x.por_defecto ? 'eres responsable de esta caja' : x.n + ' movimiento' + (x.n > 1 ? 's' : '') + ' tuyos'}</span></div><button class="btn peq" data-irarq="${x.empresa_id}|${x.usuario_id || ''}">Hacer arqueo</button></div>`).join('')}
       ${antes.length ? `<div class="muted" style="margin-top:6px"><b>Días anteriores sin arqueo:</b> ${antes.map(x => `${fechaCortaE(x.fecha)} · ${esc(x.caja)}`).join(', ')}. Avísale al administrador para que los registre.</div>` : ''}`;
     box.querySelectorAll('[data-irarq]').forEach(b => b.onclick = () => irArqueoCaja(b.dataset.irarq));
