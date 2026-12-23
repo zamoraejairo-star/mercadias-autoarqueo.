@@ -256,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223002353';
+  var V = '20261223002948';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223002353"></script>
+<script src="recargos.js?v=20261223002948"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1399,7 +1399,7 @@ async function cargarCajasAdm() {
       const a = c.arqueo, ed = !a || !!a.creado_por_admin;
       const selR = a ? a.empleado_id : (c.probable ? c.probable.id : '');
       const resp = lbl(a && !a.creado_por_admin ? 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')' : 'Responsable') + `<select class="inl" style="width:190px;text-align:left" data-campo="responsable" data-i="${i}">${optsResp(c, selR)}</select>`
-        + (c.probable ? `<div class="muted" style="font-size:12px">Le corresponde: ${esc(c.probable.nombre)} (más reportes: ${c.probable.n})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
+        + (c.probable ? `<div class="muted" style="font-size:12px">Le corresponde: ${esc(c.probable.nombre)} (${c.probable.por_defecto ? 'responsable de la caja' : 'más reportes: ' + c.probable.n})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
       let base;
       const dest = destinoBase(c, fecha), bv = a ? Number(a.base_inicial) : Number(c.base_auto || 0);
       const lblB = a && a.base_validacion === 'pendiente' ? (a.creado_por_admin ? 'Base (por confirmar)' : 'Base <span style="color:var(--ambar)">(por validar)</span>') : 'Base';
@@ -1489,7 +1489,7 @@ async function abrirCajaDia(c, fecha) {
     const ci = { ...caja, probable: info.probable, borrador: info.borrador };
     abrirModal(`<h2>Arqueo · ${esc(caja.nombre)}</h2>${navCaja(caja, fecha)}
       <div class="preview" style="background:#f6f8f7;border-color:var(--borde);text-align:center">Esta caja no tiene arqueo este día${ci.borrador ? ' (hay un borrador guardado)' : ''}.${r ? '<br><span class="muted">Hay un arqueo anulado.</span>' : ''}</div>
-      ${ci.probable ? `<p class="muted">Responsable probable: <b>${esc(ci.probable.nombre)}</b> (${ci.probable.n} reporte${ci.probable.n > 1 ? 's' : ''})</p>` : ''}
+      ${ci.probable ? `<p class="muted">Responsable probable: <b>${esc(ci.probable.nombre)}</b> (${ci.probable.por_defecto ? 'responsable de la caja' : ci.probable.n + ' reporte' + (ci.probable.n > 1 ? 's' : '')})</p>` : ''}
       <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button><button class="btn sec" id="cdSin">Sin venta</button><button class="btn" id="cdHacer">${ci.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button></div>`, true);
     enlazarNav(caja, fecha);
     $('cdHacer').onclick = () => arqueoAdmin(ci, false, fecha);
@@ -1519,7 +1519,7 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
       <div><label for="maRetiroC">Motivo del retiro</label><input id="maRetiroC" maxlength="200" placeholder="ej. base muy alta"></div></div>
     <div class="muted" style="margin-top:4px">No cambia el resultado de este arqueo; la base del día siguiente será el efectivo contado menos el retiro.</div>
     <label for="maResp">Responsable (podrá ver este arqueo)</label><select id="maResp"><option value="">Nadie (solo administrador)</option>${E.empleados.filter(e => e.empresas.includes(c.empresa_id) || (c.probable && e.id === c.probable.id)).map(e => `<option value="${e.id}">${esc(e.nombre)}${c.probable && e.id === c.probable.id ? ' (probable)' : ''}</option>`).join('')}</select>
-    ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}, quien más reportó en esta caja (${c.probable.n}).</div>` : ''}
+    ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}${c.probable.por_defecto ? ', responsable de esta caja (sin movimientos ese día)' : `, quien más reportó en esta caja (${c.probable.n})`}.</div>` : ''}
     <div class="error" id="maErr"></div>
     ${c.borrador && !sinVenta ? `<div class="muted" style="margin-top:8px">Continuando borrador guardado el ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}.</div>` : ''}
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
@@ -1911,7 +1911,7 @@ function pintarConfig() {
   pintarAjustes();
   const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
   $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
-  $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
+  $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => { const rd = E.empleados.find(e => e.id === u.responsable_def); return fila(u.nombre, esc(nomEmpresa(u.empresa_id)) + (rd ? ' · Responsable: ' + esc(rd.nombre) : ''), u.activo, 'usuario_pos', u.id); }), 'Sin usuarios POS.');
   $('lTipos').innerHTML = t(E.tipos.map(x => fila(x.nombre, [PIDE[x.pide], FOTO[x.foto], COMENT[x.comentario], x.pide_valor === false ? 'Sin valor' : '', x.pide_usuario === false ? 'Sin caja' : '', x.afecta_arqueo === false ? 'No afecta arqueo' : ''].filter(Boolean).join(' · '), x.activo, 'tipo', x.id)), 'Sin tipos.');
   const grupos = [{ id: null, nombre: 'Todas las empresas' }, ...E.empresas];
   $('lProveedores').innerHTML = E.proveedores.length ? grupos.map(g => {
@@ -1932,7 +1932,9 @@ function abrir(ent, id) {
   const activo = ent === 'empresa' ? (r.activa ?? true) : (r.activo ?? true);
   let h = `<h2>${id ? 'Editar' : 'Nuevo'} ${TITULOS[ent]}</h2><label for="mNombre">Nombre</label><input id="mNombre" value="${esc(r.nombre || '')}">`;
   if (ent === 'proveedor') h += `<label for="mEmpProv">Se muestra en</label><select id="mEmpProv"><option value="">Todas las empresas</option>${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
-  if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
+  if (ent === 'usuario_pos') h += `<label for="mEmpresa">Empresa</label><select id="mEmpresa">${E.empresas.map(e => `<option value="${e.id}" ${r.empresa_id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>
+    <label for="mRespDef">Responsable del arqueo por defecto</label><select id="mRespDef"><option value="">— Ninguno —</option>${E.empleados.filter(e => e.activo !== false || e.id === r.responsable_def).map(e => `<option value="${e.id}" ${r.responsable_def === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>
+    <p class="muted" style="font-size:13px;margin:4px 0 0">Se le asigna el arqueo de esta caja cuando ese día los movimientos no indican otro responsable probable.</p>`;
   if (ent === 'tipo') h += `<label for="mPide">Además del valor, pedir</label><select id="mPide">
       <option value="nada">Nada más</option><option value="receptor">Quién recibió (queda por verificar)</option><option value="empleado">A qué empleado se le entregó (adelantos; queda por verificar)</option><option value="proveedor">Empresa que cobra (proveedor)</option></select>
     <label for="mFoto">Foto del soporte</label><select id="mFoto"><option value="no">No pedir</option><option value="opcional">Opcional</option><option value="obligatoria">Obligatoria</option></select>
@@ -1957,7 +1959,7 @@ function abrir(ent, id) {
     if (ent === 'tipo') { p.pide = $('mPide').value; p.foto = $('mFoto').value; p.comentario = $('mComent').value; p.pide_valor = $('mPValor').checked; p.pide_usuario = $('mPUsu').checked; p.afecta_arqueo = $('mAfecta').checked; }
     if (ent === 'proveedor') p.empresa_id = $('mEmpProv').value || null;
     if (ent === 'plantilla') { p.texto = $('mTexto').value.trim(); if (!p.texto) { $('mErr').textContent = 'Escribe el mensaje.'; return; } }
-    if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
+    if (ent === 'usuario_pos') { p.empresa_id = $('mEmpresa').value; p.responsable_def = $('mRespDef').value; if (!p.empresa_id) { $('mErr').textContent = 'Primero crea una empresa.'; return; } }
     $('mGuardar').disabled = true;
     try { await rpc('mov_admin_guardar', { p_entidad: ent, p }); await cargarEstado(); cerrarModal(); toast('Guardado'); }
     catch (e) { $('mErr').textContent = e.message; $('mGuardar').disabled = false; }
