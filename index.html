@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222233613';
+  var V = '20261222234211';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -865,7 +865,7 @@ function pintarAsis() {
   const pend = (j && j.pendientes) || {};
   const marcados = EVENTOS.filter(([k]) => j && j[k]);
   const ultimo = marcados.length ? marcados[marcados.length - 1][0] : null;
-  const PM = { manual: 'hora manual', nocturna: 'horario nocturno', manual_nocturna: 'hora manual nocturna' };
+  const PM = { manual: 'hora manual', nocturna: 'horario nocturno', manual_nocturna: 'hora manual nocturna', automatica: 'completada por el sistema' };
   $('asisLineas').innerHTML = (marcados.length ? marcados : [['entrada', 'Entrada']]).map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}">
       <span>${n}${k === 'salida' && j && j.salida_arqueo ? ' <span class="badge">al hacer el arqueo</span>' : ''}${pend[k] ? `<br><span class="badge pendiente">Por validar · ${PM[pend[k]] || ''}</span>` : ''}</span>
       <span style="display:flex;gap:10px;align-items:center"><b>${j && j[k] ? hora(j[k]) : '—'}</b>${k === ultimo && puede('asis') ? `<button class="link" data-borrar="${k}" title="Eliminar esta hora">Eliminar</button>` : ''}</span></div>`).join('');
