@@ -220,6 +220,16 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 
   <!-- CONFIGURACIÓN -->
   <div id="tConf" class="hidden">
+    <div class="card"><h2>Contacto y grupos</h2>
+      <p class="muted">Se muestran a los empleados que tengan un módulo en "Solo consulta": a dónde seguir reportando y cómo escribirte para que les reactives el módulo.</p>
+      <div class="filtros">
+        <div><label for="ajWa">Tu WhatsApp</label><input id="ajWa" inputmode="tel" placeholder="Ej.: 3001234567"></div>
+        <div><label for="ajMov">Grupo de WhatsApp de movimientos (enlace)</label><input id="ajMov" placeholder="https://chat.whatsapp.com/..."></div>
+        <div><label for="ajAsis">Grupo de Telegram de asistencia (enlace)</label><input id="ajAsis" placeholder="https://t.me/..."></div>
+        <div><label for="ajArq">Grupo de Telegram de arqueos (enlace)</label><input id="ajArq" placeholder="https://t.me/..."></div>
+        <div><button class="btn" id="ajGuardar">Guardar</button></div>
+      </div>
+    </div>
     <div class="grid2">
       <div class="card"><div class="top"><h2>Empresas</h2><button class="btn peq" data-nuevo="empresa">＋ Nueva</button></div><div id="lEmpresas"></div></div>
       <div class="card"><div class="top"><h2>Usuarios (caja POS)</h2><button class="btn peq" data-nuevo="usuario_pos">＋ Nuevo</button></div>
@@ -242,7 +252,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222223842';
+  var V = '20261222225453';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -272,7 +282,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222223842"></script>
+<script src="recargos.js?v=20261222225453"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1652,7 +1662,19 @@ function fila(nombre, sub, activo, ent, id) {
   return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
     <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
 }
+function pintarAjustes() {
+  const a = E.ajustes || {};
+  $('ajWa').value = a.wa_admin || ''; $('ajMov').value = a.wa_grupo_mov || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';
+}
+$('ajGuardar').onclick = async () => {
+  const wa = $('ajWa').value.replace(/\D/g, ''), url = v => v.trim();
+  if (wa && wa.length < 10) { toast('Revisa tu número de WhatsApp'); return; }
+  for (const [id, n] of [['ajMov', 'WhatsApp'], ['ajAsis', 'Telegram'], ['ajArq', 'Telegram']]) if (url($(id).value) && !/^https:\/\//.test(url($(id).value))) { toast(`El enlace del grupo de ${n} debe empezar por https://`); return; }
+  try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { wa_admin: wa.length === 10 ? '57' + wa : wa, wa_grupo_mov: url($('ajMov').value), tg_grupo_asis: url($('ajAsis').value), tg_grupo_arq: url($('ajArq').value) } }); pintarAjustes(); toast('Guardado'); }
+  catch (e) { toast(e.message); }
+};
 function pintarConfig() {
+  pintarAjustes();
   const t = (rows, vacio) => rows.length ? `<table>${rows.join('')}</table>` : `<p class="muted">${vacio}</p>`;
   $('lEmpresas').innerHTML = t(E.empresas.map(e => fila(e.nombre, '', e.activa, 'empresa', e.id)), 'Sin empresas.');
   $('lUsuarios').innerHTML = t(E.usuarios_pos.map(u => fila(u.nombre, esc(nomEmpresa(u.empresa_id)), u.activo, 'usuario_pos', u.id)), 'Sin usuarios POS.');
