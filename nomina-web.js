@@ -97,6 +97,14 @@ function nomPost() {
   clearTimeout(nomSyncInt._t); nomSyncInt._t = setTimeout(nomSyncInt, 1500);
 }
 /* ---- Desprendibles publicados y disponible para adelantos (lo que ve cada empleado en su aplicativo) ---- */
+// Adelantos y pagos de nómina del mes, para que el empleado vea sus cuentas claras
+function movsMes(e, ym) {
+  const it = p => ({ fecha: p.date, valor: Math.round(+p.amount || 0), medio: p.method || "", nota: (p.note || "").replace(/^Movimiento #\d+ · /, "") });
+  return {
+    adelantosL: S.pays.filter(p => p.empId === e.id && p.kind === "adelanto" && (p.concept || "salario") === "salario" && (p.period || String(p.date).slice(0, 7)) === ym).sort((a, b) => a.date.localeCompare(b.date)).map(it),
+    pagosL: S.pays.filter(p => p.empId === e.id && p.kind === "nomina" && p.period === ym).sort((a, b) => a.date.localeCompare(b.date)).map(it)
+  };
+}
 async function nomSyncInt() {
   try {
     const meses = (WEB.desp_meses || []).filter(m => /^\d{4}-\d{2}$/.test(m)), hoyS = today(), ymHoy = hoyS.slice(0, 7);
@@ -110,12 +118,14 @@ async function nomSyncInt() {
         if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: e.id, period: ym, date: hoyS, days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
         const d = slipModel(liq);
         desp.push({ empleado_id: e.id, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
-          neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null } });
+          neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null,
+          cuentas: (q => ({ devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo) }))(saldoInfo(e, ym)), ...movsMes(e, ym) } });
       });
       // Disponible para adelanto (mes en curso)
       if (!e.retiredOn && activeIn(e, ymHoy)) {
         // Saldo a cobrar del mes a hoy: devengado − descuentos − adelantos − descuadres − pagos de nómina
-        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(saldoInfo(e, ymHoy).saldo)) });
+        const q = saldoInfo(e, ymHoy);
+        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(q.saldo)), detalle: { devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo), ...movsMes(e, ymHoy) } });
       }
     });
     if (desp.length) await sbc.rpc("nom_admin_desp_guardar", { p: desp });
