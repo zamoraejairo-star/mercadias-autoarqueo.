@@ -256,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223010626';
+  var V = '20261223011424';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223010626"></script>
+<script src="recargos.js?v=20261223011424"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -481,14 +481,29 @@ function pintarIniVentas() {
 async function pintarIniMovs() {
   let dias = [];
   try { dias = await rpc('arq_admin_sin_movs', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { }
-  const n = dias.reduce((a, d) => a + d.cajas.length, 0);
-  $('iniMovs').classList.toggle('hidden', !n);
-  if (!n) return;
-  $('iniMovs').innerHTML = `<h2>Días sin movimientos <span class="muted">${n} caja${n > 1 ? 's' : ''}-día</span></h2>
-    <p class="muted" style="margin:4px 0 8px">Estas cajas no tienen ningún movimiento registrado ese día. Pega el texto con los movimientos para importarlos (o márcalas "Sin venta" en el arqueo).</p>
-    <div style="max-height:260px;overflow:auto">${dias.map((d, i) => `<div style="padding:6px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;min-width:120px">${fechaCorta(d.fecha)}</b>
-      <span class="muted" style="font-size:13px;flex:1">${d.cajas.map(c => esc(c.caja)).join(', ')}</span><button class="btn peq sec" data-movdia="${i}">📝 Pegar movimientos</button></div>`).join('')}</div>`;
-  $('iniMovs').querySelectorAll('[data-movdia]').forEach(b => b.onclick = () => { const d = dias[Number(b.dataset.movdia)]; textoMov({ fecha: d.fecha, alTerminar: cargarInicio }); });
+  const pend = dias.map(d => ({ fecha: d.fecha, cajas: d.cajas.filter(c => !c.confirmada) })).filter(d => d.cajas.length);
+  const conf = dias.map(d => ({ fecha: d.fecha, cajas: d.cajas.filter(c => c.confirmada) })).filter(d => d.cajas.length);
+  const n = pend.reduce((a, d) => a + d.cajas.length, 0), nc = conf.reduce((a, d) => a + d.cajas.length, 0);
+  const box = $('iniMovs');
+  box.classList.toggle('hidden', !n && !nc);
+  if (!n && !nc) return;
+  const abierto = box.dataset.verConf === '1';
+  const chip = (d, c, confirmada) => `<span class="chip" style="display:inline-flex;align-items:center;gap:6px;margin:2px;cursor:default">${esc(c.caja)}${E.empresas.length > 1 && c.empresa ? ` <span class="muted" style="font-size:11px">${esc(c.empresa.split(' ')[0])}</span>` : ''}
+    <button class="btn peq ${confirmada ? 'sec' : 'sec'}" style="padding:2px 8px;font-size:12px" data-sm="${d.fecha}|${c.empresa_id}|${c.usuario_id || ''}|${confirmada ? 0 : 1}" title="${confirmada ? 'Volver a ponerla en la alerta' : 'Confirmar que no tuvo movimientos'}">${confirmada ? '↩︎ Deshacer' : 'No tuvo'}</button></span>`;
+  box.innerHTML = `<h2>Días sin movimientos <span class="muted">${n} caja${n === 1 ? '' : 's'}-día</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Estas cajas no tienen ningún movimiento ese día. Pega el texto con los movimientos del día, o toca <b>"No tuvo"</b> en la caja para confirmar que no hubo movimientos (se puede deshacer).</p>
+    ${n ? `<div style="max-height:320px;overflow:auto">${pend.map((d, i) => `<div style="padding:6px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;min-width:120px">${fechaCorta(d.fecha)}</b>
+      <span style="flex:1">${d.cajas.map(c => chip(d, c, false)).join('')}</span><button class="btn peq sec" data-movdia="${i}">📝 Pegar movimientos</button></div>`).join('')}</div>` : '<p class="muted">No quedan cajas pendientes.</p>'}
+    ${nc ? `<button class="btn peq sec" id="smVerConf" style="margin-top:8px">${abierto ? '▾' : '▸'} Confirmadas sin movimientos (${nc})</button>
+      ${abierto ? `<div style="max-height:240px;overflow:auto;margin-top:6px">${conf.map(d => `<div style="padding:6px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;min-width:120px">${fechaCorta(d.fecha)}</b><span style="flex:1">${d.cajas.map(c => chip(d, c, true)).join('')}</span></div>`).join('')}</div>` : ''}` : ''}`;
+  box.querySelectorAll('[data-movdia]').forEach(b => b.onclick = () => { const d = pend[Number(b.dataset.movdia)]; textoMov({ fecha: d.fecha, alTerminar: cargarInicio }); });
+  box.querySelectorAll('[data-sm]').forEach(b => b.onclick = async () => {
+    const [f, emp, usu, conf1] = b.dataset.sm.split('|');
+    b.disabled = true;
+    try { await rpc('arq_admin_sin_movs_marcar', { p_empresa: emp, p_usuario: usu || null, p_fecha: f, p_confirmar: conf1 === '1' }); toast(conf1 === '1' ? 'Confirmada sin movimientos' : 'Volvió a la alerta'); pintarIniMovs(); }
+    catch (e) { b.disabled = false; toast(e.message); }
+  });
+  if ($('smVerConf')) $('smVerConf').onclick = () => { box.dataset.verConf = abierto ? '0' : '1'; pintarIniMovs(); };
 }
 async function pintarIniDesc() {
   let pend = [];
