@@ -130,7 +130,8 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <button class="chip on" data-tab="hist">Movimientos</button>
     <button class="chip" data-tab="val">Por validar <span class="num hidden" id="numVal"></span></button>
     <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
-    <button class="btn peq sec" id="bTextoMov" style="margin-left:auto">📝 Registrar por texto</button>
+    <button class="btn peq sec" id="bExportTexto" style="margin-left:auto">📋 Exportar a texto</button>
+    <button class="btn peq sec" id="bTextoMov">📝 Registrar por texto</button>
     <button class="btn peq" id="bCrearMov">＋ Registrar a nombre de empleado</button>
   </div>
 
@@ -252,7 +253,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222225857';
+  var V = '20261222230911';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -282,7 +283,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222225857"></script>
+<script src="recargos.js?v=20261222230911"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -941,6 +942,49 @@ function textoMov() {
   };
 }
 $('bTextoMov').onclick = textoMov;
+
+// ---- Exportar movimientos a texto (temporal: se genera cada vez, no se guarda) ----
+function lineaTexto(r) {
+  const p = [r.reportante || 'Sin reportante', r.usuario ? `Usuario ${r.usuario} (${r.empresa})` : r.empresa, `${r.tipo}${Number(r.valor) > 0 ? ' ' + COP(r.valor) : ''}${r.receptor ? ' Recibe ' + r.receptor : ''}${r.proveedor ? ' Proveedor ' + r.proveedor : ''}${r.nota ? ' Nota: ' + r.nota.replace(/\s*\n\s*/g, ' ') : ''}`];
+  const est = [r.anulado ? 'ANULADO' : '', r.verificacion === 'rechazado' ? 'NO CONFIRMADO' : r.verificacion === 'por_verificar' ? 'por confirmar' : '', r.validacion === 'pendiente' ? 'por validar' : ''].filter(Boolean);
+  return p.join(' - ') + ` - ${fechaCorta(r.fecha).replace(/ de /g, ' ')} ${hora(r.creado)}` + (est.length ? ` [${est.join(', ')}]` : '');
+}
+function exportarTexto() {
+  const ef = { rango: FM.rango, desde: rangoFechas(FM)[0], hasta: rangoFechas(FM)[1] };
+  const hayFiltros = ['empresa', 'usuario', 'tipo', 'rep', 'verif'].some(k => FM[k]);
+  abrirModal(`<h2>Exportar movimientos a texto</h2>
+    <p class="muted">El texto se arma en este momento con lo que está registrado; no se guarda. Cópialo o compártelo para llevártelo. Cada línea usa el mismo formato de "Registrar por texto".</p>
+    <div class="chips" id="etRangos"></div>
+    <div class="filtros" style="margin-top:8px"><div><label for="etDesde">Desde</label><input type="date" id="etDesde"></div><div><label for="etHasta">Hasta</label><input type="date" id="etHasta"></div></div>
+    ${hayFiltros ? `<label class="check"><input type="checkbox" id="etFiltros" checked> Usar los filtros actuales de Movimientos (${$('hResumenF').textContent.replace('Filtrando por ', '') || 'empresa, usuario…'})</label>` : ''}
+    <label class="check"><input type="checkbox" id="etAnul"> Incluir anulados y no confirmados</label>
+    <div class="fila"><button class="btn" id="etGenerar">Generar texto</button></div>
+    <div id="etRes"></div>`, true);
+  const pintarR = () => { $('etRangos').innerHTML = RANGOS.map(([k, l]) => `<button class="chip ${ef.rango === k ? 'on' : ''}" data-r="${k}">${l}</button>`).join('');
+    $('etRangos').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { ef.rango = b.dataset.r; if (ef.rango !== 'otro') { const [d, h] = rangoFechas({ rango: ef.rango }); ef.desde = d; ef.hasta = h; } $('etDesde').value = ef.desde; $('etHasta').value = ef.hasta; pintarR(); }); };
+  $('etDesde').value = ef.desde; $('etHasta').value = ef.hasta; $('etDesde').max = $('etHasta').max = E.hoy; pintarR();
+  ['etDesde', 'etHasta'].forEach(id => $(id).onchange = () => { ef.rango = 'otro'; ef.desde = $('etDesde').value; ef.hasta = $('etHasta').value; pintarR(); });
+  $('etGenerar').onclick = async () => {
+    if (!ef.desde || !ef.hasta || ef.desde > ef.hasta) { $('etRes').innerHTML = '<p class="error">Revisa las fechas.</p>'; return; }
+    $('etRes').innerHTML = '<p class="muted">Generando…</p>';
+    let rows;
+    try { rows = await rpc('mov_admin_movimientos', { p_desde: ef.desde, p_hasta: ef.hasta }); } catch (e) { $('etRes').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    if ($('etFiltros') && $('etFiltros').checked) rows = rows.filter(r => (!FM.empresa || r.empresa_id === FM.empresa) && (!FM.usuario || r.usuario_id === FM.usuario) && (!FM.tipo || r.tipo_id === FM.tipo) && (!FM.rep || r.reportante_id === FM.rep) && (!FM.verif || r.verificacion === FM.verif));
+    if (!$('etAnul').checked) rows = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado');
+    rows.sort((a, b) => (a.fecha + (a.creado || '')).localeCompare(b.fecha + (b.creado || '')));
+    const v = rows.filter(r => !r.anulado && r.verificacion !== 'rechazado'), tot = v.reduce((a, r) => a + Number(r.valor || 0), 0);
+    const porTipo = {}; v.forEach(r => porTipo[r.tipo] = (porTipo[r.tipo] || 0) + Number(r.valor || 0));
+    const cab = `Movimientos ${ef.desde === ef.hasta ? 'del ' + fechaCorta(ef.desde) : 'del ' + fechaCorta(ef.desde) + ' al ' + fechaCorta(ef.hasta)} · ${rows.length} registro${rows.length === 1 ? '' : 's'} · Total ${COP(tot)}\n`
+      + Object.entries(porTipo).sort((a, b) => b[1] - a[1]).map(([t, x]) => `  ${t}: ${COP(x)}`).join('\n');
+    const txt = rows.length ? cab + '\n\n' + rows.map(lineaTexto).join('\n') : 'No hay movimientos en ese rango.';
+    $('etRes').innerHTML = `<textarea id="etTexto" readonly rows="12" style="width:100%;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1.5px solid var(--borde);border-radius:10px;margin-top:10px"></textarea>
+      <div class="fila"><span class="muted" style="flex:1">${rows.length} línea${rows.length === 1 ? '' : 's'}</span>${navigator.share ? '<button class="btn sec" id="etCompartir">Compartir</button>' : ''}<button class="btn" id="etCopiar">Copiar texto</button></div>`;
+    $('etTexto').value = txt;
+    $('etCopiar').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('Texto copiado'); } catch (e) { $('etTexto').select(); document.execCommand('copy'); toast('Texto copiado'); } };
+    if ($('etCompartir')) $('etCompartir').onclick = () => navigator.share({ title: 'Movimientos', text: txt }).catch(() => { });
+  };
+}
+$('bExportTexto').onclick = exportarTexto;
 // Grupos de botones de módulos en la ficha del empleado
 document.addEventListener('click', e => { const b = e.target.closest('[data-modv]'); if (!b) return; b.parentElement.querySelectorAll('[data-modv]').forEach(x => x.classList.toggle('on', x === b)); });
 const MODN = { mov: 'Movimientos', asis: 'Asistencia', arq: 'Arqueo' };
