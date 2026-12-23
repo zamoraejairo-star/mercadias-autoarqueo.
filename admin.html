@@ -253,7 +253,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222230911';
+  var V = '20261222233613';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -283,7 +283,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222230911"></script>
+<script src="recargos.js?v=20261222233613"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1136,7 +1136,7 @@ function pintarAsis() {
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
   $('asisContenido').innerHTML = (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${rows.length})</h2>${rows.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${rows.map(r => `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
-      ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
+      ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" title="Anular">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
       <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
       <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
       <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada ordinaria de 7 h al día —o la del perfil— y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>`)

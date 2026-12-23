@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222230911';
+  var V = '20261222233613';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -867,7 +867,7 @@ function pintarAsis() {
   const ultimo = marcados.length ? marcados[marcados.length - 1][0] : null;
   const PM = { manual: 'hora manual', nocturna: 'horario nocturno', manual_nocturna: 'hora manual nocturna' };
   $('asisLineas').innerHTML = (marcados.length ? marcados : [['entrada', 'Entrada']]).map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}">
-      <span>${n}${pend[k] ? `<br><span class="badge pendiente">Por validar · ${PM[pend[k]] || ''}</span>` : ''}</span>
+      <span>${n}${k === 'salida' && j && j.salida_arqueo ? ' <span class="badge">al hacer el arqueo</span>' : ''}${pend[k] ? `<br><span class="badge pendiente">Por validar · ${PM[pend[k]] || ''}</span>` : ''}</span>
       <span style="display:flex;gap:10px;align-items:center"><b>${j && j[k] ? hora(j[k]) : '—'}</b>${k === ultimo && puede('asis') ? `<button class="link" data-borrar="${k}" title="Eliminar esta hora">Eliminar</button>` : ''}</span></div>`).join('');
   $('asisLineas').querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
     const n = EVENTOS.find(e => e[0] === b.dataset.borrar)[1];
@@ -899,7 +899,7 @@ async function marcar(ev, b) {
   $('iFotoAsis').value = ''; $('iFotoAsis').click();
 }
 // Salida: soportes del POS (reporte de venta y arqueo del sistema)
-const requierePos = () => !!(cfg && (cfg.empresas || []).some(e => (e.usuarios || []).length));
+const requierePos = () => !!(cfg && (cfg.empresas || []).some(e => (e.usuarios || []).length)) && !(asis && asis.jornada && asis.jornada.fotos && asis.jornada.fotos.pos_venta && asis.jornada.fotos.pos_arqueo);
 let posFotos = { venta: null, arqueo: null };
 function pintarPos() {
   [['venta', 'boxPosVenta'], ['arqueo', 'boxPosArqueo']].forEach(([k, id]) => {
@@ -1101,6 +1101,10 @@ async function abrirArqueo(c) {
         : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial ${d.base_provisional ? '(provisional, la confirma el administrador)' : '(último conteo)'}</span><b>${COP(d.base_inicial)}</b></div></div>
         <button type="button" class="link" id="arqBaseToggle" style="background:none;border:0;padding:6px 0;cursor:pointer;color:var(--verde);font-weight:600">✏️ ${Number(d.base_inicial) === 0 ? 'La base está en $0: sugerir base' : '¿La base está mal? Corregirla'}</button>
         <div id="arqBaseCorr" class="hidden">${formBaseHTML('arqBaseNueva', 'arqBaseMot')}</div>`}
+      <label>Fotos del sistema POS</label>
+      <div class="muted" style="font-size:13px">Al guardar el arqueo también queda marcada tu salida, con estas fotos como soporte.</div>
+      <label class="foto-box" for="iArqPosV" id="boxArqPosV" style="margin-top:6px"><span>📷 Reporte de venta del POS</span></label><input id="iArqPosV" type="file" accept="image/*" class="hidden">
+      <label class="foto-box" for="iArqPosA" id="boxArqPosA" style="margin-top:6px"><span>📷 Arqueo hecho en el POS</span></label><input id="iArqPosA" type="file" accept="image/*" class="hidden">
       <label for="arqVenta">Venta total del día (según el sistema)</label>
       <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
     </div>
@@ -1123,6 +1127,12 @@ async function abrirArqueo(c) {
   if ($('arqBase')) $('arqBase').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
   if ($('arqBaseToggle')) { enlazarMoneda($('arqForm')); $('arqBaseToggle').onclick = () => $('arqBaseCorr').classList.toggle('hidden'); }
   $('arqCancelar').onclick = cargarCajas;
+  arqPos = { v: null, a: null };
+  [['iArqPosV', 'v', 'boxArqPosV', 'Reporte de venta del POS'], ['iArqPosA', 'a', 'boxArqPosA', 'Arqueo hecho en el POS']].forEach(([id, k, box, n]) => $(id).addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { arqPos[k] = await reducir(f, 1400, 0.72); const u = URL.createObjectURL(arqPos[k]); $(box).innerHTML = `<img src="${u}" alt="${n}"><span>${n} · cambiar</span>`; $('arqErr').textContent = ''; }
+    catch { toast('No se pudo leer la foto. Intenta con otra.'); }
+  }));
   $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
   $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
   $('arqRevisar').onclick = revisarArqueo;
@@ -1147,24 +1157,32 @@ function revisarArqueo() {
   const venta = Number($('arqVenta').value.replace(/\D/g, ''));
   if (baseCorregida() !== null && !$('arqBaseMot').value.trim()) { $('arqErr').textContent = 'Escribe por qué corriges la base.'; return; }
   if (arq.datos.sin_base && !$('arqBase').value) { $('arqErr').textContent = 'Escribe la base inicial sugerida.'; return; }
+  if (!arqPos.v) { $('arqErr').textContent = 'Falta la foto del reporte de venta del POS.'; return; }
+  if (!arqPos.a) { $('arqErr').textContent = 'Falta la foto del arqueo del POS.'; return; }
   if (!$('arqVenta').value) { $('arqErr').textContent = 'Escribe la venta total del día.'; return; }
   const { total } = conteo();
   $('arqErr').textContent = '';
   if (!confirm(`¿Guardar el arqueo de ${arq.caja.nombre}?\n\n${baseCorregida() !== null ? 'Base corregida (por validar): ' + COP(baseCorregida()) + '\n' : ''}Venta total: ${COP(venta)}\nEfectivo contado: ${COP(total)}\n\nAl guardarlo asumes la responsabilidad de este arqueo y no se puede volver a hacer.`)) return;
   guardarArqueo(venta);
 }
+let arqPos = { v: null, a: null };
 async function guardarArqueo(venta) {
   const bc = baseCorregida(), bm = $('arqBaseMot') ? $('arqBaseMot').value.trim() : '';
   const b = $('arqRevisar'); b.disabled = true; b.textContent = 'Guardando…';
   try {
+    b.textContent = 'Subiendo fotos…';
+    const fv = await subirFoto(arqPos.v), fa = await subirFoto(arqPos.a);
+    b.textContent = 'Guardando…';
     const r = await rpc('arq_guardar', { p_token: token, p_empresa: arq.caja.empresa_id, p_usuario: arq.caja.usuario_id, p_venta: venta, p_conteo: conteo().c,
       p_base_sugerida: arq.datos.sin_base ? Number($('arqBase').value.replace(/\D/g, '')) : null });
-    let r2 = r; cargarMisPend();
+    let r2 = r, sal = null; cargarMisPend();
+    try { sal = await rpc('arq_fotos_pos', { p_token: token, p_id: r.id, p_foto_venta: fv, p_foto_arqueo: fa }); } catch (e3) { toast('El arqueo se guardó, pero las fotos del POS no: ' + msgError(e3)); }
     if (!arq.datos.sin_base && bc !== null && bc !== Number(r.base_inicial)) {
       try { r2 = await rpc('arq_sugerir_base', { p_token: token, p_id: r.id, p_base: bc, p_motivo: bm }); }
       catch (e2) { toast('El arqueo se guardó, pero la corrección de base no: ' + msgError(e2)); }
     }
     $('arqForm').innerHTML = `<div class="card"><h2>Arqueo guardado ✓</h2><div class="muted">${esc(arq.caja.nombre)} · ${hora(r.creado)}</div>
+      ${sal && sal.salida && sal.salida_arqueo ? `<div class="aviso" style="margin-top:10px">🕘 Tu salida quedó marcada a las <b>${hora(sal.salida)}</b>, la hora del arqueo. Si sigues trabajando, en Asistencia puedes eliminar esa salida.</div>` : ''}
       ${detalleArqueo(r2)}
       <button class="btn sec" style="margin-top:14px" id="arqVolver">Volver a las cajas</button></div>`;
     $('arqVolver').onclick = cargarCajas;
