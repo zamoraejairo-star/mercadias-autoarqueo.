@@ -125,6 +125,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
     <div class="card hidden" id="iniVentas"></div>
+    <div class="card hidden" id="iniBases"></div>
     <div class="card hidden" id="iniMovs"></div>
     <div class="card" id="iniNom"><h2>Nómina</h2><p class="muted">Cargando…</p></div>
   </div>
@@ -256,7 +257,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223011424';
+  var V = '20261223011749';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +287,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223011424"></script>
+<script src="recargos.js?v=20261223011749"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -441,7 +442,37 @@ const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_vent
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases();
+}
+// Bases iniciales en $0 (excepto días sin venta). La base sale de lo que quedó en caja en el arqueo anterior.
+async function pintarIniBases() {
+  let items = [];
+  try { items = await rpc('arq_admin_bases_cero', { p_desde: DESDE_ARQ, p_hasta: E.hoy }); } catch (e) { }
+  const box = $('iniBases');
+  box.classList.toggle('hidden', !items.length);
+  if (!items.length) return;
+  const dias = {}; items.forEach(x => (dias[x.fecha] = dias[x.fecha] || []).push(x));
+  box.innerHTML = `<h2>Bases de inicio en $0 <span class="muted">${items.length} caja${items.length > 1 ? 's' : ''}-día</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Escribe con cuánto arrancó cada caja (Enter guarda y pasa a la siguiente). Se registra como lo que quedó en caja en el arqueo anterior; si luego necesitas el detalle, toca <b>Conteo</b> para editarlo por total o por denominaciones.</p>
+    <div style="max-height:380px;overflow:auto">${Object.entries(dias).map(([f, xs]) => `<div style="padding:6px 0;border-top:1px solid #eef2ef"><b style="font-size:13px">${fechaCorta(f)}</b>
+      ${xs.map(x => { const k = items.indexOf(x); return `<div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><span style="min-width:110px">${esc(x.caja)} <span class="muted" style="font-size:12px">${esc(x.empresa)}</span><br><span class="muted" style="font-size:11px">${x.origen_fecha ? 'queda en el arqueo del ' + fechaCorta(x.origen_fecha) : 'sin arqueo anterior'}</span></span>
+        <input data-bas="${k}" inputmode="numeric" placeholder="$ base" style="max-width:150px;padding:6px 10px">
+        <button class="btn peq" data-basok="${k}">Guardar</button>${x.origen_fecha ? `<button class="btn peq sec" data-bascon="${k}">Conteo</button>` : ''}<span class="muted" data-basmsg="${k}" style="font-size:12px"></span></div>`; }).join('')}</div>`).join('')}</div>`;
+  const fila = k => box.querySelector(`[data-bas="${k}"]`);
+  const siguiente = k => { const ins = [...box.querySelectorAll('[data-bas]')].filter(i => !i.disabled); const n = ins.find(i => Number(i.dataset.bas) > k) || ins[0]; n && n.focus(); };
+  const guardarB = async k => {
+    const x = items[k], v = fila(k).value.replace(/\D/g, '');
+    if (!v || Number(v) <= 0) { fila(k).focus(); toast('Escribe la base de inicio'); return; }
+    try {
+      const r = await rpc('arq_admin_fijar_base', { p_id: x.id, p_base: Number(v) });
+      fila(k).disabled = true; box.querySelector(`[data-basok="${k}"]`).disabled = true;
+      box.querySelector(`[data-basmsg="${k}"]`).textContent = Number(r.base) === Number(v) ? '✓ ' + COP(v) : '⚠️ quedó en ' + COP(r.base) + ' (revisa el arqueo anterior)';
+      siguiente(k);
+    } catch (e) { toast(e.message); }
+  };
+  box.querySelectorAll('[data-bas]').forEach(i => { i.oninput = () => { const v = i.value.replace(/\D/g, '').slice(0, 12); i.value = v ? COP(v) : ''; }; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); guardarB(Number(i.dataset.bas)); } }; });
+  box.querySelectorAll('[data-basok]').forEach(b => b.onclick = () => guardarB(Number(b.dataset.basok)));
+  box.querySelectorAll('[data-bascon]').forEach(b => b.onclick = () => { const x = items[Number(b.dataset.bascon)]; cola = null; abrirArqRapido({ fecha: x.origen_fecha, empresa_id: x.empresa_id, usuario_id: x.usuario_id }); });
 }
 // Cajas-día sin venta reportada: escribir la venta o confirmar que no hubo venta
 function pintarIniVentas() {
