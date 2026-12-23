@@ -179,7 +179,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
     <div class="card">
-      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
+      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aDescanso">😴 Marcar descanso</button><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
       <div class="muted" id="aResumenF" style="margin-top:6px"></div>
       <div id="aPanel" class="hidden">
         <div class="filtros" style="margin-top:10px">
@@ -263,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223085602';
+  var V = '20261223102216';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223085602"></script>
+<script src="recargos.js?v=20261223102216"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1414,6 +1414,36 @@ const hm = m => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} m`;
 let NOMW = null, NOMW_t = 0;
 const KIND_NOM = { work: 'Trabajó', rest: 'Descansó', falta: 'Falta', permiso: 'Permiso sin pago', incap: 'Incapacidad o licencia' };
 // Días sin ninguna marca (días anteriores, o hoy pasadas las 9 p. m.) de quien registra asistencia en la app
+// Marcar a mano que un empleado descansó (hoy u otro día)
+function marcarDescanso() {
+  const emps = E.empleados.filter(e => e.activo && e.perfil !== 'directivo');
+  abrirModal(`<h2>Marcar descanso</h2>
+    <p class="muted">El día queda como descanso en la nómina (no cuenta como trabajado). Si el empleado ya tiene marcas ese día, primero corrige su asistencia.</p>
+    <label for="mdFecha">Fecha</label><input type="date" id="mdFecha" value="${E.hoy}">
+    <label>Empleado</label><div class="chips" id="mdEmps">${emps.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('')}</div>
+    <label for="mdNota">Nota (opcional)</label><input id="mdNota" maxlength="200" placeholder="Ej.: día libre de la semana, permiso…">
+    <p class="error" id="mdErr"></p>
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mdOk">Marcar descanso</button></div>`);
+  $('mdEmps').querySelectorAll('[data-mde]').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  $('mdOk').onclick = async () => {
+    const f = $('mdFecha').value, sel = [...$('mdEmps').querySelectorAll('[data-mde].on')].map(b => b.dataset.mde), nota = $('mdNota').value.trim();
+    if (!f) { $('mdErr').textContent = 'Elige la fecha.'; return; }
+    if (!sel.length) { $('mdErr').textContent = 'Elige al menos un empleado.'; return; }
+    $('mdOk').disabled = true; const con = [];
+    try {
+      const rows = await rpc('asis_admin', { p_desde: f, p_hasta: f }).catch(() => []);
+      for (const id of sel) {
+        if ((rows || []).some(r => r.empleado_id === id && r.fecha === f && r.entrada)) { con.push((E.empleados.find(e => e.id === id) || {}).nombre); continue; }
+        await rpc('nom_admin_set', { p_col: 'days', p_id: id + '_' + f, p_data: { empId: id, date: f, kind: 'rest', confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: 'Descanso marcado por el administrador' + (nota ? ' · ' + nota : '') } });
+      }
+      NOMW_t = 0; await cargarNomW().catch(() => {});
+      if (con.length) { $('mdErr').textContent = 'No se marcó a ' + con.join(', ') + ': ya tiene marcas ese día.'; $('mdOk').disabled = false; }
+      else cerrarModal();
+      toast('Descanso marcado'); if (tabActual === 'asis') pintarAsis();
+    } catch (e) { $('mdErr').textContent = e.message; $('mdOk').disabled = false; }
+  };
+}
+$('aDescanso').onclick = marcarDescanso;
 function diasSinMarca(rows, desde, hasta) {
   const horaB = new Date(Date.now() - 5 * 3600e3).getUTCHours(), out = [];
   const docs = ((NOMW && NOMW.docs) || {}).days || [];
@@ -1422,7 +1452,7 @@ function diasSinMarca(rows, desde, hasta) {
     E.empleados.filter(e => e.activo && ((e.modulos || {}).asis || 'editar') === 'editar' && (e.creado || '').slice(0, 10) <= d).forEach(e => {
       if (rows.some(r => r.empleado_id === e.id && r.fecha === d)) return;
       const decl = ((NOMW && NOMW.descansos) || []).find(x => x.empleado_id === e.id && x.fecha === d) || null;
-      if (d === E.hoy && horaB < 21 && !decl) return;
+      if (d === E.hoy && horaB < 21 && !decl && !docs.some(x => x.id === e.id + '_' + d)) return;
       out.push({ fecha: d, empleado: e.nombre, empleado_id: e.id, empresas: e.empresas, doc: docs.find(x => x.id === e.id + '_' + d) || null, declarado: decl ? decl.declarado_en : null });
     });
   }

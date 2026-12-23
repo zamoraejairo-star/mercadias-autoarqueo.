@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223085602';
+  var V = '20261223102216';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -868,7 +868,7 @@ async function cargarAsisDir() {
   const box = $('asisDir'); fAsisDir = fAsisDir || cfg.hoy;
   let r; try { r = await rpc('dir_asistencia', { p_token: token, p_fecha: fAsisDir }); } catch (e) { box.innerHTML = `<div class="card"><p class="error">${esc(msgError(e))}</p></div>`; return; }
   const est = x => { const j = x.jornada;
-    if (!j) return x.descanso ? ['😴 Declaró descanso', 'ok'] : !x.marca ? ['No marca en el aplicativo', ''] : ['Sin marcar', 'pendiente'];
+    if (!j) return x.descanso_admin ? ['😴 Descansa', 'ok'] : x.descanso ? ['😴 Declaró descanso', 'ok'] : !x.marca ? ['No marca en el aplicativo', ''] : ['Sin marcar', 'pendiente'];
     if (j.salida) return [j.salida_auto ? 'Salida (completada por el sistema)' : 'Ya salió', ''];
     if ((j.sal_r2 && !j.lle_r2) || (j.sal_r1 && !j.lle_r1)) return ['En receso', 'pendiente'];
     return ['Trabajando', 'ok']; };
