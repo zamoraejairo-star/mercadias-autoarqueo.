@@ -118,7 +118,8 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <button class="link" id="bSalir">Salir</button>
     </div>
     <div id="pMov">
-    <div style="margin-top:18px"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
+    <div style="margin-top:18px" id="boxRegistrar"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
+    <div class="aviso hidden" data-solo="mov" style="margin-top:14px">👁️ Solo consulta: puedes ver tus movimientos; el administrador los registra.</div>
 
 <div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
     <div class="card hidden" id="cardRechazados" style="background:#fef3f2;border-color:#fecdca">
@@ -160,6 +161,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="muted" id="asisFecha"></div>
         <div class="reloj" id="asisReloj"></div>
         <div id="asisEmpresa" class="hidden"><label>Empresa donde trabajas hoy</label><div class="chips" id="cAsisEmp"></div></div>
+        <div class="aviso hidden" data-solo="asis" style="margin-top:14px">👁️ Solo consulta: puedes ver tu asistencia; el administrador la registra.</div>
         <div id="asisAcciones" style="margin-top:14px"></div>
         <input id="iFotoAsis" type="file" accept="image/*" capture="environment" class="hidden">
         <div class="muted centro" style="margin-top:8px;font-size:13px">📷 Cada marcación se registra con una foto tuya.</div>
@@ -171,6 +173,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="error" id="asisErr"></div>
       </div>
       <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
+      <div class="card"><h2>Mis registros recientes</h2><div id="asisHist" class="muted" style="margin-top:6px">Cargando…</div></div>
     </div>
 
     <!-- AUTOARQUEO -->
@@ -178,6 +181,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
       <div class="card" id="arqLista">
         <div class="top"><h2>Autoarqueo</h2><button class="link" id="bArqAct">↻ Actualizar</button></div>
+        <div class="aviso hidden" data-solo="arq" style="margin-top:8px">👁️ Solo consulta: puedes revisar tus arqueos; el administrador los registra.</div>
         <label for="aqFecha">Fecha</label><select id="aqFecha"></select>
         <label for="aqCaja">Caja</label><select id="aqCaja"></select>
         <div id="cajas" style="margin-top:12px"></div>
@@ -290,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222222444';
+  var V = '20261222223842';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -340,6 +344,7 @@ const ERRORES = {
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
+  SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
   RECEPTOR_REQUERIDO: 'Selecciona quién recibió.',
   ACCESO_VENCIDO: 'Ese acceso ya venció o no está autorizado.',
@@ -425,17 +430,30 @@ async function iniciar() {
     cfg = await rpc('mov_config', { p_token: token });
     $('nombre').textContent = cfg.nombre;
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
-    vista('vInicio');
+    vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') cargarAsis(); if (panel === 'pArq') cargarCajas();
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
+}
+// Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
+const mod = k => (cfg && cfg.modulos && cfg.modulos[k]) || 'editar';
+const puede = k => mod(k) === 'editar';
+const PANEL_MOD = { pMov: 'mov', pAsis: 'asis', pArq: 'arq' };
+function aplicarModulos() {
+  const vis = Object.keys(PANEL_MOD).filter(p => mod(PANEL_MOD[p]) !== 'no');
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('hidden', !vis.includes(b.dataset.p)));
+  $('nav').classList.toggle('hidden', vis.length < 2);
+  document.querySelectorAll('[data-solo]').forEach(x => x.classList.toggle('hidden', mod(x.dataset.solo) !== 'ver'));
+  $('boxRegistrar').classList.toggle('hidden', !puede('mov'));
+  if (!vis.length) { ['pMov', 'pAsis', 'pArq'].forEach(x => $(x).classList.add('hidden')); toast('No tienes módulos habilitados. Habla con el administrador.'); return; }
+  if (!vis.includes(panel)) document.querySelector(`#nav button[data-p="${vis[0]}"]`).click();
 }
 // Empresas donde puede reportar: sin usuarios POS, o con al menos uno permitido
 const empresasReporte = () => cfg.empresas.filter(e => !e.requiere_usuario || e.usuarios.length);
 const multiEmpresa = () => empresasReporte().length > 1;
 
 // ---- Resumen (hoy y días autorizados) ----
-const editable = r => cfg && r.reportante_id === cfg.id && !r.anulado && (r.verificacion === 'rechazado' || (r.registrado && (Date.now() - new Date(r.registrado).getTime()) < 15 * 60000));
+const editable = r => cfg && puede('mov') && r.reportante_id === cfg.id && !r.anulado && (r.verificacion === 'rechazado' || (r.registrado && (Date.now() - new Date(r.registrado).getTime()) < 15 * 60000));
 function resumenHTML(filas, conEdicion) {
   const v = filas.filter(r => !r.anulado && r.verificacion !== 'rechazado' && Number(r.valor) > 0);
   if (!filas.length) return '<p class="muted">No hay movimientos.</p>';
@@ -477,6 +495,7 @@ $('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfi
 // Arqueos a cargo del empleado: es el responsable probable (quien más reportó en esa caja ese día)
 let misPend = [];
 async function cargarMisPend() {
+  if (!puede('arq')) { misPend = []; document.querySelectorAll('[data-mispend]').forEach(b => b.classList.add('hidden')); return; }
   try { misPend = await rpc('arq_mis_pendientes', { p_token: token }); } catch (e) { return; }
   const hoyP = misPend.filter(x => x.hoy), antes = misPend.filter(x => !x.hoy);
   document.querySelectorAll('[data-mispend]').forEach(box => {
@@ -503,7 +522,7 @@ async function cargarRechazados() {
     $('listaRechazados').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap"><div><b>${esc(r.tipo)} · ${COP(r.valor)}</b>
       <span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''} · indicaste que recibió ${esc(r.receptor || '—')}</span>
       ${r.verificacion_nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.receptor || '')}: ${esc(r.verificacion_nota)}</div>` : ''}</div>
-      <button class="btn peq" style="margin-top:8px" data-corr="${r.id}">Corregir</button></div>`).join('');
+      ${puede('mov') ? `<button class="btn peq" style="margin-top:8px" data-corr="${r.id}">Corregir</button>` : '<div class="muted" style="margin-top:6px">Avísale al administrador para que lo corrija.</div>'}</div>`).join('');
     $('listaRechazados').querySelectorAll('[data-corr]').forEach(b => b.onclick = () => abrirForm(rows.find(x => x.id === Number(b.dataset.corr))));
   } catch (e) { /* silencioso */ }
 }
@@ -625,6 +644,7 @@ let editando = null;
 $('bRegistrar').onclick = () => abrirForm(null);
 async function abrirForm(ed) {
   try { cfg = await rpc('mov_config', { p_token: token }); } catch (e) { if (token) toast(msgError(e)); return; }
+  aplicarModulos(); if (!puede('mov')) { toast('Tienes Movimientos solo para consulta.'); return; }
   const emps = empresasReporte();
   if (!emps.length) { toast('No tienes empresas ni usuarios asignados. Avísale al administrador.'); return; }
   if (!cfg.tipos.length) { toast('No hay tipos de movimiento habilitados.'); return; }
@@ -808,6 +828,11 @@ async function cargarAsis() {
   $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   try { asis = await rpc('asis_estado', { p_token: token }); pintarAsis(); }
   catch (e) { if (token) $('asisErr').textContent = msgError(e); }
+  try {
+    const h = await rpc('asis_mis', { p_token: token });
+    $('asisHist').innerHTML = h.length ? h.map(a => { const m = minutos(a); return `<div class="linea"><span>${fechaCortaE(a.fecha)}<br><span class="muted" style="font-size:13px">${EVENTOS.filter(([k]) => a[k]).map(([k, n]) => (k === 'entrada' ? 'Entrada ' : k === 'salida' ? 'Salida ' : n.replace('Salida a ', 'Sale ').replace('Llegada de ', 'Llega ') + ' ') + hora(a[k])).join(' · ')}</span>${a.pendientes && Object.keys(a.pendientes).length ? ' <span class="badge pendiente">por validar</span>' : ''}</span><b>${a.salida ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : 'sin salida'}</b></div>`; }).join('')
+      : '<p class="muted">Aún no tienes registros.</p>';
+  } catch (e) { $('asisHist').textContent = ''; }
 }
 function pintarAsis() {
   const j = asis.jornada, sig = siguientes(j);
@@ -819,15 +844,16 @@ function pintarAsis() {
   $('asisAcciones').innerHTML = sig.length ? sig.map((k, i) => `<button class="btn ${i === 0 && sig.length > 1 ? 'sec' : ''} ${k === 'entrada' || k === 'salida' ? 'grande' : ''}" style="margin-top:8px" data-ev="${k}">${EVENTOS.find(e => e[0] === k)[1]}</button>`).join('')
     : '<div class="resumen" style="text-align:center"><b>Jornada terminada ✓</b></div>';
   if (sig.length === 2) $('asisAcciones').insertAdjacentHTML('beforeend', '<div class="muted centro" style="margin-top:8px">Los recesos son opcionales.</div>');
+  if (!puede('asis')) { $('asisAcciones').innerHTML = ''; $('asisEmpresa').classList.add('hidden'); }
   $('asisAcciones').querySelectorAll('[data-ev]').forEach(b => b.onclick = () => marcar(b.dataset.ev, b));
-  $('asisOtraBox').classList.toggle('hidden', !sig.length);
+  $('asisOtraBox').classList.toggle('hidden', !sig.length || !puede('asis'));
   const pend = (j && j.pendientes) || {};
   const marcados = EVENTOS.filter(([k]) => j && j[k]);
   const ultimo = marcados.length ? marcados[marcados.length - 1][0] : null;
   const PM = { manual: 'hora manual', nocturna: 'horario nocturno', manual_nocturna: 'hora manual nocturna' };
   $('asisLineas').innerHTML = (marcados.length ? marcados : [['entrada', 'Entrada']]).map(([k, n]) => `<div class="linea ${j && j[k] ? '' : 'vacia'}">
       <span>${n}${pend[k] ? `<br><span class="badge pendiente">Por validar · ${PM[pend[k]] || ''}</span>` : ''}</span>
-      <span style="display:flex;gap:10px;align-items:center"><b>${j && j[k] ? hora(j[k]) : '—'}</b>${k === ultimo ? `<button class="link" data-borrar="${k}" title="Eliminar esta hora">Eliminar</button>` : ''}</span></div>`).join('');
+      <span style="display:flex;gap:10px;align-items:center"><b>${j && j[k] ? hora(j[k]) : '—'}</b>${k === ultimo && puede('asis') ? `<button class="link" data-borrar="${k}" title="Eliminar esta hora">Eliminar</button>` : ''}</span></div>`).join('');
   $('asisLineas').querySelectorAll('[data-borrar]').forEach(b => b.onclick = async () => {
     const n = EVENTOS.find(e => e[0] === b.dataset.borrar)[1];
     if (!confirm(`¿Eliminar la hora de "${n}"?`)) return;
@@ -946,11 +972,11 @@ function abrirDetalleArq(r) {
   $('diaTitulo').textContent = 'Arqueo · ' + r.caja;
   $('diaVence').textContent = fechaTxt(r.fecha) + ' · ' + hora(r.creado);
   $('diaResumen').innerHTML = detalleArqueo(r);
-  if (r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta) {
+  if (puede('arq') && r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<div class="aviso" style="margin-top:14px">El administrador te autorizó a corregir este arqueo hasta las ${hora(r.edicion_hasta)}.</div><button class="btn" style="margin-top:10px" id="bCorregirArq">Corregir arqueo</button>`);
     $('bCorregirArq').onclick = () => corregirArqueo(r);
   }
-  if (!r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(31)) {
+  if (puede('arq') && !r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(31)) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<button type="button" class="btn sec" style="margin-top:12px" id="bBaseMal">✏️ ${Number(r.base_inicial) === 0 ? 'La base está en $0: sugerir base' : 'La base inicial está mal: corregirla'}</button>
       <div id="dBaseCorr" class="hidden" style="margin-top:6px">${formBaseHTML('dBaseNueva', 'dBaseMot')}<div class="error" id="dBaseErr"></div><button class="btn" style="margin-top:10px" id="dBaseEnviar">Enviar corrección</button></div>`);
     enlazarMoneda($('diaResumen'));
@@ -1024,6 +1050,7 @@ function pintarSeleccion() {
       return;
     }
     box.innerHTML = `${c.probable ? `<p class="muted" style="margin:0 0 8px">Responsable probable: ${c.probable.id === cfg.id ? '<b>tú</b>' : esc(c.probable.nombre)}</p>` : ''}<button class="btn" id="aqHacer">Hacer arqueo de ${esc(c.nombre)}</button>`;
+    if (!puede('arq')) { $('aqHacer').outerHTML = '<p class="muted">Pendiente de arqueo. Lo registra el administrador.</p>'; return; }
     $('aqHacer').onclick = () => { $('cierreCaja').textContent = c.nombre; $('bCierreOk').onclick = () => { $('ovCierre').classList.add('hidden'); abrirArqueo(c); }; $('ovCierre').classList.remove('hidden'); };
     return;
   }
