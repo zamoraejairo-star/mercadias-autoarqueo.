@@ -253,7 +253,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261222234605';
+  var V = '20261223001237';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -283,7 +283,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261222234605"></script>
+<script src="recargos.js?v=20261223001237"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -537,18 +537,29 @@ async function abrirArqRapido(ref) {
       <div class="top"><span>Movimientos del día</span><b>${COP(movs)}</b></div>
     </div>
     <label for="arVenta">Venta del día</label><input id="arVenta" inputmode="numeric" placeholder="$ 0" value="${a && a.venta_registrada !== false && !a.sin_venta ? COP(a.venta_total) : ''}">
-    ${filasConteoHTML(a ? a.conteo || {} : {}, a ? a.conteo_retiro || {} : {})}
+    <div class="chips" id="arModo" style="margin-top:12px"><button type="button" class="chip" data-modo="den">Conteo por billetes y monedas</button><button type="button" class="chip" data-modo="total">Solo el total contado</button></div>
+    <div id="arGDen">${filasConteoHTML(a ? a.conteo || {} : {}, a ? a.conteo_retiro || {} : {})}</div>
+    <div id="arGTot" class="hidden">
+      <label for="arTotal">Total contado (todo el efectivo de la caja)</label><input id="arTotal" inputmode="numeric" placeholder="$ 0" value="${a && a.conteo_registrado !== false && !a.sin_venta && !Object.keys(a.conteo || {}).length && Number(a.efectivo_contado) ? COP(a.efectivo_contado) : ''}">
+      <label for="arRetTot">Retiro (lo que te llevas) · opcional</label><input id="arRetTot" inputmode="numeric" placeholder="$ 0" value="${a && Number(a.retiro) && !Object.keys(a.conteo_retiro || {}).length ? COP(a.retiro) : ''}">
+      <div class="muted" style="font-size:12px;margin-top:4px">La base del día siguiente será el total contado menos el retiro.</div>
+    </div>
     <div class="preview" id="arRes" style="margin-top:10px"></div>
     <div class="error" id="arErr"></div>
     <div class="fila" style="flex-wrap:wrap"><button class="btn sec" id="arSinVenta">Sin venta</button><button class="btn sec" id="arAuto" title="Sin conteo: el efectivo se ajusta solo para que el arqueo cuadre">Cuadre automático</button><span style="flex:1"></span><button class="btn sec" id="arCancelar">Cancelar</button><button class="btn" id="arGuardar" data-enter-guardar>Guardar${cola ? ' y seguir' : ''}</button></div>`, true);
   const m = $('modal');
-  ['arVenta', 'arBase'].forEach(id => { if ($(id)) $(id).oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; res(); }; });
+  const tieneDen = a && (Object.keys(a.conteo || {}).length || Object.keys(a.conteo_retiro || {}).length);
+  let modo = tieneDen ? 'den' : (a && $('arTotal').value ? 'total' : (localStorage.getItem('adm-modo-conteo') || 'den'));
+  const pintarModo = () => { m.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('on', b.dataset.modo === modo)); $('arGDen').classList.toggle('hidden', modo !== 'den'); $('arGTot').classList.toggle('hidden', modo !== 'total'); };
+  m.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { modo = b.dataset.modo; try { localStorage.setItem('adm-modo-conteo', modo); } catch (e) { } pintarModo(); res(); (modo === 'total' ? $('arTotal') : m.querySelector('[data-k]')).focus(); });
+  ['arVenta', 'arBase', 'arTotal', 'arRetTot'].forEach(id => { if ($(id)) $(id).oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; res(); }; });
   const num = id => $(id) && $(id).value ? Number($(id).value.replace(/\D/g, '')) : null;
   const res = () => {
-    const k = leerConteo(m), venta = num('arVenta') || 0, b = baseInput ? (num('arBase') || 0) : base, esp = b + venta - movs, cont = k.tb + k.tr, d = cont - esp;
-    $('arRes').innerHTML = `Esperado ${COP(esp)} · Contado ${COP(cont)} → <b>${Math.abs(d) < 5000 ? 'Cuadrada' + (d ? ' (tolerancia ' + (d < 0 ? '−' : '+') + COP(Math.abs(d)) + ')' : '') : (d < 0 ? 'Faltante ' : 'Sobrante ') + COP(Math.abs(d))}</b>${k.tr ? ` · Base para el día siguiente ${COP(k.tb)}` : ''}`;
+    const k = leerConteo(m), venta = num('arVenta') || 0, b = baseInput ? (num('arBase') || 0) : base, esp = b + venta - movs;
+    const cont = modo === 'total' ? (num('arTotal') || 0) : k.tb + k.tr, ret = modo === 'total' ? (num('arRetTot') || 0) : k.tr, d = cont - esp;
+    $('arRes').innerHTML = `Esperado ${COP(esp)} · Contado ${COP(cont)} → <b>${Math.abs(d) < 5000 ? 'Cuadrada' + (d ? ' (tolerancia ' + (d < 0 ? '−' : '+') + COP(Math.abs(d)) + ')' : '') : (d < 0 ? 'Faltante ' : 'Sobrante ') + COP(Math.abs(d))}</b>${ret ? ` · Base para el día siguiente ${COP(cont - ret)}` : ''}`;
   };
-  m.querySelectorAll('[data-k]').forEach(i => i.oninput = res); res();
+  m.querySelectorAll('[data-k]').forEach(i => i.oninput = res); pintarModo(); res();
   setTimeout(() => { const f = $('arVenta').value ? m.querySelector('[data-k]') : $('arVenta'); f && f.focus(); }, 50);
   if ($('arOrigen')) $('arOrigen').onclick = () => irOrigenBase(c, fecha);
   if ($('arAnt')) $('arAnt').onclick = () => { cola.i = Math.max(0, cola.i - 1); abrirCola(cola.i); };
@@ -572,6 +583,13 @@ async function abrirArqRapido(ref) {
   $('arGuardar').onclick = () => {
     const k = leerConteo(m), venta = num('arVenta');
     if (venta == null) { $('arErr').textContent = 'Escribe la venta del día (o marca "Sin venta").'; $('arVenta').focus(); return; }
+    if (modo === 'total') {
+      const tot = num('arTotal'), ret = num('arRetTot') || 0;
+      if (tot == null) { $('arErr').textContent = 'Escribe el total contado (o usa "Cuadre automático").'; $('arTotal').focus(); return; }
+      if (ret > tot) { $('arErr').textContent = 'El retiro no puede ser mayor que el total contado.'; return; }
+      guardar({ venta_total: venta, efectivo_contado: tot, retiro: ret, retiro_comentario: ret ? 'Retiro (total)' : null }, 'Arqueo con total contado (administrador)', 'arGuardar');
+      return;
+    }
     if (!Object.keys(k.conteo).length && !Object.keys(k.retiro).length && !confirm('No escribiste ningún conteo: el efectivo quedará en $0. ¿Guardar así? (Si no tienes el conteo, usa "Cuadre automático").')) return;
     guardar({ venta_total: venta, conteo: k.conteo, conteo_retiro: k.retiro }, 'Arqueo con conteo por denominaciones (administrador)', 'arGuardar');
   };
