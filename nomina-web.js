@@ -64,6 +64,22 @@ function nomPost() {
       S.days.push({ id, empId: e.id, date: d, kind: "work", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Marcas del aplicativo", _virt: true, _calc: r });
     });
   });
+  // Días sin ninguna marca (de quien registra asistencia en la app): cuentan como "Descansó", no como trabajados,
+  // a menos que el administrador registre otra cosa en ese día (eso crea un día guardado que tiene prioridad).
+  const hoyW = new Date(Date.now() - 5 * 3600e3), hoyS = hoyW.toISOString().slice(0, 10), tarde = hoyW.getUTCHours() >= 21;
+  S.employees.forEach(e => {
+    if (!isLabor(e)) return;
+    const w = WEB.empleados.find(x => x.id === e.id);
+    if (!w || ((w.modulos || {}).asis || "editar") !== "editar") return;
+    let d = [MARCAS_DESDE, (w.creado || "").slice(0, 10), e.hire || ""].sort().pop();
+    for (; d < hoyS || (d === hoyS && tarde); d = addDays(d, 1)) {
+      if (e.retiredOn && d > e.retiredOn) break;
+      const id = dayKey(e.id, d);
+      if (S.days.some(x => x.id === id)) continue;
+      if (WEB.marcas.some(m => m.empleado_id === e.id && m.fecha === d)) continue;
+      S.days.push({ id, empId: e.id, date: d, kind: "rest", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Sin marcas en el aplicativo · por confirmar en Asistencias", _virt: true, _sinMarca: true });
+    }
+  });
   WEB.adelantos.forEach(a => {
     if (!ids.has(a.empleado_id) || a.verificacion === "rechazado") return;
     S.pays.push({ id: "mov-" + a.id, empId: a.empleado_id, kind: "adelanto", concept: "salario", amount: +a.valor, date: a.fecha, period: a.fecha.slice(0, 7), method: "Efectivo", src: "caja",
