@@ -238,7 +238,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     </div>
     <div class="card"><h2>Desprendibles de nómina</h2>
       <p class="muted">Revisa el desprendible de cada empleado y publícalo mes por mes. El empleado solo ve lo que publiques (y solo si tiene el módulo "Desprendible de nómina" en su ficha). Si después cambia la nómina, sigue viendo lo publicado hasta que toques "Publicar cambios".</p>
-      <div class="fila" style="margin:6px 0"><button class="btn peq sec" id="despAct">↻ Recalcular desde la nómina</button><span class="muted" id="despMsg" style="font-size:13px"></span></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0"><button class="btn peq sec" id="despAct">↻ Recalcular desde la nómina</button><span class="muted" id="despMsg" style="font-size:13px"></span></div>
       <div id="despMeses"></div>
     </div>
     <div class="grid2">
@@ -263,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223031251';
+  var V = '20261223031656';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223031251"></script>
+<script src="recargos.js?v=20261223031656"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2091,24 +2091,25 @@ function fila(nombre, sub, activo, ent, id) {
 async function pintarDespMeses() {
   let L = []; try { L = await rpc('nom_admin_desp_lista'); } catch (e) { $('despMeses').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
   const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], mn = m => MESN[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+  if (!L.length) { $('despMeses').innerHTML = '<p class="muted">Aún no hay desprendibles preparados. Toca "Recalcular desde la nómina".</p>'; return; }
   const meses = [...new Set(L.map(x => x.periodo))].sort().reverse();
-  const verTodos = $('despMeses').dataset.todos === '1', mesesV = verTodos ? meses : meses.filter((m, i) => i < 3 || L.some(x => x.periodo === m && x.publicado));
-  const emps = [...new Map(L.map(x => [x.empleado_id, { id: x.empleado_id, nombre: x.empleado, modulo: x.modulo }])).values()];
-  if (!L.length) { $('despMeses').innerHTML = '<p class="muted">Aún no hay desprendibles preparados. Abre la pestaña Nómina o toca "Recalcular".</p>'; return; }
-  const celda = (e, m) => { const x = L.find(y => y.empleado_id === e.id && y.periodo === m); if (!x) return '<td class="muted">—</td>';
-    const k = `${e.id}|${m}`;
-    return `<td style="white-space:nowrap"><b>${COP(x.neto)}</b>${x.borrador ? ' <span class="muted" style="font-size:11px">borrador</span>' : ''}<br>
-      <button class="link" data-dver="${k}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--verde);text-decoration:underline;font:inherit;font-size:13px">Ver</button>
-      ${x.publicado ? `<span class="badge ok">Publicado</span>${x.cambios ? ` <button class="btn peq" data-dpub="${k}" style="padding:2px 8px">Publicar cambios</button>` : ''} <button class="link" data-dqui="${k}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--rojo);font:inherit;font-size:12px">Ocultar</button>`
-        : `<button class="btn peq sec" data-dpub="${k}" style="padding:2px 8px">Publicar</button>`}</td>`; };
-  $('despMeses').innerHTML = `<div class="scroll"><table><tr><th>Empleado</th>${mesesV.map(m => `<th>${mn(m)}</th>`).join('')}</tr>
-    ${emps.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.modulo === 'no' ? '<div class="muted" style="font-size:11px">módulo oculto en su ficha</div>' : ''}</td>${mesesV.map(m => celda(e, m)).join('')}</tr>`).join('')}</table></div>
-    ${meses.length > mesesV.length || verTodos ? `<button class="link" id="despTodos" style="margin-top:6px">${verTodos ? 'Ver solo los recientes' : 'Ver todos los meses'}</button>` : ''}`;
+  let mes = $('despMeses').dataset.mes; if (!meses.includes(mes)) mes = meses[0];
+  const filas = L.filter(x => x.periodo === mes);
+  const pub = m => L.filter(x => x.periodo === m && x.publicado).length;
+  $('despMeses').innerHTML = `<label style="margin-top:4px">Mes</label>
+    <div class="chips" style="margin:4px 0 10px">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-dmes="${m}">${mn(m)}${pub(m) ? ` <span class="muted" style="font-size:11px">· ${pub(m)} publ.</span>` : ''}</button>`).join('')}</div>
+    <div class="scroll"><table><tr><th>Empleado</th><th class="n">Neto</th><th>Estado y acciones</th></tr>
+    ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}`; return `<tr>
+      <td><b>${esc(x.empleado)}</b>${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
+      <td class="n" style="white-space:nowrap"><b style="color:${Number(x.neto) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(x.neto)}</b>${x.borrador ? '<div class="muted" style="font-size:12px">borrador</div>' : ''}</td>
+      <td>${x.publicado ? `<span class="badge ok">Publicado</span>${x.cambios ? '<span style="font-size:12px;color:var(--ambar)"> · hay cambios sin publicar</span>' : ''}` : '<span class="badge">Sin publicar</span>'}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn peq sec" data-dver="${k}">Ver</button>
+        ${x.publicado ? `${x.cambios ? `<button class="btn peq" data-dpub="${k}">Publicar cambios</button>` : ''}<button class="btn peq sec" data-dqui="${k}">Ocultar</button>` : `<button class="btn peq" data-dpub="${k}">Publicar</button>`}</div></td></tr>`; }).join('')}</table></div>`;
   const par = k => { const [emp, per] = k.split('|'); return { p_emp: emp, p_periodo: per }; };
+  $('despMeses').querySelectorAll('[data-dmes]').forEach(b => b.onclick = () => { $('despMeses').dataset.mes = b.dataset.dmes; pintarDespMeses(); });
   $('despMeses').querySelectorAll('[data-dver]').forEach(b => b.onclick = () => verDespAdmin(par(b.dataset.dver)));
   $('despMeses').querySelectorAll('[data-dpub]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dpub), p_publicar: true }); toast('Desprendible publicado'); pintarDespMeses(); } catch (e) { toast(e.message); b.disabled = false; } });
   $('despMeses').querySelectorAll('[data-dqui]').forEach(b => b.onclick = async () => { if (!confirm('¿Ocultar este desprendible al empleado?')) return; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dqui), p_publicar: false }); toast('Desprendible oculto'); pintarDespMeses(); } catch (e) { toast(e.message); } });
-  if ($('despTodos')) $('despTodos').onclick = () => { $('despMeses').dataset.todos = verTodos ? '0' : '1'; pintarDespMeses(); };
 }
 async function verDespAdmin(k) {
   let r; try { r = await rpc('nom_admin_desp_ver', k); } catch (e) { toast(e.message); return; }
