@@ -107,7 +107,9 @@ function movsMes(e, ym) {
 }
 async function nomSyncInt() {
   try {
-    const meses = (WEB.desp_meses || []).filter(m => /^\d{4}-\d{2}$/.test(m)), hoyS = today(), ymHoy = hoyS.slice(0, 7);
+    const hoyS = today(), ymHoy = hoyS.slice(0, 7), meses = [];
+    // Se preparan los desprendibles de todos los meses desde noviembre de 2026; tú decides cuáles publicar a cada empleado
+    for (let m = maxd("2026-11", ((cfg().ctrlFrom || "2026-11").slice(0, 7))); m <= ymHoy; m = addMonthYM(m, 1)) meses.push(m);
     const web = new Set(WEB.empleados.map(x => x.id));
     const desp = [], disp = [];
     S.employees.forEach(e => {

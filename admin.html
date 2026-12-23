@@ -237,9 +237,9 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
       </div>
     </div>
     <div class="card"><h2>Desprendibles de nómina</h2>
-      <p class="muted">Elige qué meses pueden ver los empleados en su aplicativo (solo quienes tengan el módulo "Desprendible de nómina" en su ficha). Un mes sin cerrar se muestra como borrador, con lo causado a la fecha. Se actualizan cada vez que abres la nómina.</p>
-      <div class="chips" id="despMeses" style="margin-top:8px"></div>
-      <p class="muted" id="despMsg" style="font-size:13px"></p>
+      <p class="muted">Revisa el desprendible de cada empleado y publícalo mes por mes. El empleado solo ve lo que publiques (y solo si tiene el módulo "Desprendible de nómina" en su ficha). Si después cambia la nómina, sigue viendo lo publicado hasta que toques "Publicar cambios".</p>
+      <div class="fila" style="margin:6px 0"><button class="btn peq sec" id="despAct">↻ Recalcular desde la nómina</button><span class="muted" id="despMsg" style="font-size:13px"></span></div>
+      <div id="despMeses"></div>
     </div>
     <div class="grid2">
       <div class="card"><div class="top"><h2>Empresas</h2><button class="btn peq" data-nuevo="empresa">＋ Nueva</button></div><div id="lEmpresas"></div></div>
@@ -263,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223030944';
+  var V = '20261223031251';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223030944"></script>
+<script src="recargos.js?v=20261223031251"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2088,23 +2088,49 @@ function fila(nombre, sub, activo, ent, id) {
   return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
     <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
 }
-function pintarDespMeses() {
-  const a = E.ajustes || {}; let pub = []; try { pub = JSON.parse(a.desp_meses || '[]'); } catch (e) { }
-  const meses = []; for (let m = E.hoy.slice(0, 7); m >= '2026-01' && meses.length < 14; m = (([y, mm]) => mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, '0')}`)(m.split('-').map(Number))) meses.push(m);
-  const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  $('despMeses').innerHTML = meses.map(m => `<button class="chip ${pub.includes(m) ? 'on' : ''}" data-dm="${m}">${pub.includes(m) ? '👁 ' : ''}${MESN[+m.slice(5) - 1]} ${m.slice(0, 4)}</button>`).join('');
-  $('despMsg').textContent = pub.length ? `Visibles: ${pub.length} mes${pub.length > 1 ? 'es' : ''}. Toca un mes para mostrarlo u ocultarlo.` : 'Ningún mes visible todavía. Toca un mes para mostrarlo.';
-  $('despMeses').querySelectorAll('[data-dm]').forEach(b => b.onclick = async () => {
-    const m = b.dataset.dm, nx = pub.includes(m) ? pub.filter(x => x !== m) : [...pub, m].sort();
-    b.disabled = true;
-    try {
-      E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { desp_meses: JSON.stringify(nx) } });
-      const fr = document.querySelector('#tNomina iframe, iframe[src*="nomina.html"]');
-      if (fr && fr.contentWindow && fr.contentWindow.nomSync) { $('despMsg').textContent = 'Actualizando desprendibles…'; await fr.contentWindow.nomSync(nx); }
-      toast(pub.includes(m) ? 'Mes oculto para los empleados' : 'Mes visible para los empleados'); pintarDespMeses();
-    } catch (e) { toast(e.message); b.disabled = false; }
-  });
+async function pintarDespMeses() {
+  let L = []; try { L = await rpc('nom_admin_desp_lista'); } catch (e) { $('despMeses').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], mn = m => MESN[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+  const meses = [...new Set(L.map(x => x.periodo))].sort().reverse();
+  const verTodos = $('despMeses').dataset.todos === '1', mesesV = verTodos ? meses : meses.filter((m, i) => i < 3 || L.some(x => x.periodo === m && x.publicado));
+  const emps = [...new Map(L.map(x => [x.empleado_id, { id: x.empleado_id, nombre: x.empleado, modulo: x.modulo }])).values()];
+  if (!L.length) { $('despMeses').innerHTML = '<p class="muted">Aún no hay desprendibles preparados. Abre la pestaña Nómina o toca "Recalcular".</p>'; return; }
+  const celda = (e, m) => { const x = L.find(y => y.empleado_id === e.id && y.periodo === m); if (!x) return '<td class="muted">—</td>';
+    const k = `${e.id}|${m}`;
+    return `<td style="white-space:nowrap"><b>${COP(x.neto)}</b>${x.borrador ? ' <span class="muted" style="font-size:11px">borrador</span>' : ''}<br>
+      <button class="link" data-dver="${k}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--verde);text-decoration:underline;font:inherit;font-size:13px">Ver</button>
+      ${x.publicado ? `<span class="badge ok">Publicado</span>${x.cambios ? ` <button class="btn peq" data-dpub="${k}" style="padding:2px 8px">Publicar cambios</button>` : ''} <button class="link" data-dqui="${k}" style="background:none;border:0;padding:0;cursor:pointer;color:var(--rojo);font:inherit;font-size:12px">Ocultar</button>`
+        : `<button class="btn peq sec" data-dpub="${k}" style="padding:2px 8px">Publicar</button>`}</td>`; };
+  $('despMeses').innerHTML = `<div class="scroll"><table><tr><th>Empleado</th>${mesesV.map(m => `<th>${mn(m)}</th>`).join('')}</tr>
+    ${emps.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.modulo === 'no' ? '<div class="muted" style="font-size:11px">módulo oculto en su ficha</div>' : ''}</td>${mesesV.map(m => celda(e, m)).join('')}</tr>`).join('')}</table></div>
+    ${meses.length > mesesV.length || verTodos ? `<button class="link" id="despTodos" style="margin-top:6px">${verTodos ? 'Ver solo los recientes' : 'Ver todos los meses'}</button>` : ''}`;
+  const par = k => { const [emp, per] = k.split('|'); return { p_emp: emp, p_periodo: per }; };
+  $('despMeses').querySelectorAll('[data-dver]').forEach(b => b.onclick = () => verDespAdmin(par(b.dataset.dver)));
+  $('despMeses').querySelectorAll('[data-dpub]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dpub), p_publicar: true }); toast('Desprendible publicado'); pintarDespMeses(); } catch (e) { toast(e.message); b.disabled = false; } });
+  $('despMeses').querySelectorAll('[data-dqui]').forEach(b => b.onclick = async () => { if (!confirm('¿Ocultar este desprendible al empleado?')) return; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dqui), p_publicar: false }); toast('Desprendible oculto'); pintarDespMeses(); } catch (e) { toast(e.message); } });
+  if ($('despTodos')) $('despTodos').onclick = () => { $('despMeses').dataset.todos = verTodos ? '0' : '1'; pintarDespMeses(); };
 }
+async function verDespAdmin(k) {
+  let r; try { r = await rpc('nom_admin_desp_ver', k); } catch (e) { toast(e.message); return; }
+  const x = r.datos || {}, MESL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const ln = (a, v, neg, b) => `<div class="top" style="padding:4px 0;border-bottom:1px solid #eef2ef${b ? ';font-weight:700' : ''}"><span>${a}</span><span>${neg && v ? '−' : ''}${COP(v)}</span></div>`;
+  const lista = (t, xs) => xs && xs.length ? `<p class="muted" style="margin:8px 0 2px"><b>${t}</b></p>` + xs.map(y => ln(`${fechaCorta(y.fecha)}${y.medio ? ' · ' + esc(y.medio) : ''}${y.nota ? ` <span class="muted" style="font-size:12px">${esc(y.nota)}</span>` : ''}`, y.valor)).join('') : '';
+  const c = x.cuentas;
+  abrirModal(`<h2>${esc(x.title || 'Desprendible')} · ${MESL[+k.p_periodo.slice(5) - 1]} ${k.p_periodo.slice(0, 4)}</h2>
+    <p class="muted">${esc(x.company || '')}${x.borrador ? ' · <b>Borrador</b> (mes sin cerrar)' : ''}${r.publicado ? (JSON.stringify(r.datos) === JSON.stringify(r.datos_pub) ? ' · publicado tal cual' : ' · <b style="color:var(--ambar)">tiene cambios sin publicar</b>') : ' · sin publicar'}</p>
+    ${(x.info || []).map(i => ln(esc(i[0]), 0).replace('$ 0', esc(i[1]))).join('')}
+    ${(x.blocks || []).map(b => b.groups.map(g => `<h3 style="margin:12px 0 4px">${esc(g.name)} · ${g.neg ? '−' : ''}${COP(g.items.reduce((a, l) => a + l.amt, 0))}</h3>` + g.items.map(l => ln(esc(l.label) + (l.detail ? ` <span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''), l.amt, g.neg)).join('')).join('')).join('')}
+    ${ln('Neto a pagar', x.neto, 0, 1)}
+    ${c ? `<h3 style="margin:14px 0 4px">Cuentas del mes</h3>${ln('Devengado', c.devengado)}${ln('Descuentos de ley y otros', c.descuentos, 1)}${ln('Adelantos', c.adelantos, 1)}${ln('Descuadres de caja', c.descuadres, 1)}${ln('Pagos de nómina', c.pagos, 1)}${ln(c.saldo < 0 ? 'Saldo a deber' : 'Saldo a cobrar', Math.abs(c.saldo), 0, 1)}` : ''}
+    ${lista('Adelantos', x.adelantosL)}${lista('Pagos de nómina', x.pagosL)}
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button>${!r.publicado || JSON.stringify(r.datos) !== JSON.stringify(r.datos_pub) ? `<button class="btn" id="dvPub">${r.publicado ? 'Publicar cambios' : 'Publicar al empleado'}</button>` : ''}</div>`, true);
+  if ($('dvPub')) $('dvPub').onclick = async () => { try { await rpc('nom_admin_desp_publicar', { ...k, p_publicar: true }); toast('Desprendible publicado'); cerrarModal(); pintarDespMeses(); } catch (e) { toast(e.message); } };
+}
+$('despAct').onclick = async () => {
+  const fr = $('nomFrame'); $('despMsg').textContent = 'Recalculando…';
+  try { if (fr && fr.contentWindow && fr.contentWindow.nomSync) await fr.contentWindow.nomSync(); else { cargarNomFrame(); await new Promise(r => setTimeout(r, 6000)); } } catch (e) { }
+  $('despMsg').textContent = ''; pintarDespMeses();
+};
 function pintarAjustes() {
   const a = E.ajustes || {}; try { pintarDespMeses(); } catch (e) { }
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
