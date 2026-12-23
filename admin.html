@@ -124,6 +124,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniAdel"></div>
     <div class="card hidden" id="iniVentas"></div>
     <div class="card hidden" id="iniBases"></div>
     <div class="card hidden" id="iniMovs"></div>
@@ -235,6 +236,11 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
         <div><button class="btn" id="ajGuardar">Guardar</button></div>
       </div>
     </div>
+    <div class="card"><h2>Desprendibles de nómina</h2>
+      <p class="muted">Elige qué meses pueden ver los empleados en su aplicativo (solo quienes tengan el módulo "Desprendible de nómina" en su ficha). Un mes sin cerrar se muestra como borrador, con lo causado a la fecha. Se actualizan cada vez que abres la nómina.</p>
+      <div class="chips" id="despMeses" style="margin-top:8px"></div>
+      <p class="muted" id="despMsg" style="font-size:13px"></p>
+    </div>
     <div class="grid2">
       <div class="card"><div class="top"><h2>Empresas</h2><button class="btn peq" data-nuevo="empresa">＋ Nueva</button></div><div id="lEmpresas"></div></div>
       <div class="card"><div class="top"><h2>Usuarios (caja POS)</h2><button class="btn peq" data-nuevo="usuario_pos">＋ Nuevo</button></div>
@@ -257,7 +263,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223023016';
+  var V = '20261223025720';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -287,7 +293,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223023016"></script>
+<script src="recargos.js?v=20261223025720"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -442,7 +448,28 @@ const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_vent
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel();
+}
+// Solicitudes de adelanto de los empleados: autorizar y luego registrar la entrega
+async function pintarIniAdel() {
+  let sol = [];
+  try { sol = await rpc('nom_admin_solicitudes'); } catch (e) { }
+  const box = $('iniAdel');
+  box.classList.toggle('hidden', !sol.length);
+  if (!sol.length) return;
+  const MED = ['Efectivo', 'Nequi', 'Daviplata', 'Transferencia'];
+  box.innerHTML = `<h2>Solicitudes de adelanto <span class="muted">${sol.length}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Solo del mes en curso. Primero autoriza; cuando entregues el dinero, marca "Entregado" y queda registrado en la nómina como adelanto de salario.</p>
+    ${sol.map(x => `<div style="padding:8px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b> · <b>${COP(x.valor)}</b> <span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
+        <br><span class="muted" style="font-size:12px">${fechaCorta(String(x.creado).slice(0, 10))} ${hora(x.creado)}${x.nota ? ' · ' + esc(x.nota) : ''}${x.disponible != null ? ' · disponible ' + COP(x.disponible) : ''}${x.otro_mes ? ' · <span style="color:var(--rojo)">de un mes anterior: solo se puede rechazar</span>' : ''}</span></span>
+      ${x.estado === 'pendiente' ? `${x.otro_mes ? '' : `<button class="btn peq" data-adok="${x.id}">Autorizar</button>`} <button class="btn peq rojo" data-adno="${x.id}">Rechazar</button>`
+        : `<select data-admed="${x.id}" style="padding:6px 8px">${MED.map(m => `<option>${m}</option>`).join('')}</select> <button class="btn peq" data-adent="${x.id}">Entregado</button> <button class="btn peq sec" data-adno="${x.id}">Rechazar</button>`}</div>`).join('')}`;
+  const ir = async (fn, args, msg) => { try { await rpc(fn, args); toast(msg); pintarIniAdel(); } catch (e) { toast(e.message); } };
+  box.querySelectorAll('[data-adok]').forEach(b => b.onclick = () => ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adok), p_autorizar: true, p_respuesta: null }, 'Adelanto autorizado'));
+  box.querySelectorAll('[data-adno]').forEach(b => b.onclick = () => { const r = prompt('Motivo del rechazo (lo verá el empleado; opcional):', ''); if (r === null) return; ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adno), p_autorizar: false, p_respuesta: r }, 'Solicitud rechazada'); });
+  box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? Queda como adelanto de salario de este mes en la nómina.`)) return;
+    ir('nom_admin_entregar_adelanto', { p_id: x.id, p_medio: box.querySelector(`[data-admed="${x.id}"]`).value }, 'Entrega registrada'); });
 }
 // Bases iniciales en $0 (excepto días sin venta). La base sale de lo que quedó en caja en el arqueo anterior.
 async function pintarIniBases() {
@@ -1291,7 +1318,7 @@ $('bExportTexto').onclick = exportarTexto;
 // Grupos de botones de módulos en la ficha del empleado
 document.addEventListener('click', e => { const b = e.target.closest('[data-modv]'); if (!b) return; b.parentElement.querySelectorAll('[data-modv]').forEach(x => x.classList.toggle('on', x === b)); });
 const MODN = { mov: 'Movimientos', asis: 'Asistencia', arq: 'Arqueo' };
-const modsBadge = e => { const m = e.modulos || {}; return Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join(''); };
+const modsBadge = e => { const m = e.modulos || {}; return Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
 // Convierte un <select> en botones (chips); el select queda oculto y sigue guardando el valor
 function chipsDeSelect(id) {
   const sel = $(id); if (!sel || sel._chips) return;
@@ -1990,6 +2017,7 @@ function abrirFicha(id) {
     <h3>Módulos del aplicativo</h3>
     <p class="muted" style="margin:0 0 4px">Qué ve y qué puede registrar en su app.</p>
     ${[['mov', 'Movimientos'], ['asis', 'Asistencia'], ['arq', 'Autoarqueo']].map(([k, n]) => `<div style="margin-top:8px"><b style="font-size:14px">${n}</b><div class="chips" data-modg="${k}" style="margin-top:4px">${[['editar', 'Ve y registra'], ['ver', 'Solo consulta'], ['no', 'No lo ve']].map(([v, l]) => `<button type="button" class="chip ${((r.modulos || {})[k] || 'editar') === v ? 'on' : ''}" data-modv="${v}">${l}</button>`).join('')}</div></div>`).join('')}
+    <div style="margin-top:8px"><b style="font-size:14px">Desprendible de nómina</b> <span class="muted" style="font-size:12px">(solo los meses que publiques en Configuración)</span><div class="chips" data-modg="desp" style="margin-top:4px">${[['ver', 'Lo ve'], ['no', 'No lo ve']].map(([v, l]) => `<button type="button" class="chip ${((r.modulos || {}).desp || 'no') === v ? 'on' : ''}" data-modv="${v}">${l}</button>`).join('')}</div></div>
     <label class="check"><input type="checkbox" id="fRecibe" ${r.puede_recibir ? 'checked' : ''}> Puede recibir dinero (aparece en "¿Quién recibió?" y debe confirmar lo que le entregan)</label>
     <label class="check"><input type="checkbox" id="fActivo" ${r.activo ? 'checked' : ''}> Activo (puede ingresar)</label>
     <h3>Puede reportar y ver</h3>
@@ -2060,8 +2088,25 @@ function fila(nombre, sub, activo, ent, id) {
   return `<tr><td><b>${esc(nombre)}</b>${sub ? `<div class="muted">${sub}</div>` : ''}</td><td><span class="badge ${activo ? 'ok' : ''}">${activo ? 'Activo' : 'Inactivo'}</span></td>
     <td class="n"><button class="btn peq sec" data-editar="${ent}" data-id="${id}">Editar</button></td></tr>`;
 }
+function pintarDespMeses() {
+  const a = E.ajustes || {}; let pub = []; try { pub = JSON.parse(a.desp_meses || '[]'); } catch (e) { }
+  const meses = []; for (let m = E.hoy.slice(0, 7); m >= '2026-01' && meses.length < 14; m = (([y, mm]) => mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, '0')}`)(m.split('-').map(Number))) meses.push(m);
+  const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  $('despMeses').innerHTML = meses.map(m => `<button class="chip ${pub.includes(m) ? 'on' : ''}" data-dm="${m}">${pub.includes(m) ? '👁 ' : ''}${MESN[+m.slice(5) - 1]} ${m.slice(0, 4)}</button>`).join('');
+  $('despMsg').textContent = pub.length ? `Visibles: ${pub.length} mes${pub.length > 1 ? 'es' : ''}. Toca un mes para mostrarlo u ocultarlo.` : 'Ningún mes visible todavía. Toca un mes para mostrarlo.';
+  $('despMeses').querySelectorAll('[data-dm]').forEach(b => b.onclick = async () => {
+    const m = b.dataset.dm, nx = pub.includes(m) ? pub.filter(x => x !== m) : [...pub, m].sort();
+    b.disabled = true;
+    try {
+      E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { desp_meses: JSON.stringify(nx) } });
+      const fr = document.querySelector('#tNomina iframe, iframe[src*="nomina.html"]');
+      if (fr && fr.contentWindow && fr.contentWindow.nomSync) { $('despMsg').textContent = 'Actualizando desprendibles…'; await fr.contentWindow.nomSync(nx); }
+      toast(pub.includes(m) ? 'Mes oculto para los empleados' : 'Mes visible para los empleados'); pintarDespMeses();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
 function pintarAjustes() {
-  const a = E.ajustes || {};
+  const a = E.ajustes || {}; try { pintarDespMeses(); } catch (e) { }
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
   $('ajRec').innerHTML = E.empresas.map(e => `<div><label for="ajRec_${e.id}">Quién recibe las recogidas importadas sin receptor · ${esc(e.nombre)}</label><select id="ajRec_${e.id}" data-ajrec="${e.id}"><option value="">— Nadie por defecto —</option>${E.empleados.filter(x => x.activo !== false).map(x => `<option value="${x.id}" ${a['rec_def:' + e.id] === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`).join('');
   $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';

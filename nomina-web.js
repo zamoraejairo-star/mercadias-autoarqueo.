@@ -14,7 +14,7 @@ async function webCargar() {
   if (!session) throw { code: "auth" };
   const { data, error } = await sbc.rpc("nom_admin_cargar");
   if (error) throw (/NO_AUTORIZADO/.test(error.message) ? { code: "auth" } : error);
-  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], descansos: data.descansos || [], docs: data.docs || {} };
+  WEB = { empleados: data.empleados || [], marcas: data.marcas || [], adelantos: data.adelantos || [], descansos: data.descansos || [], desp_meses: data.desp_meses || [], docs: data.docs || {} };
 }
 function webGate(e) {
   const g = document.getElementById("webGate"); if (!g) return;
@@ -86,7 +86,35 @@ function nomPost() {
       note: "Movimiento #" + a.id + " · " + a.empresa + (a.reportante ? " · lo registró " + a.reportante : "") + (a.verificacion === "por_verificar" ? " · falta que el empleado confirme" : ""), _virt: true });
   });
   render();
+  clearTimeout(nomSyncInt._t); nomSyncInt._t = setTimeout(nomSyncInt, 1500);
 }
+/* ---- Desprendibles publicados y disponible para adelantos (lo que ve cada empleado en su aplicativo) ---- */
+async function nomSyncInt() {
+  try {
+    const meses = (WEB.desp_meses || []).filter(m => /^\d{4}-\d{2}$/.test(m)), hoyS = today(), ymHoy = hoyS.slice(0, 7);
+    const web = new Set(WEB.empleados.map(x => x.id));
+    const desp = [], disp = [];
+    S.employees.forEach(e => {
+      if (!web.has(e.id) || !e.hire) return;
+      meses.forEach(ym => {
+        if (ym > ymHoy || e.hire.slice(0, 7) > ym || (e.retiredOn && e.retiredOn.slice(0, 7) < ym)) return;
+        let liq = S.liqs.find(l => l.empId === e.id && l.type === "final" && l.period === ym) || S.liqs.find(l => l.empId === e.id && l.type === "mensual" && l.period === ym), draft = false;
+        if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: e.id, period: ym, date: hoyS, days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
+        const d = slipModel(liq);
+        desp.push({ empleado_id: e.id, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
+          neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null } });
+      });
+      // Disponible para adelanto: neto causado a hoy del mes en curso menos lo ya pagado de nómina en el mes
+      if (!e.retiredOn && activeIn(e, ymHoy)) {
+        const m = monthCalc(e, ymHoy, hoyS), pag = sum(S.pays.filter(p => p.empId === e.id && p.kind === "nomina" && p.period === ymHoy && !p.liqId), "amount");
+        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(m.neto - pag)) });
+      }
+    });
+    if (desp.length) await sbc.rpc("nom_admin_desp_guardar", { p: desp });
+    if (disp.length) await sbc.rpc("nom_admin_disp_guardar", { p: disp });
+  } catch (x) { console.warn("nomSync", x); }
+}
+window.nomSync = async meses => { if (meses) WEB.desp_meses = meses; await nomSyncInt(); };
 const extraH = r => (r.rn || 0) + (r.hed || 0) + (r.hen || 0) + (r.hd || 0);
 const calcIgual = (a, b) => a && b && ["rn", "hed", "hen", "hd"].every(k => Math.abs((+a[k] || 0) - (+b[k] || 0)) < 0.01);
 function porAprobar() {

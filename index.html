@@ -197,6 +197,13 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div id="arqMisResumen" class="muted" style="margin-top:10px"></div>
         <div id="arqMis" style="margin-top:6px"></div></div>
     </div>
+
+    <!-- DESPRENDIBLE DE NÓMINA -->
+    <div id="pDesp" class="hidden">
+      <div class="card" id="despAdel"></div>
+      <div class="card"><h2>Mis desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
+      <div class="card hidden" id="despVer"></div>
+    </div>
   </section>
 </div>
 
@@ -277,6 +284,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
   <button data-p="pMov" class="on"><span>⇄</span>Movimientos</button>
   <button data-p="pAsis"><span>🕘</span>Asistencia</button>
   <button data-p="pArq"><span>🧮</span>Autoarqueo</button>
+  <button data-p="pDesp"><span>🧾</span>Desprendible</button>
 </div></nav>
 
 <!-- CONFIRMAR CIERRE DE CAJA -->
@@ -294,7 +302,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223023016';
+  var V = '20261223025720';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -345,6 +353,8 @@ const ERRORES = {
   VALOR_INVALIDO: 'Escribe un valor mayor a cero, sin decimales.',
   VALOR_MINIMO: 'El valor mínimo es $1.000.',
   SOLO_LECTURA: 'Tienes este módulo solo para consulta. Pídele al administrador que lo registre.',
+  SUPERA_DISPONIBLE: 'El valor supera lo que tienes disponible por cobrar este mes.',
+  MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
   YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
   CONTEO_AUTOMATICO: 'El administrador dejó esta caja con conteo automático este día: no necesitas hacer el arqueo.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
@@ -438,9 +448,9 @@ async function iniciar() {
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
-const mod = k => (cfg && cfg.modulos && cfg.modulos[k]) || 'editar';
+const mod = k => (cfg && cfg.modulos && cfg.modulos[k]) || (k === 'desp' ? 'no' : 'editar');
 const puede = k => mod(k) === 'editar';
-const PANEL_MOD = { pMov: 'mov', pAsis: 'asis', pArq: 'arq' };
+const PANEL_MOD = { pMov: 'mov', pAsis: 'asis', pArq: 'arq', pDesp: 'desp' };
 const AVISO_SOLO = {
   mov: { n: 'Movimientos', txt: 'Para reportar movimientos hazlo por el <b>grupo de WhatsApp</b> de cada negocio, como siempre.', grupo: 'wa_grupo_mov', btn: '💬 Abrir grupo de WhatsApp' },
   asis: { n: 'Asistencia', txt: 'Sigue reportando tu asistencia por el <b>grupo de Telegram</b>, como siempre.', grupo: 'tg_grupo_asis', btn: '✈️ Abrir grupo de Telegram' },
@@ -462,7 +472,7 @@ function aplicarModulos() {
   $('nav').classList.toggle('hidden', vis.length < 2);
   document.querySelectorAll('[data-solo]').forEach(x => { x.classList.toggle('hidden', mod(x.dataset.solo) !== 'ver'); if (mod(x.dataset.solo) === 'ver') x.innerHTML = avisoSolo(x.dataset.solo); });
   $('boxRegistrar').classList.toggle('hidden', !puede('mov'));
-  if (!vis.length) { ['pMov', 'pAsis', 'pArq'].forEach(x => $(x).classList.add('hidden')); toast('No tienes módulos habilitados. Habla con el administrador.'); return; }
+  if (!vis.length) { ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.add('hidden')); toast('No tienes módulos habilitados. Habla con el administrador.'); return; }
   if (!vis.includes(panel)) document.querySelector(`#nav button[data-p="${vis[0]}"]`).click();
 }
 // Empresas donde puede reportar: sin usuarios POS, o con al menos uno permitido
@@ -816,11 +826,66 @@ let panel = 'pMov';
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   panel = b.dataset.p;
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
-  ['pMov', 'pAsis', 'pArq'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
+  ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
   window.scrollTo(0, 0);
   if (panel === 'pAsis') cargarAsis();
   if (panel === 'pArq') cargarCajas();
+  if (panel === 'pDesp') cargarDesp();
 });
+
+// ---- Desprendible de nómina y solicitud de adelanto (solo mes en curso) ----
+const MESL_E = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const mesTxt = ym => MESL_E[+ym.slice(5, 7) - 1] + ' de ' + ym.slice(0, 4);
+let despData = [];
+async function cargarDesp() {
+  $('despVer').classList.add('hidden');
+  try {
+    despData = await rpc('desp_mis', { p_token: token });
+    $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${esc(mesTxt(d.periodo))}</b><span class="muted">${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
+      : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
+    $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
+  } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
+  cargarAdel();
+}
+function verDesp(d) {
+  const x = d.datos, box = $('despVer');
+  box.innerHTML = `<div class="top"><h2 style="margin:0">${esc(x.title || 'Desprendible de nómina')}</h2><button class="link" id="despCerrar">Cerrar</button></div>
+    <p class="muted" style="margin:2px 0 8px">${esc(x.company || '')} · ${esc(mesTxt(d.periodo))}${x.borrador ? ' · <b>Borrador</b>: el mes sigue abierto' + (x.causadoA ? ', causado al ' + fechaCortaE(x.causadoA) : '') : ''}</p>
+    <div class="resumen">${(x.info || []).map(r => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>
+    ${(x.blocks || []).map(b => (b.name ? `<h3 style="margin:12px 0 4px">${esc(b.name)}</h3>` : '') + b.groups.map(g => `<div style="margin-top:10px"><div class="linea" style="font-weight:700"><span>${esc(g.name)}</span><span>${g.neg ? '-' : ''}${COP(g.items.reduce((a, l) => a + l.amt, 0))}</span></div>
+      ${g.items.length ? g.items.map(l => `<div class="linea"><span>${esc(l.label)}${l.detail ? `<br><span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''}</span><span>${g.neg ? '-' : ''}${COP(l.amt)}</span></div>`).join('') : '<p class="muted" style="font-size:13px">—</p>'}</div>`).join('')).join('')}
+    <div class="linea" style="margin-top:12px;font-size:18px"><b>Neto a pagar</b><b>${COP(x.neto)}</b></div>
+    ${x.pagado ? `<div class="linea"><span>Pagado</span><span>${COP(x.pagado)}</span></div>` : ''}`;
+  box.classList.remove('hidden'); box.scrollIntoView({ behavior: 'smooth' });
+  $('despCerrar').onclick = () => box.classList.add('hidden');
+}
+async function cargarAdel() {
+  const box = $('despAdel');
+  let r; try { r = await rpc('desp_disponible', { p_token: token }); } catch (e) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const EST = { pendiente: ['Por autorizar', 'pendiente'], autorizada: ['Autorizado · por entregar', 'ok'], entregada: ['Entregado', 'ok'], aprobada: ['Entregado', 'ok'], rechazada: ['Rechazado', 'rechazado'], cancelada: ['Cancelado', ''] };
+  box.innerHTML = `<h2>Solicitar adelanto</h2>
+    <p class="muted" style="margin:4px 0 8px">Solo del mes en curso (${esc(mesTxt(r.mes))}). Puedes pedir hasta lo que tienes disponible por cobrar.</p>
+    <div class="resumen"><div><span>Disponible para adelanto</span><b>${COP(r.disponible)}</b></div>${r.pendiente ? `<div><span>En solicitudes sin entregar</span><b>${COP(r.pendiente)}</b></div>` : ''}${r.calculado_en ? `<div><span>Calculado</span><b>${fechaCortaE(String(r.calculado_en).slice(0, 10))} ${hora(r.calculado_en)}</b></div>` : ''}</div>
+    ${r.disponible >= 1000 ? `<label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
+      <label for="adNota">Motivo (opcional)</label><input id="adNota" maxlength="300">
+      <p class="error" id="adErr"></p><button class="btn" id="adPedir">Solicitar adelanto</button>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
+    ${r.solicitudes.length ? `<h3 style="margin:14px 0 4px">Mis solicitudes</h3>${r.solicitudes.map(s => `<div class="linea"><span>${fechaCortaE(String(s.creado).slice(0, 10))} · ${COP(s.valor)}${s.nota ? `<br><span class="muted" style="font-size:12px">${esc(s.nota)}</span>` : ''}${s.respuesta ? `<br><span class="muted" style="font-size:12px">Respuesta: ${esc(s.respuesta)}</span>` : ''}</span>
+      <span><span class="badge ${(EST[s.estado] || [])[1] || ''}">${(EST[s.estado] || [s.estado])[0]}</span>${s.estado === 'pendiente' ? ` <button class="link" data-adcan="${s.id}">Cancelar</button>` : ''}</span></div>`).join('')}` : ''}`;
+  if ($('adValor')) {
+    $('adValor').oninput = () => { const v = $('adValor').value.replace(/\D/g, '').slice(0, 10); $('adValor').value = v ? COP(v) : ''; };
+    $('adPedir').onclick = async () => {
+      const v = Number($('adValor').value.replace(/\D/g, ''));
+      if (!v) { $('adErr').textContent = 'Escribe el valor.'; return; }
+      if (v > r.disponible) { $('adErr').textContent = 'No puede superar lo disponible (' + COP(r.disponible) + ').'; return; }
+      if (!confirm(`¿Solicitar un adelanto de ${COP(v)}?`)) return;
+      $('adPedir').disabled = true;
+      try { await rpc('desp_solicitar_adelanto', { p_token: token, p_valor: v, p_nota: $('adNota').value }); toast('Solicitud enviada al administrador'); cargarAdel(); }
+      catch (e) { $('adErr').textContent = msgError(e); $('adPedir').disabled = false; }
+    };
+  }
+  box.querySelectorAll('[data-adcan]').forEach(b => b.onclick = async () => { if (!confirm('¿Cancelar esta solicitud?')) return; try { await rpc('desp_cancelar_adelanto', { p_token: token, p_id: Number(b.dataset.adcan) }); cargarAdel(); } catch (e) { toast(msgError(e)); } });
+}
 
 // ---- Asistencia ----
 const EVENTOS = [['entrada', 'Entrada'], ['sal_r1', 'Salida a receso 1'], ['lle_r1', 'Llegada de receso 1'], ['sal_r2', 'Salida a receso 2'], ['lle_r2', 'Llegada de receso 2'], ['salida', 'Salida definitiva']];

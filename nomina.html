@@ -539,6 +539,7 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <section class="view" id="v-liquid" hidden><div class="view" id="liqv"></div></section>
 <section class="view" id="v-panel" hidden><div class="view" id="dash"></div></section>
 <section class="view" id="v-ventas" hidden><div class="view" id="ventasv"></div></section>
+<section class="view" id="v-prov" hidden><div class="view" id="provv"></div></section>
 <section class="view" id="v-ajustes" hidden><div class="view" id="catalog"></div></section>
 </main>
 <button class="fab" id="fab" type="button" hidden></button>
@@ -547,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223023016"></script>
-<script src="nomina-web.js?v=20261223023016"></script>
+<script src="recargos.js?v=20261223025720"></script>
+<script src="nomina-web.js?v=20261223025720"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2572,7 +2573,7 @@ function drawPanel() {
     </div>`;
 }
 /* ---------- provisión: dinero a aprovisionar vs. dinero realmente separado ---------- */
-const provCos = () => []; /* módulo de provisión retirado; los datos guardados se conservan */
+const provCos = () => cfg().companies.filter(k => /vet/i.test(k)); /* aprovisionamiento: solo VET MI REBAÑO */
 /* descuadres incluidos en una liquidación: no reducen lo que hay que aprovisionar (si lo encuentra, igual hay que tener el dinero) */
 const cuOfLines = lines => sum((lines || []).filter(l => l.g === "ded" && l.label === "Descuadres del mes"), "amt");
 function provCalc(asOf) {
@@ -2584,7 +2585,7 @@ function provCalc(asOf) {
       if (!e.hire || (hist ? (e.hire > asOf || (e.retiredOn && e.retiredOn < asOf)) : e.retiredOn)) return;
       r.n++;
       for (let m = maxd(m0, e.hire.slice(0, 7)); m <= ym; m = addMonthYM(m, 1)) { if (!activeIn(e, m)) continue; const row = monthRow(e, m), pd = hist ? sum(S.pays.filter(p => p.empId === e.id && p.kind !== "adelanto" && upTo(p.date) && (row.liq ? p.liqId === row.liq.id : (p.kind === "nomina" && p.period === m && !p.liqId))), "amount") : row.paid; r.nom += row.neto + (row.liq ? cuOfLines(row.liq.lines) : cuOfLines(monthCalc(e, m).lines)) - pd; }
-      if (false) {
+      if (true) { /* liquidación (prestaciones causadas a la fecha) */
         const a = accr(e, asOf), ad = k => sum(openAdvs(e, k, asOf), "amount") + (k === "prima" ? primaExc(e, asOf) : 0);
         r.ces += Math.max(0, a.ces - ad("cesantias")); r.int += Math.max(0, a.int - ad("intereses")); r.pri += Math.max(0, a.pri - ad("prima")); r.vac += Math.max(0, a.vac - ad("vacaciones"));
         if (r.dec) { const z = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += Math.max(0, z.ces - ad("cesantias")); r.int31 += Math.max(0, z.int - ad("intereses")); r.pri31 += Math.max(0, z.pri - ad("prima")); r.vac31 += Math.max(0, z.vac - ad("vacaciones")); }
@@ -2595,7 +2596,7 @@ function provCalc(asOf) {
     r.nom = Math.max(0, r.nom); /* los pagos de más reducen lo que falta, sin pasar de cero */
     r.pres = r.ces + r.int + r.pri + r.vac;
     /* Enero–noviembre solo se aprovisiona el salario del mes; en diciembre se suman las prestaciones */
-    if (!r.dec) { r.cesA = r.ces; r.intA = r.int; r.priA = r.pri; r.vacA = r.vac; r.ces = r.int = r.pri = r.vac = 0; }
+    /* Se aprovisiona todo el año el saldo de nómina y la liquidación causada a la fecha */
     r.total = r.nom + r.ces + r.int + r.pri + r.vac + r.fin;
     r.apo = sum(S.provs.filter(p => p.company === co && upTo(p.date)), p => (p.type === "retiro" ? -1 : 1) * (+p.amount || 0));
     r.paidProv = sum(S.pays.filter(p => p.src === "prov" && upTo(p.date) && (empById(p.empId) || {}).company === co), "amount");
@@ -2651,12 +2652,12 @@ function drawProv() {
     <div class="pbar ${pct < 100 ? "bad" : ""}" role="img" aria-label="Aprovisionado ${pct}%"><i style="width:${pct}%"></i></div>
     ${isCur ? `<div class="payrow" style="margin-top:8px"><span>Separar hoy (sugerido)</span><b>${money(r.daily)}</b></div>` : ""}
     ${r.dec && isCur ? `<p class="hint" style="margin:8px 0 0">Meta al 31 de diciembre: <b>${money(r.target)}</b> (nómina), repartida en los ${r.left} día${r.left === 1 ? "" : "s"} que quedan.</p>` : ""}
-    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Nómina pendiente de pago", money(r.nom))}${row("Aportes registrados (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
+    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Saldo de nómina pendiente de pago", money(r.nom))}${row("Cesantías causadas", money(r.dec ? r.ces : r.ces))}${row("Intereses de cesantías", money(r.int))}${row("Prima causada", money(r.pri))}${row("Vacaciones causadas", money(r.vac))}${row("Aportes registrados (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
 </details>
     ${isCur ? `<div class="btns"><button class="btn primary" data-act="prov-new" data-co="${esc(k)}">Registrar aporte de hoy</button></div>` : ""}</div>`; }).join("");
-  const logs = [...S.provs.map(p => ({ ...p, k: "prov" })), ...S.pays.filter(p => p.src === "prov" && provCos().includes((empById(p.empId) || {}).company)).map(p => ({ ...p, k: "pay", company: empById(p.empId).company }))].filter(p => p.date.slice(0, 7) === pm).sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || "")).slice(0, 120);
+  const logs = [...S.provs.filter(p => provCos().includes(p.company)).map(p => ({ ...p, k: "prov" })), ...S.pays.filter(p => p.src === "prov" && provCos().includes((empById(p.empId) || {}).company)).map(p => ({ ...p, k: "pay", company: empById(p.empId).company }))].filter(p => p.date.slice(0, 7) === pm).sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || "")).slice(0, 120);
   const log = cos.length ? `<div class="card"><h3>Registro diario · ${monthLabel(pm)}</h3><p class="cap">Aportes (dinero que separas), retiros y pagos hechos desde el aprovisionamiento.</p>${logs.length ? `<div class="row-list">${logs.map(p => p.k === "pay" ? `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.kind === "adelanto" ? "Adelanto" : "Pago de nómina"} · ${esc(fullName(empById(p.empId)))} (desde aprovisionamiento)</small></span><b>-${money(p.amount)}</b></div><span style="width:44px"></span></div>` : `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.dest === "admin" ? "Pago a Administración" : p.type === "retiro" ? "Retiro" : "Aporte"}${p.note ? " · " + esc(p.note) : ""}</small></span><b>${p.type === "retiro" ? "-" : "+"}${money(p.amount)}</b></div><span style="display:flex;gap:4px"><button class="btn sm ghost" data-act="prov-edit" data-id="${p.id}" aria-label="Editar registro">Editar</button><button class="btn sm ghost" data-act="prov-del" data-id="${p.id}" aria-label="Eliminar registro">✕</button></span></div>`).join("")}</div>` : '<p class="hint">Aún no has registrado aportes.</p>'}</div>` : "";
-  const sel2 = `<div class="card"><h3>Empresas que aprovisionas</h3><p class="cap">Solo estas entran en el cálculo. Las demás (por ejemplo MERCADÍAS) no se aprovisionan desde aquí.</p><div class="tchips" style="margin-top:8px">${all.map(k => `<button type="button" class="fchip" data-act="prov-co" data-co="${esc(k)}" aria-pressed="${sel.includes(k)}">${esc(k)}</button>`).join("")}</div>
+  const sel2 = `<div class="card"><h3>Registro diario</h3><p class="cap">Aprovisionamiento solo para VET MI REBAÑO: lo que deberías tener separado es el saldo de nómina por pagar más la liquidación (cesantías, intereses, prima y vacaciones) causada a la fecha.</p>
     <label class="fld" style="margin-top:14px"><span>Exigir el aporte diario desde</span><input type="date" id="sProvFrom" value="${cfg().provFrom || ""}"></label><p class="hint" style="margin-top:-6px">Desde esa fecha la app te pide registrar lo aprovisionado cada día, por empresa (escribe $0 si ese día no separaste). Vacío: solo pide el de hoy.</p>
     <div class="btns" style="margin-top:0"><button class="btn" data-act="save-provfrom">Guardar fecha</button></div></div>`;
   $("#provv").innerHTML = msel + hero + `<div class="pgrid">${cards}</div>` + log + sel2;
@@ -2666,7 +2667,7 @@ function sheetProv(co, date, editId) {
   const ed = editId ? S.provs.find(x => x.id === editId) : null; if (ed) { co = ed.company; date = ed.date; }
   const co0 = cos.includes(co) ? co : cos[0], P = provCalc(today());
   openSheet(ed ? "Editar registro de provisión" : "Registrar provisión", `<form id="f"><label class="fld"><span>Empresa</span><select id="vCo">${optList(cos, co0)}</select></label>
-    <div class="row2"><label class="fld"><span>Tipo</span><select id="vTy"><option value="aporte" ${ed && ed.type === "aporte" ? "selected" : ""}>Aporte (separé dinero)</option><option value="retiro" ${ed && ed.type === "retiro" ? "selected" : ""}>Retiro (usé dinero aprovisionado)</option></select></label>
+    <div class="row2"><label class="fld"><span>Tipo</span><select id="vTy"><option value="aporte" ${ed && ed.type === "aporte" ? "selected" : ""}>Aporte (separé dinero)</option><option value="retiro" ${ed && ed.type === "retiro" ? "selected" : ""}>Retiro (usé dinero aprovisionado)</option>${ed ? "" : '<option value="total">Saldo total (lo que tengo en total hoy)</option>'}</select></label>
     <label class="fld"><span>Fecha</span><input type="date" id="vDate" value="${date || today()}"></label></div>
     <label class="fld"><span>Valor</span><div class="pfx"><i>$</i><input id="vAmt" inputmode="numeric" value="${ed ? ed.amount : P[co0].daily}"></div></label>
     <p class="hint" id="vHint">Sugerido: ${money(P[co0].daily)} (causación diaria). Faltante actual: ${money(Math.max(0, -P[co0].dif))}. Escribe 0 si ese día no separaste nada.</p>
@@ -2674,8 +2675,15 @@ function sheetProv(co, date, editId) {
     <div class="btns"><button class="btn primary" type="submit">${ed ? "Guardar cambios" : "Guardar"}</button></div></form>`, b => {
     digitsOnly($("#vAmt", b));
     $("#vCo", b).onchange = () => { const r = P[$("#vCo", b).value]; if (!ed) $("#vAmt", b).value = r.daily; $("#vHint", b).textContent = "Sugerido: " + money(r.daily) + " (causación diaria). Faltante actual: " + money(Math.max(0, -r.dif)) + ". Escribe 0 si ese día no separaste nada."; };
-    $("#f", b).onsubmit = ev => { ev.preventDefault(); const amt = num($("#vAmt", b).value); if (!amt && $("#vTy", b).value !== "aporte") return;
-      persist("provs", { ...(ed || {}), id: ed ? ed.id : uid(), date: $("#vDate", b).value || today(), company: $("#vCo", b).value, type: $("#vTy", b).value, amount: amt, note: $("#vNote", b).value.trim(), at: new Date().toISOString() }, true);
+    $("#vTy", b).onchange = () => { if ($("#vTy", b).value === "total") { const r = P[$("#vCo", b).value]; $("#vAmt", b).value = Math.round(r.bal); $("#vHint", b).textContent = "Escribe cuánto tienes aprovisionado en total. Hoy el sistema registra " + money(r.bal) + "; se guarda la diferencia como aporte o retiro."; } };
+    $("#f", b).onsubmit = ev => { ev.preventDefault(); let amt = num($("#vAmt", b).value), ty = $("#vTy", b).value, note = $("#vNote", b).value.trim();
+      if (ty === "total") {
+        const co = $("#vCo", b).value, dt = $("#vDate", b).value || today(), bal = provCalc(dt)[co].bal, dif = Math.round(amt - bal);
+        if (!dif) { closeSheet(); toast("El saldo ya está en " + money(amt)); return; }
+        ty = dif > 0 ? "aporte" : "retiro"; note = ("Ajuste a saldo total " + money(amt) + (note ? " · " + note : "")); amt = Math.abs(dif);
+      }
+      if (!amt && ty !== "aporte") return;
+      persist("provs", { ...(ed || {}), id: ed ? ed.id : uid(), date: $("#vDate", b).value || today(), company: $("#vCo", b).value, type: ty, amount: amt, note, at: new Date().toISOString() }, true);
       closeSheet(); render(); toast(ed ? "Registro actualizado" : "Registro guardado"); };
   });
 }
@@ -2771,7 +2779,7 @@ function clearDemo() {
 }
 
 /* ---------- render principal ---------- */
-const TABS = [["panel", "Resumen", "home"], ["empleados", "Empleados", "people"], ["nomina", "Liquidar mes", "liq"], ["liquid", "Liquidaciones", "file"], ["pagos", "Novedades", "pay"], ["ventas", "Ventas", "chart"], ["ajustes", "Ajustes", "cog"]];
+const TABS = [["panel", "Resumen", "home"], ["empleados", "Empleados", "people"], ["nomina", "Liquidar mes", "liq"], ["liquid", "Liquidaciones", "file"], ["pagos", "Novedades", "pay"], ["ventas", "Ventas", "chart"], ["prov", "Aprovisionamiento", "safe"], ["ajustes", "Ajustes", "cog"]];
 /* ---------- vista: automática, celular o computador ---------- */
 let viewPref = "auto";
 try { viewPref = localStorage.getItem("nom-view") || "auto"; } catch (e) { }
@@ -2792,9 +2800,9 @@ function render() {
   const bn = $("#banner");
   bn.hidden = !(dbState === "off" || dbState === "error");
   bn.textContent = dbState === "off" ? "No hay conexión con la base de datos del aplicativo." : dbState === "error" ? "No se pudo leer la base de datos. Revisa tu conexión y recarga." : "";
-  ["empleados", "nomina", "liquid", "pagos", "panel", "ventas", "ajustes"].forEach(k => { $("#v-" + k).hidden = tab !== k; });
+  ["empleados", "nomina", "liquid", "pagos", "panel", "ventas", "prov", "ajustes"].forEach(k => { $("#v-" + k).hidden = tab !== k; });
   if (!ready()) { return; }
-  if (tab === "empleados") drawEmpleados(); else if (tab === "nomina") drawNomina(); else if (tab === "pagos") drawPagos(); else if (tab === "liquid") drawLiquid(); else if (tab === "panel") drawPanel(); else if (tab === "ventas") drawVentas(); else drawAjustes();
+  if (tab === "empleados") drawEmpleados(); else if (tab === "nomina") drawNomina(); else if (tab === "pagos") drawPagos(); else if (tab === "liquid") drawLiquid(); else if (tab === "panel") drawPanel(); else if (tab === "ventas") drawVentas(); else if (tab === "prov") drawProv(); else drawAjustes();
   try { drawWebBar(); } catch (e) { }
   const fab = $("#fab"); fab.hidden = !(tab === "empleados" || tab === "pagos");
   fab.innerHTML = ico("plus", 22) + (tab === "empleados" ? "Nuevo empleado" : "Nueva novedad"); fab.dataset.act = tab === "empleados" ? "new-emp" : "new-nov";
