@@ -256,7 +256,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223010021';
+  var V = '20261223010502';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223010021"></script>
+<script src="recargos.js?v=20261223010502"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1073,7 +1073,7 @@ function textoMov(defs) {
     <div id="tmPrev"></div>`, true);
   let filas = [];
   $('tmRevisar').onclick = () => {
-    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
+    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).filter(l => !(/\bfecha\b/i.test(l) && /\b(caja|valor|empleado|billetera)\b/i.test(l) && !/\d/.test(l))).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
     // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
     const aj = E.ajustes || {};
