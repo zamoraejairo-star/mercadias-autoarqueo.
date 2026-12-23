@@ -255,7 +255,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223001609';
+  var V = '20261223002028';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -285,7 +285,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223001609"></script>
+<script src="recargos.js?v=20261223002028"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -905,18 +905,53 @@ function editarMov(r, recargar) {
 
 // ---- Registrar movimientos escribiéndolos en texto (uno por línea) ----
 const normT = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-function buscarPersona(txt, excluir) {
-  const t = ' ' + normT(txt).replace(/[^a-z0-9ñ ]/g, ' ') + ' ';
-  let mejor = null, empate = false;
-  E.empleados.filter(e => e.activo !== false && e.id !== excluir).forEach(e => {
-    const partes = normT(e.nombre).split(' ').filter(p => p.length > 2);
-    const pts = partes.filter(p => t.includes(' ' + p + ' ')).length;
-    if (!pts) return;
-    const sc = pts * 10 + (t.includes(' ' + partes[0] + ' ') ? 5 : 0);
-    if (!mejor || sc > mejor.sc) { mejor = { e, sc }; empate = false; } else if (sc === mejor.sc) empate = true;
-  });
-  return mejor && !empate ? mejor.e : null;
+// Reconoce al empleado aunque el nombre venga escrito distinto: sin tildes, con errores de digitación,
+// solo nombre o solo apellido, abreviado (Yane → Yaneth), apodos comunes, o como lo corrigió el admin antes.
+const APODOS = { alejo: 'alejandro', aleja: 'alejandra', pacho: 'francisco', pancho: 'francisco', pepe: 'jose', chepe: 'jose', juancho: 'juan', mafe: 'maria',
+  caro: 'carolina', dani: 'daniel', nata: 'natalia', vale: 'valentina', santi: 'santiago', sebas: 'sebastian', tavo: 'gustavo', lucho: 'luis', nacho: 'ignacio',
+  memo: 'guillermo', beto: 'alberto', toño: 'antonio', tono: 'antonio', moni: 'monica', paty: 'patricia', pati: 'patricia', vicky: 'victoria', cami: 'camila', manu: 'manuel', mono: '' };
+const fonT = w => w.replace(/h/g, '').replace(/v/g, 'b').replace(/z/g, 's').replace(/c([ei])/g, 's$1').replace(/qu/g, 'k').replace(/c/g, 'k').replace(/ll/g, 'y').replace(/i/g, 'y').replace(/(.)\1+/g, '$1');
+function distT(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let prev = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let x = 1; x <= a.length; x++) { const cur = [x]; for (let y = 1; y <= b.length; y++) cur[y] = Math.min(prev[y] + 1, cur[y - 1] + 1, prev[y - 1] + (a[x - 1] === b[y - 1] ? 0 : 1)); prev = cur; }
+  return prev[b.length];
 }
+function parecido(tok, parte) {
+  if (tok === parte) return 10;
+  if (tok.length < 3) return 0;
+  if (fonT(tok) === fonT(parte)) return 9;
+  if (APODOS[tok] && APODOS[tok] === parte) return 8;
+  if (tok.length >= 4 && parte.startsWith(tok)) return 7;
+  if (parte.length >= 4 && tok.startsWith(parte)) return 7;
+  const d = distT(fonT(tok), fonT(parte)), L = Math.min(tok.length, parte.length);
+  if (L >= 4 && d <= 1) return 6;
+  if (L >= 7 && d <= 2) return 5;
+  return 0;
+}
+const ALIAS_EMP = (() => { try { return JSON.parse(localStorage.getItem('adm-alias-emp') || '{}'); } catch (e) { return {}; } })();
+function aprenderAlias(txt, emp) { const k = normT(txt).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim(); if (!k || k.length > 40) return; ALIAS_EMP[k] = emp.id; try { localStorage.setItem('adm-alias-emp', JSON.stringify(ALIAS_EMP)); } catch (e) { } }
+function buscarPersonaInfo(txt, excluir) {
+  const limpio = normT(txt).replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const activos = E.empleados.filter(e => e.activo !== false && e.id !== excluir);
+  const al = ALIAS_EMP[limpio] && activos.find(e => e.id === ALIAS_EMP[limpio]);
+  if (al) return { e: al, aprox: false, cands: [] };
+  const toks = limpio.split(' ').filter(Boolean);
+  const res = activos.map(e => {
+    const partes = normT(e.nombre).replace(/[^a-z0-9ñ ]/g, ' ').split(' ').filter(p => p.length > 2);
+    let sc = 0, exacto = true, usados = new Set();
+    partes.forEach((p, k) => {
+      let mejor = 0, cual = -1;
+      toks.forEach((t, ti) => { if (usados.has(ti)) return; const v = parecido(t, p); if (v > mejor) { mejor = v; cual = ti; } });
+      if (mejor) { usados.add(cual); sc += mejor + (k === 0 ? 3 : 0); if (mejor < 10) exacto = false; }
+    });
+    return { e, sc, exacto };
+  }).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc);
+  if (!res.length) return { e: null, aprox: false, cands: [] };
+  if (res[1] && res[1].sc === res[0].sc) return { e: null, aprox: false, cands: res.filter(x => x.sc === res[0].sc).map(x => x.e) };
+  return { e: res[0].e, aprox: !res[0].exacto, cands: res.slice(0, 4).map(x => x.e) };
+}
+function buscarPersona(txt, excluir) { return buscarPersonaInfo(txt, excluir).e; }
 function leerLineaMov(linea, defs) {
   const L = linea.trim(), n = normT(L), r = { linea: L, err: [] };
   const corta = rx => { const m = L.match(rx); return m ? m[m.length - 1].trim() : ''; };
@@ -961,11 +996,15 @@ function leerLineaMov(linea, defs) {
   r.provTxt = corta(/(?:proveedor|empresa que cobra|cobra|factura de)\s*[:\-]?\s*([^\-\$,]+?)(?=\s+(?:usuario|caja|pos|nota|comentario|recibe)\b|[\-\$,]|$)/i);
   // empleado: primer tramo antes de " - "; si no, toda la línea sin el receptor
   const tramo1 = sinNota.split(/\s[-–—]\s/)[0];
-  r.emp = buscarPersona(tramo1) || buscarPersona(recTxt ? sinNota.replace(recTxt, ' ') : sinNota);
-  if (!r.emp) r.err.push('No reconocí el empleado');
+  let ie = buscarPersonaInfo(tramo1);
+  r.empTxt = tramo1.trim();
+  if (!ie.e) { const otro = recTxt ? sinNota.replace(recTxt, ' ') : sinNota; const i2 = buscarPersonaInfo(otro); if (i2.e || (!ie.cands.length && i2.cands.length)) { ie = i2; r.empTxt = ''; } }
+  r.emp = ie.e; r.empAprox = ie.aprox; r.empCands = ie.cands;
+  if (!r.emp) r.err.push(ie.cands.length ? 'Empleado: elige quién es' : 'No reconocí el empleado');
   if (r.tipo && (r.tipo.pide === 'receptor' || r.tipo.pide === 'empleado')) {
-    r.rec = recTxt ? buscarPersona(recTxt, null) : null;
-    if (!r.rec) r.err.push(recTxt ? 'No encontré a quien recibe: ' + recTxt : 'Falta quién recibe ("Recibe Nombre")');
+    const ir = recTxt ? buscarPersonaInfo(recTxt, null) : { e: null, cands: [] };
+    r.rec = ir.e; r.recAprox = ir.aprox; r.recCands = ir.cands; r.recTxt = recTxt;
+    if (!r.rec) { r.recFalta = !recTxt; r.err.push(recTxt ? 'Recibe: elige quién es (' + recTxt + ')' : 'Recibe: elige quién recibió el dinero'); }
   }
   if (r.tipo && r.tipo.pide === 'proveedor') {
     const pvs = (E.proveedores || []).filter(p => !r.usuario || !p.empresa_id || p.empresa_id === r.usuario.empresa_id), pt = normT(r.provTxt);
@@ -989,7 +1028,7 @@ function textoMov(defs) {
   abrirModal(`<h2>Registrar movimientos por texto</h2>
     ${defs ? `<div class="alerta" style="margin-top:6px"><span>Fecha: <b>${fechaCorta(defs.fecha)}</b>${cajaDef ? ` · Caja: <b>${esc(cajaDef.nombre)}</b>` : ''}<br><span style="font-weight:400;font-size:13px">Las líneas sin fecha${cajaDef ? ' o sin caja' : ''} toman ${cajaDef ? 'estos datos' : 'esta fecha'}.</span></span></div>` : ''}
     <p class="muted">Escribe o pega un movimiento por línea. Ejemplos:<br>
-      <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code><br>
+      <code>Diego Velandia - Usuario 05 - Recogida $500.000 Recibe Yuneisy</code> (si no dice quién recibe, lo eliges al revisar)<br>
       <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
       <code>Jair - Usuario 02 - Factura $180.000 Proveedor Bimbo - ayer</code><br>
       Puedes poner la fecha (<i>ayer</i> o <i>20/12</i>); si no, queda con la de hoy. Quedan registrados a nombre del empleado y válidos de una vez.</p>
@@ -1000,13 +1039,48 @@ function textoMov(defs) {
   $('tmRevisar').onclick = () => {
     filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).map(l => leerLineaMov(l, defs));
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
-    const ok = filas.filter(f => !f.err.length);
+    // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
+    let def = null; try { def = E.empleados.find(e => e.id === localStorage.getItem('adm-rec-def') && e.activo !== false) || null; } catch (e) { }
+    if (def) filas.forEach(f => { if (f.recFalta && !f.rec) ponerRec(f, def, true); });
+    pintarPrev();
+  };
+  const ponerRec = (f, e, porDef) => { f.rec = e; f.recAprox = false; f.recDef = !!porDef; f.err = f.err.filter(m => !/^Recibe: elige/.test(m)); };
+  const selPersona = (f, k, campo) => {
+    const cands = f[campo + 'Cands'] || [], actual = f[campo];
+    const lista = [...cands, ...E.empleados.filter(e => e.activo !== false && !cands.includes(e))];
+    return `<select data-pers="${k}" data-campo="${campo}" style="padding:4px 6px;font-size:13px;max-width:180px"><option value="">${actual ? '' : '— Elige —'}</option>${lista.map(e => `<option value="${e.id}" ${actual && actual.id === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>`;
+  };
+  const celdaPersona = (f, k, campo, txt) => {
+    const p = f[campo];
+    if (campo === 'rec' && f.recFalta) return selPersona(f, k, campo) + `<br><span class="muted" style="font-size:12px">${p ? 'por defecto (no lo decía el texto)' : 'el texto no dice quién recibió'}</span>`;
+    if (p && !f[campo + 'Aprox']) return esc(p.nombre);
+    return selPersona(f, k, campo) + (txt ? `<br><span class="muted" style="font-size:12px">${p ? '≈ ' : ''}escrito: "${esc(txt)}"</span>` : '');
+  };
+  const pintarPrev = () => {
+    const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta);
     const nomEmp = id => (E.empresas.find(e => e.id === id) || {}).nombre || '';
-    $('tmPrev').innerHTML = `<h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
-      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}</td><td>${esc(f.emp ? f.emp.nombre : '—')}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
-        <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${esc(f.rec ? f.rec.nombre : f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + ' (nuevo)' : '')}</td><td>${esc(f.nota || '')}</td></tr>
+    $('tmPrev').innerHTML = `${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Elige quién recibe en todas esas líneas (queda como opción por defecto la próxima vez) o cámbialo línea por línea.</span></span>
+        <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
+      <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
+      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
+        <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + ' (nuevo)' : '')}</td><td>${esc(f.nota || '')}</td></tr>
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
-      ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: corrígelas en el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+      ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
+      ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    if ($('tmRecDef')) $('tmRecDef').onchange = () => {
+      const e = E.empleados.find(x => x.id === $('tmRecDef').value); if (!e) return;
+      try { localStorage.setItem('adm-rec-def', e.id); } catch (x) { }
+      faltanRec.forEach(f => ponerRec(f, e, true)); pintarPrev();
+    };
+    $('tmPrev').querySelectorAll('[data-pers]').forEach(sel => sel.onchange = () => {
+      const f = filas[Number(sel.dataset.pers)], campo = sel.dataset.campo, e = E.empleados.find(x => x.id === sel.value);
+      if (!e) return;
+      if (campo === 'rec') ponerRec(f, e, false);
+      else { f.emp = e; f.empAprox = false; f.err = f.err.filter(m => !/^(Empleado: elige|No reconocí el empleado)/.test(m)); }
+      const txt = campo === 'emp' ? f.empTxt : f.recTxt; if (txt) aprenderAlias(txt, e);
+      if (campo === 'emp' && !f.usuario && !f.empresa && e.empresas && e.empresas.length === 1) { f.empresa = e.empresas[0]; f.err = f.err.filter(m => m !== 'Falta el usuario (caja)' || E.usuarios_pos.some(u => u.empresa_id === f.empresa && u.activo !== false)); }
+      pintarPrev();
+    });
     if ($('tmCrear')) $('tmCrear').onclick = async () => {
       $('tmCrear').disabled = true; let hechos = 0; const fallos = [];
       for (const f of ok) {
