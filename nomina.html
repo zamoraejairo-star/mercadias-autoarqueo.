@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223025720"></script>
-<script src="nomina-web.js?v=20261223025720"></script>
+<script src="recargos.js?v=20261223030531"></script>
+<script src="nomina-web.js?v=20261223030531"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1017,9 +1017,55 @@ function liqPCalc(e, start, end, o = {}) {
 const lpStatus = p => p.liq ? (liqPaid(p.liq) >= p.liq.neto ? "paid" : "closed") : p.end <= today() ? "due" : "soon";
 const lpChip = (st, p) => st === "paid" ? '<span class="chip ok">Pagada</span>' : st === "closed" ? '<span class="chip bad">Por pagar</span>' : st === "due" ? '<span class="chip bad">Por liquidar</span>' : `<span class="chip soon">En ${diffDays(p.end, today())} días</span>`;
 const lpRange = p => fmtD(p.start) + " → " + fmtD(p.end);
+/* Liquidación de prestaciones pendiente a una fecha, con el mismo cálculo de la pestaña Liquidaciones:
+   periodos ya vencidos sin pagar + el periodo en curso causado hasta la fecha */
+function liqPend(e, asOf) {
+  const out = []; if (!e.hire || !hasPrest(e)) return out;
+  liqPeriods(e).forEach(p => {
+    if (p.start > asOf) return;
+    if (p.liq) { const f = p.liq.neto - liqPaid(p.liq); if (f > 0.5) out.push({ p, neto: f, lines: p.liq.lines, cerrada: true, corte: p.end }); return; }
+    const corte = p.end < asOf ? p.end : asOf, r = liqPCalc(e, p.start, corte);
+    out.push({ p, neto: Math.max(0, r.neto), lines: r.lines, cerrada: false, corte });
+  });
+  return out;
+}
+/* Detalle por empleado de lo que cuenta el aprovisionamiento a hoy (mismas fórmulas que provCalc) */
+function provDetalle(asOf) {
+  const c = cfg(), ym = asOf.slice(0, 7), m0 = maxd((c.ctrlFrom || "0000-00").slice(0, 7), addMonthYM(ym, -3)), cos = provCos();
+  return S.employees.filter(e => !F.lco || e.company === F.lco).map(e => {
+    const r = { e, inc: cos.includes(e.company), motivo: "", nom: 0, nomMeses: [], ces: 0, int: 0, pri: 0, vac: 0, adv: { ces: 0, int: 0, pri: 0, vac: 0 }, a: null };
+    if (!r.inc) r.motivo = (e.company || "Sin empresa") + " no se aprovisiona";
+    if (!e.hire) { r.motivo = "Sin fecha de ingreso"; r.inc = false; return r; }
+    if (e.retiredOn) { r.motivo = "Retirado el " + fmtD(e.retiredOn); r.inc = false; return r; }
+    for (let m = maxd(m0, e.hire.slice(0, 7)); m <= ym; m = addMonthYM(m, 1)) { if (!activeIn(e, m)) continue; const row = monthRow(e, m), v = row.neto + (row.liq ? cuOfLines(row.liq.lines) : cuOfLines(monthCalc(e, m).lines)) - row.paid; if (Math.round(v)) r.nomMeses.push([m, v]); r.nom += v; }
+    r.nom = Math.max(0, r.nom);
+    if (hasPrest(e)) { r.liqs = liqPend(e, asOf); r.liq = sum(r.liqs, "neto"); }
+    else { r.liqs = []; r.liq = 0; if (!r.motivo) r.motivo = "Su tipo de contrato no causa prestaciones"; }
+    r.total = r.nom + r.liq;
+    return r;
+  }).sort((x, y) => (y.inc - x.inc) || norm(fullName(x.e)).localeCompare(norm(fullName(y.e))));
+}
+function drawLiqHoy() {
+  const t = today(), D = provDetalle(t), inc = D.filter(x => x.inc);
+  const li = (k, v, sm, cls) => `<div class="li"><span>${k}${sm ? `<small>${sm}</small>` : ""}</span><b class="${cls || ""}">${v}</b></div>`;
+  const tot = k => sum(inc, k);
+  const lineas = q => q.lines.map(l => li((l.g === "ded" ? "− " : "") + esc(l.label), (l.g === "ded" ? "−" : "") + money(l.amt), l.detail ? esc(l.detail) : "")).join("");
+  return `<div class="kgrid"><div class="card tile"><div class="k-l">Causado a hoy que se aprovisiona</div><div class="k-v">${money(sum(inc, "total"))}</div><div class="k-s">${inc.length} empleado${inc.length === 1 ? "" : "s"} · ${provCos().join(", ") || "ninguna empresa"}</div></div>
+    <div class="card tile"><div class="k-l">De eso, liquidación causada</div><div class="k-v">${money(tot("liq"))}</div><div class="k-s">Saldo de nómina: ${money(tot("nom"))}</div></div></div>
+    <p class="hint" style="margin:10px 0">Liquidación de cada empleado causada al ${fmtD(t)}, aunque no se haya retirado ni terminado el contrato. Es exactamente lo que suma el aprovisionamiento: saldo de nómina por pagar + la liquidación de prestaciones (cesantías, intereses, prima y vacaciones, menos adelantos), con el mismo cálculo de esta pestaña. En diciembre, la pestaña Aprovisionamiento reparte la meta al 31 por días, por eso lo que pide tener hoy puede ser menor que este total.</p>
+    <div class="view">${D.map(x => { const a = x.a; return `<article class="card sale">
+      <div class="r1"><b>${esc(fullName(x.e))}</b><span class="chip ${x.inc ? "ok" : "none"}">${x.inc ? "Cuenta en aprovisionamiento" : "No cuenta"}</span></div>
+      <div class="r2">${esc(x.e.company || "")}${x.e.hire ? " · ingreso " + fmtD(x.e.hire) : ""}${x.motivo ? " · " + esc(x.motivo) : ""}</div>
+      <div class="r3"><b>${money(x.total || 0)}</b> a hoy</div>
+      <details class="tbl"><summary>Ver lo que se tiene en cuenta</summary><div class="row-list" style="margin-top:6px">
+        ${li("Saldo de nómina por pagar", money(x.nom), x.nomMeses.length ? x.nomMeses.map(([m, v]) => monthLabel(m) + " " + money(v)).join(" · ") : "Al día")}
+        ${x.liqs.length ? x.liqs.map(q => `<div class="li" style="background:var(--surface2)"><span><b>Liquidación ${esc(lpRange(q.p))}</b><small>${q.cerrada ? "Cerrada, pendiente de pago" : q.corte < q.p.end ? "Causado al " + fmtD(q.corte) : "Periodo vencido sin liquidar"}</small></span><b>${money(q.neto)}</b></div>` + (q.cerrada ? "" : lineas(q))).join("") : li("Liquidación de prestaciones", "—", x.motivo || "")}
+        <div class="li tot"><span><b>Total</b></span><b>${money(x.total || 0)}</b></div></div>
+        ${x.e.hire && !x.e.retiredOn && hasPrest(x.e) ? `<div class="btns" style="margin-top:8px"><button class="btn sm" data-act="liqhoy" data-id="${x.e.id}">Ver liquidación detallada</button></div>` : ""}</details></article>`; }).join("")}</div>`;
+}
 function lpItems() { const out = []; S.employees.forEach(e => { if (F.lco && e.company !== F.lco) return; liqPeriods(e).forEach(p => out.push({ e, p, st: lpStatus(p) })); }); return out; }
 function drawLiquid() {
-  const c = cfg(), all = lpItems(), ch = F.lchip || "due";
+  const c = cfg(), all = lpItems(), ch = F.lchip || "hoy";
   const n = k => all.filter(x => x.st === k).length;
   const items = all.filter(x => ch === "all" || (ch === "due" ? x.st === "due" : ch === "closed" ? x.st === "closed" : ch === "soon" ? x.st === "soon" : x.st === "paid")).sort((a, b) => a.p.end.localeCompare(b.p.end) || norm(fullName(a.e)).localeCompare(norm(fullName(b.e))));
   const calc = x => x.p.liq ? { neto: x.p.liq.neto } : liqPCalc(x.e, x.p.start, x.p.end);
@@ -1027,12 +1073,12 @@ function drawLiquid() {
   $("#liqv").innerHTML = `<div class="selrow"><select id="lCo" aria-label="Empresa"><option value="">Todas las empresas</option>${optList(c.companies, F.lco)}</select></div>
     <div class="kgrid"><div class="card tile ${est > 0 ? "warn" : ""}"><div class="k-l">Por liquidar (estimado)</div><div class="k-v">${money(est)}</div><div class="k-s">${n("due")} liquidación${n("due") === 1 ? "" : "es"}</div></div>
     <div class="card tile ${pend > 0 ? "warn" : ""}"><div class="k-l">Liquidadas por pagar</div><div class="k-v">${money(pend)}</div><div class="k-s">${n("closed")} pendiente${n("closed") === 1 ? "" : "s"}</div></div></div>
-    <div class="chips">${[["due", "Por liquidar (" + n("due") + ")"], ["closed", "Por pagar (" + n("closed") + ")"], ["soon", "Próximas (" + n("soon") + ")"], ["paid", "Pagadas (" + n("paid") + ")"], ["all", "Todas"]].map(([k, l]) => `<button class="fchip" type="button" data-act="lchip" data-v="${k}" aria-pressed="${ch === k}">${l}</button>`).join("")}</div>
-    <p class="hint" style="margin:10px 0">VET MI REBAÑO y ATHLETICX se liquidan el 31 de diciembre o antes si termina el contrato; las demás empresas, cada año en el aniversario del ingreso. Los adelantos se registran desde la ficha del empleado y se descuentan aquí.</p>
+    <div class="chips">${[["hoy", "A hoy · aprovisionamiento"], ["due", "Por liquidar (" + n("due") + ")"], ["closed", "Por pagar (" + n("closed") + ")"], ["soon", "Próximas (" + n("soon") + ")"], ["paid", "Pagadas (" + n("paid") + ")"], ["all", "Todas"]].map(([k, l]) => `<button class="fchip" type="button" data-act="lchip" data-v="${k}" aria-pressed="${ch === k}">${l}</button>`).join("")}</div>
+    ${ch === "hoy" ? drawLiqHoy() : `<p class="hint" style="margin:10px 0">VET MI REBAÑO y ATHLETICX se liquidan el 31 de diciembre o antes si termina el contrato; las demás empresas, cada año en el aniversario del ingreso. Los adelantos se registran desde la ficha del empleado y se descuentan aquí.</p>
     <div class="view">${items.length ? items.map(x => { const r = calc(x); return `<article class="card sale click" data-act="liqp" data-id="${x.e.id}" data-s="${x.p.start}">
       <div class="r1"><b>${esc(fullName(x.e))}</b>${lpChip(x.st, x.p)}</div>
       <div class="r2">${esc(x.e.company || "")} · ${lpRange(x.p)}</div>
-      <div class="r3"><b>${money(r.neto)}</b>${x.p.liq ? (liqPaid(x.p.liq) ? ` · pagado ${money(liqPaid(x.p.liq))}` : "") : x.st === "soon" ? " · acumulado a hoy" : " · estimado"}${x.p.rule ? " · " + esc(x.p.rule) : ""}</div></article>`; }).join("") : `<div class="card empty"><h3>Sin liquidaciones aquí</h3><p>${all.length ? "No hay liquidaciones en este estado." : "Cuando un empleado cumpla su periodo (31 de dic. o aniversario) o termine su contrato, aparecerá aquí."}</p></div>`}</div>`;
+      <div class="r3"><b>${money(r.neto)}</b>${x.p.liq ? (liqPaid(x.p.liq) ? ` · pagado ${money(liqPaid(x.p.liq))}` : "") : x.st === "soon" ? " · acumulado a hoy" : " · estimado"}${x.p.rule ? " · " + esc(x.p.rule) : ""}</div></article>`; }).join("") : `<div class="card empty"><h3>Sin liquidaciones aquí</h3><p>${all.length ? "No hay liquidaciones en este estado." : "Cuando un empleado cumpla su periodo (31 de dic. o aniversario) o termine su contrato, aparecerá aquí."}</p></div>`}</div>`}`;
   $("#lCo").onchange = ev => { F.lco = ev.target.value; drawLiquid(); };
 }
 function sheetLiqP(id, start) {
@@ -2585,10 +2631,12 @@ function provCalc(asOf) {
       if (!e.hire || (hist ? (e.hire > asOf || (e.retiredOn && e.retiredOn < asOf)) : e.retiredOn)) return;
       r.n++;
       for (let m = maxd(m0, e.hire.slice(0, 7)); m <= ym; m = addMonthYM(m, 1)) { if (!activeIn(e, m)) continue; const row = monthRow(e, m), pd = hist ? sum(S.pays.filter(p => p.empId === e.id && p.kind !== "adelanto" && upTo(p.date) && (row.liq ? p.liqId === row.liq.id : (p.kind === "nomina" && p.period === m && !p.liqId))), "amount") : row.paid; r.nom += row.neto + (row.liq ? cuOfLines(row.liq.lines) : cuOfLines(monthCalc(e, m).lines)) - pd; }
-      if (true) { /* liquidación (prestaciones causadas a la fecha) */
-        const a = accr(e, asOf), ad = k => sum(openAdvs(e, k, asOf), "amount") + (k === "prima" ? primaExc(e, asOf) : 0);
-        r.ces += Math.max(0, a.ces - ad("cesantias")); r.int += Math.max(0, a.int - ad("intereses")); r.pri += Math.max(0, a.pri - ad("prima")); r.vac += Math.max(0, a.vac - ad("vacaciones"));
-        if (r.dec) { const z = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += Math.max(0, z.ces - ad("cesantias")); r.int31 += Math.max(0, z.int - ad("intereses")); r.pri31 += Math.max(0, z.pri - ad("prima")); r.vac31 += Math.max(0, z.vac - ad("vacaciones")); }
+      if (true) { /* liquidación pendiente a la fecha, igual que en la pestaña Liquidaciones */
+        const lq = sum(liqPend(e, asOf), "neto"); r.ces += lq;
+        if (r.dec) { /* para la meta al 31: lo causado a hoy + lo que falta causar hasta el 31 (estimado) */
+          const a = accr(e, asOf), z0 = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += lq + Math.max(0, (z0.ces + z0.int + z0.pri + z0.vac) - (a.ces + a.int + a.pri + a.vac));
+        }
+        if (false) { const z = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += Math.max(0, z.ces - ad("cesantias")); r.int31 += Math.max(0, z.int - ad("intereses")); r.pri31 += Math.max(0, z.pri - ad("prima")); r.vac31 += Math.max(0, z.vac - ad("vacaciones")); }
       }
       const base = e.salary + (hasAux(e) ? c.aux : 0);
       r.daily += (base - (hasDed(e) ? dedBase(e, e.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30;
@@ -2652,7 +2700,7 @@ function drawProv() {
     <div class="pbar ${pct < 100 ? "bad" : ""}" role="img" aria-label="Aprovisionado ${pct}%"><i style="width:${pct}%"></i></div>
     ${isCur ? `<div class="payrow" style="margin-top:8px"><span>Separar hoy (sugerido)</span><b>${money(r.daily)}</b></div>` : ""}
     ${r.dec && isCur ? `<p class="hint" style="margin:8px 0 0">Meta al 31 de diciembre: <b>${money(r.target)}</b> (nómina), repartida en los ${r.left} día${r.left === 1 ? "" : "s"} que quedan.</p>` : ""}
-    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Saldo de nómina pendiente de pago", money(r.nom))}${row("Cesantías causadas", money(r.dec ? r.ces : r.ces))}${row("Intereses de cesantías", money(r.int))}${row("Prima causada", money(r.pri))}${row("Vacaciones causadas", money(r.vac))}${row("Aportes registrados (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
+    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Saldo de nómina pendiente de pago", money(r.nom))}${row("Liquidación de prestaciones causada (ver pestaña Liquidaciones → A hoy)", money(r.ces))}${row("Aportes registrados (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
 </details>
     ${isCur ? `<div class="btns"><button class="btn primary" data-act="prov-new" data-co="${esc(k)}">Registrar aporte de hoy</button></div>` : ""}</div>`; }).join("");
   const logs = [...S.provs.filter(p => provCos().includes(p.company)).map(p => ({ ...p, k: "prov" })), ...S.pays.filter(p => p.src === "prov" && provCos().includes((empById(p.empId) || {}).company)).map(p => ({ ...p, k: "pay", company: empById(p.empId).company }))].filter(p => p.date.slice(0, 7) === pm).sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || "")).slice(0, 120);
@@ -2940,6 +2988,7 @@ document.addEventListener("click", ev => {
     case "liq": sheetLiq(id, ym || ymNow()); break;
     case "liqp": sheetLiqP(id, el.dataset.s); break;
     case "lchip": F.lchip = v; drawLiquid(); break;
+    case "liqhoy": { const e = empById(id), ps = e ? liqPeriods(e) : [], t = today(), p = ps.find(x => x.start <= t && x.end >= t) || ps[ps.length - 1]; if (p) sheetLiqP(id, p.start); else toast("Este empleado no tiene periodo de liquidación."); break; }
     case "liq-close": { const e = empById(id); closeLiq(e, ym); toast("Liquidación cerrada"); sheetLiq(id, ym); break; }
     case "liq-pay": sheetPay(id, ym); break;
     case "cu-msg": { const e = empById(id), c = cuLast[id]; if (e && c) offerWA(id, `Hola ${first(e)}. ` + cuTxt(e, c.ym, c), "Descuadres de caja " + monthLabel(c.ym)); break; }
