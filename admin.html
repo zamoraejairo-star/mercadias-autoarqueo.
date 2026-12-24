@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223230131';
+  var V = '20261223230348';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223230131"></script>
+<script src="recargos.js?v=20261223230348"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1626,7 +1626,7 @@ async function cargarCajasAdm() {
       const a = c.arqueo, ed = !a || !!a.creado_por_admin;
       const selR = a ? a.empleado_id : (c.probable ? c.probable.id : '');
       const resp = lbl(a && !a.creado_por_admin ? 'Responsable (hizo el arqueo: ' + esc(a.empleado || '—') + ')' : 'Responsable') + `<select class="inl" style="width:190px;text-align:left" data-campo="responsable" data-i="${i}">${optsResp(c, selR)}</select>`
-        + (c.probable ? `<div class="muted" style="font-size:12px">Le corresponde: ${esc(c.probable.nombre)} (${c.probable.por_defecto ? 'responsable de la caja' : 'más reportes: ' + c.probable.n})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
+        + (c.probable ? `<div class="muted" style="font-size:12px">Le corresponde: ${esc(c.probable.nombre)} (${c.probable.por_defecto ? 'responsable de la caja' : 'reportes y valor: ' + c.probable.n + ' rep. · puntaje ' + (c.probable.puntaje ?? '') + '%'})</div>` : '<div class="muted" style="font-size:12px">Sin reportes</div>');
       let base;
       const dest = destinoBase(c, fecha), bv = a ? Number(a.base_inicial) : Number(c.base_auto || 0);
       const lblB = a && a.base_validacion === 'pendiente' ? (a.creado_por_admin ? 'Base (por confirmar)' : 'Base <span style="color:var(--ambar)">(por validar)</span>') : 'Base';
@@ -1728,7 +1728,7 @@ async function abrirCajaDia(c, fecha) {
     const ci = { ...caja, probable: info.probable, borrador: info.borrador };
     abrirModal(`<h2>Arqueo · ${esc(caja.nombre)}</h2>${navCaja(caja, fecha)}
       <div class="preview" style="background:#f6f8f7;border-color:var(--borde);text-align:center">Esta caja no tiene arqueo este día${ci.borrador ? ' (hay un borrador guardado)' : ''}.${r ? '<br><span class="muted">Hay un arqueo anulado.</span>' : ''}</div>
-      ${ci.probable ? `<p class="muted">Responsable probable: <b>${esc(ci.probable.nombre)}</b> (${ci.probable.por_defecto ? 'responsable de la caja' : ci.probable.n + ' reporte' + (ci.probable.n > 1 ? 's' : '')})</p>` : ''}
+      ${ci.probable ? `<p class="muted">Responsable probable: <b>${esc(ci.probable.nombre)}</b> (${ci.probable.por_defecto ? 'responsable de la caja' : ci.probable.n + ' reporte' + (ci.probable.n > 1 ? 's' : '') + (ci.probable.puntaje != null ? ' · puntaje ' + ci.probable.puntaje + '%' : '')})</p>` : ''}
       <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button><button class="btn sec" id="cdSin">Sin venta</button><button class="btn" id="cdHacer">${ci.borrador ? 'Continuar arqueo' : 'Hacer arqueo'}</button></div>`, true);
     enlazarNav(caja, fecha);
     $('cdHacer').onclick = () => arqueoAdmin(ci, false, fecha);
@@ -1758,7 +1758,7 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
       <div><label for="maRetiroC">Motivo del retiro</label><input id="maRetiroC" maxlength="200" placeholder="ej. base muy alta"></div></div>
     <div class="muted" style="margin-top:4px">No cambia el resultado de este arqueo; la base del día siguiente será el efectivo contado menos el retiro.</div>
     <label for="maResp">Responsable (podrá ver este arqueo)</label><select id="maResp"><option value="">Nadie (solo administrador)</option>${E.empleados.filter(e => e.empresas.includes(c.empresa_id) || (c.probable && e.id === c.probable.id)).map(e => `<option value="${e.id}">${esc(e.nombre)}${c.probable && e.id === c.probable.id ? ' (probable)' : ''}</option>`).join('')}</select>
-    ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}${c.probable.por_defecto ? ', responsable de esta caja (sin movimientos ese día)' : `, quien más reportó en esta caja (${c.probable.n})`}.</div>` : ''}
+    ${c.probable ? `<div class="muted" style="margin-top:4px">Responsable probable: ${esc(c.probable.nombre)}${c.probable.por_defecto ? ', responsable de esta caja (sin movimientos ese día)' : `, con mayor participación en reportes y valor en esta caja (${c.probable.n} rep.${c.probable.puntaje != null ? ', puntaje ' + c.probable.puntaje + '%' : ''})`}.</div>` : ''}
     <div class="error" id="maErr"></div>
     ${c.borrador && !sinVenta ? `<div class="muted" style="margin-top:8px">Continuando borrador guardado el ${new Date(c.borrador.actualizado).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })}.</div>` : ''}
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="maGuardar">${sinVenta ? 'Marcar sin venta' : 'Guardar arqueo'}</button></div>`, true);
