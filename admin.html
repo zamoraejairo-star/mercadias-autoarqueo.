@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223230348';
+  var V = '20261223231104';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223230348"></script>
+<script src="recargos.js?v=20261223231104"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -363,7 +363,7 @@ $('fClave').addEventListener('submit', async ev => {
 let enRecuperacion = /type=recovery/.test(location.hash);
 function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
 
-async function cargarEstado() { E = await rpc('mov_admin_estado'); E.bases = await rpc('arq_admin_bases_pendientes').catch(() => 0); E.asisPend = await rpc('asis_admin_pendientes').catch(() => 0); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); }
+async function cargarEstado() { E = await rpc('mov_admin_estado'); E.bases = await rpc('arq_admin_bases_pendientes').catch(() => 0); E.asisPend = await rpc('asis_admin_pendientes').catch(() => 0); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); cargarEstrellasAdm().then(() => { try { pintarEmpleados(); } catch (e) { } }); }
 async function entrar() {
   const { data } = await sb.auth.getSession();
   if (!data.session) { mostrar('vLogin'); return; }
@@ -1325,7 +1325,10 @@ document.addEventListener('click', e => {
   const de = e.target.closest('[data-dire]'); if (de) { de.classList.toggle('on'); return; }
   const b = e.target.closest('[data-modv]'); if (!b) return; b.parentElement.querySelectorAll('[data-modv]').forEach(x => x.classList.toggle('on', x === b)); });
 const MODN = { mov: 'Movimientos', asis: 'Asistencia', arq: 'Arqueo' };
-const modsBadge = e => { const m = e.modulos || {}; return (['directivo', 'ambos'].includes(e.perfil) ? ` <span class="badge ok">${e.perfil === 'ambos' ? 'Directivo + colaborador' : 'Directivo'}${(e.dir_empresas || []).length ? ' · ' + e.dir_empresas.map(id => (E.empresas.find(x => x.id === id) || {}).nombre || '').join(', ') : ''}</span>` : '') + Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
+let ESTR = {};
+async function cargarEstrellasAdm() { try { ESTR = await rpc('adm_estrellas') || {}; } catch (e) { ESTR = {}; } }
+const estrellasTxt = id => { const x = ESTR[id]; return x ? ` <span title="${x.criterios.filter(c => !c.ok).map(c => 'Falta: ' + c.txt).join('\n') || 'Cumple todo'}" style="color:#e0a100;letter-spacing:1px">${'★'.repeat(x.estrellas)}<span style="color:#cfd6d2">${'★'.repeat(5 - x.estrellas)}</span></span>` : ''; };
+const modsBadge = e => { const m = e.modulos || {}; return estrellasTxt(e.id) + (['directivo', 'ambos'].includes(e.perfil) ? ` <span class="badge ok">${e.perfil === 'ambos' ? 'Directivo + colaborador' : 'Directivo'}${(e.dir_empresas || []).length ? ' · ' + e.dir_empresas.map(id => (E.empresas.find(x => x.id === id) || {}).nombre || '').join(', ') : ''}</span>` : '') + Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
 // Convierte un <select> en botones (chips); el select queda oculto y sigue guardando el valor
 function chipsDeSelect(id) {
   const sel = $(id); if (!sel || sel._chips) return;

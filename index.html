@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223230348';
+  var V = '20261223231104';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -449,7 +449,7 @@ async function iniciar() {
   try {
     cfg = await rpc('mov_config', { p_token: token });
     $('nombre').textContent = cfg.nombre;
-    aplicarPerfil();
+    aplicarPerfil(); cargarEstrellas();
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
     vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
@@ -1452,6 +1452,20 @@ document.addEventListener('click', e => {
   const inp = $(lb.getAttribute('for')); if (!inp || inp.type !== 'file' || inp.id === 'iFotoAsis') return;
   e.preventDefault(); elegirFoto(inp);
 }, true);
+
+// ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
+async function cargarEstrellas() {
+  let r; try { r = await rpc('mis_estrellas', { p_token: token }); } catch (e) { return; }
+  let box = $('estrellasBox');
+  if (!box) { ($('perfilTag') || $('nombre')).insertAdjacentHTML('afterend', '<div id="estrellasBox" style="margin-top:4px"></div>'); box = $('estrellasBox'); }
+  const n = r.estrellas, falta = r.criterios.filter(c => !c.ok);
+  box.innerHTML = `<button class="link" id="estBtn" style="background:none;border:0;padding:0;cursor:pointer;font-size:20px;letter-spacing:2px;color:#e0a100;text-decoration:none">${'★'.repeat(n)}<span style="color:#cfd6d2">${'★'.repeat(5 - n)}</span></button>
+    <span class="muted" style="font-size:13px">${falta.length ? 'Te falta: ' + esc(falta[0].txt.toLowerCase()) : '¡Tienes las 5 estrellas!'}</span>
+    <div id="estDet" class="hidden card" style="margin-top:8px;padding:12px"><b>Tus estrellas (${n} de 5)</b>
+      <p class="muted" style="font-size:13px;margin:4px 0 8px">Se calculan con tus últimos 30 días. Cada estrella sube tu tolerancia de descuadre en los arqueos: hoy es de <b>${COP(r.tolerancia)}</b>.</p>
+      ${r.criterios.map(c => `<div class="linea" style="font-size:14px"><span>${c.ok ? '⭐' : '☆'} ${esc(c.txt)}<br><span class="muted" style="font-size:12px">${esc(c.det)}</span></span><span>${c.ok ? '✓' : ''}</span></div>`).join('')}</div>`;
+  $('estBtn').onclick = () => $('estDet').classList.toggle('hidden');
+}
 </script>
 </body>
 </html>
