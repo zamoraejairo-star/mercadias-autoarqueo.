@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223195444"></script>
-<script src="nomina-web.js?v=20261223195444"></script>
+<script src="recargos.js?v=20261223213627"></script>
+<script src="nomina-web.js?v=20261223213627"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -845,17 +845,21 @@ function finish(lines, extra) {
 }
 
 /* Acumulados estimados a una fecha (prestaciones) */
+/* Cierre 2026 (decisión del administrador): las liquidaciones con corte en 2026 se calculan sobre el salario mínimo,
+   sin promedio de extras ni recargos. El salario mensual sí lleva extras y recargos. */
+const cierre2026 = d => !!d && d <= "2026-12-31";
+const salLiq = (e, d) => cierre2026(d) ? Math.min(+e.salary || 0, cfg().smmlv) : +e.salary || 0;
 function accr(e, asOf, aus) {
-  const c = cfg(), A = aus || {};
+  const c = cfg(), A = cierre2026(asOf) ? { ...(aus || {}), varC: 0, varP: 0 } : (aus || {});
   if (!hasPrest(e) || !e.hire || asOf < e.hire) return { ces: 0, int: 0, pri: 0, vacDays: 0, vac: 0, dC: 0, dP: 0, dT: 0, base: 0 };
-  const base0 = e.salary + (hasAux(e) ? c.aux : 0), base = base0 + (A.varC || 0), baseP = base0 + (A.varP || 0), y = asOf.slice(0, 4);
+  const base0 = salLiq(e, asOf) + (hasAux(e) ? c.aux : 0), base = base0 + (A.varC || 0), baseP = base0 + (A.varP || 0), y = asOf.slice(0, 4);
   const cFrom = maxd(e.hire, y + "-01-01"), dC = Math.max(0, days360(cFrom, asOf) - (A.c || 0));
   const sem = asOf.slice(5, 7) <= "06" ? y + "-01-01" : y + "-07-01", pFrom = maxd(e.hire, sem), dP = Math.max(0, days360(pFrom, asOf) - (A.p || 0));
   const dT = Math.max(0, days360(e.hire, asOf) - (A.v || 0));
   const full = hasCesPri(e);
   const ces = full ? Math.round(base * dC / 360) : 0, int = full ? Math.round(ces * dC * c.pInteres / 100 / 360) : 0, pri = full ? Math.round(baseP * dP / 360) : 0;
   const vacDays = Math.max(0, dT * 15 / 360 - (e.vacTaken || 0));
-  return { ces, int, pri, vacDays, vac: Math.round(e.salary / 30 * vacDays), dC, dP, dT, base, baseP, cFrom, pFrom };
+  return { ces, int, pri, vacDays, vac: Math.round(salLiq(e, asOf) / 30 * vacDays), dC, dP, dT, base, baseP, cFrom, pFrom };
 }
 /* Prima del 1.er semestre (ene–jun) proporcional a los días trabajados, y exceso pagado: si en junio se pagó más de lo proporcional, el sobrante se descuenta de la prima del 2.º semestre. */
 function prima1(e, y) {
@@ -928,11 +932,11 @@ function finalCalc(e, end, o = {}) {
   const aus = annualAus(e, end), a = accr(tmp, end, aus);
   const nA = n => (n ? " (−" + n + " d. no laborados)" : "");
   if (prest && hasCesPri(e)) {
-    lines.push({ g: "dev", label: "Cesantías", detail: a.dC + " días" + nA(aus.c) + " · base " + money(a.base) + (aus.varC ? " (incl. promedio extras " + money(aus.varC) + ")" : ""), amt: a.ces });
+    lines.push({ g: "dev", label: "Cesantías", detail: a.dC + " días" + nA(aus.c) + " · base " + money(a.base) + (aus.varC && !cierre2026(end) ? " (incl. promedio extras " + money(aus.varC) + ")" : cierre2026(end) ? " (cierre 2026: sobre el salario mínimo, sin extras)" : ""), amt: a.ces });
     lines.push({ g: "dev", label: "Intereses a las cesantías", detail: c.pInteres + "% anual · " + a.dC + " días", amt: a.int });
     lines.push({ g: "dev", label: "Prima de servicios", detail: a.dP + " días del semestre" + nA(aus.p) + (aus.varP ? " · base " + money(a.baseP) : ""), amt: a.pri });
   }
-  if (prest) lines.push({ g: "dev", label: "Vacaciones", detail: a.vacDays.toFixed(2) + " días pendientes × " + money(e.salary / 30) + (aus.v ? nA(aus.v) : ""), amt: a.vac });
+  if (prest) lines.push({ g: "dev", label: "Vacaciones", detail: a.vacDays.toFixed(2) + " días pendientes × " + money(salLiq(e, end) / 30) + (aus.v ? nA(aus.v) : ""), amt: a.vac });
   if (o.indem > 0) lines.push({ g: "dev", label: "Indemnización", detail: "Valor ingresado", amt: o.indem });
   if (o.otrosDev > 0) lines.push({ g: "dev", label: o.otrosNote || "Otros devengados", detail: "", amt: o.otrosDev });
   ["prima", "cesantias", "intereses", "vacaciones", "otro"].forEach(k => {
@@ -998,16 +1002,17 @@ function periodAus(e, start, end) {
 }
 function liqPCalc(e, start, end, o = {}) {
   const c = cfg(), to = mind(end, today()), lines = [], A = periodAus(e, start, to);
-  const dT = Math.max(0, days360(start, to) - A.c), base = e.salary + (hasAux(e) ? c.aux : 0) + A.varC, full = hasCesPri(e);
+  const ci = cierre2026(to), varC = ci ? 0 : A.varC, sal = salLiq(e, to);
+  const dT = Math.max(0, days360(start, to) - A.c), base = sal + (hasAux(e) ? c.aux : 0) + varC, full = hasCesPri(e);
   const ces = full ? Math.round(base * dT / 360) : 0, int = full ? Math.round(ces * dT * c.pInteres / 100 / 360) : 0, pri = full ? Math.round(base * dT / 360) : 0;
-  const vacDays = Math.max(0, dT * 15 / 360 - (+o.vacTaken || 0)), vac = Math.round(e.salary / 30 * vacDays);
+  const vacDays = Math.max(0, dT * 15 / 360 - (+o.vacTaken || 0)), vac = Math.round(sal / 30 * vacDays);
   const nA = A.c ? " (−" + A.c + " d. no laborados)" : "";
   if (full) {
-    lines.push({ g: "dev", label: "Cesantías", detail: dT + " días" + nA + " · base " + money(base) + (A.varC ? " (incl. promedio extras " + money(A.varC) + ")" : ""), amt: ces });
+    lines.push({ g: "dev", label: "Cesantías", detail: dT + " días" + nA + " · base " + money(base) + (varC ? " (incl. promedio extras " + money(varC) + ")" : ci ? " (cierre 2026: sobre el salario mínimo, sin extras)" : ""), amt: ces });
     lines.push({ g: "dev", label: "Intereses a las cesantías", detail: c.pInteres + "% anual · " + dT + " días", amt: int });
     lines.push({ g: "dev", label: "Prima de servicios", detail: dT + " días del periodo" + nA + " · base " + money(base), amt: pri });
   }
-  lines.push({ g: "dev", label: "Vacaciones", detail: vacDays.toFixed(2) + " días pendientes × " + money(e.salary / 30) + ((+o.vacTaken) ? " (ya disfrutados/pagados: " + o.vacTaken + " d.)" : ""), amt: vac });
+  lines.push({ g: "dev", label: "Vacaciones", detail: vacDays.toFixed(2) + " días pendientes × " + money(sal / 30) + ((+o.vacTaken) ? " (ya disfrutados/pagados: " + o.vacTaken + " d.)" : ""), amt: vac });
   if (+o.otrosDev > 0) lines.push({ g: "dev", label: o.otrosNote || "Otros devengados", detail: "", amt: +o.otrosDev });
   const advs = o.advs || advOf(e, p => !p.liqId && ["prima", "cesantias", "intereses", "vacaciones", "otro"].includes(p.concept) && p.date <= end);
   advs.forEach(p => lines.push({ g: "ded", label: "Adelanto de " + conceptName(p.concept).toLowerCase(), detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id }));
