@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223213627"></script>
-<script src="nomina-web.js?v=20261223213627"></script>
+<script src="recargos.js?v=20261223213758"></script>
+<script src="nomina-web.js?v=20261223213758"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -845,10 +845,10 @@ function finish(lines, extra) {
 }
 
 /* Acumulados estimados a una fecha (prestaciones) */
-/* Cierre 2026 (decisión del administrador): las liquidaciones con corte en 2026 se calculan sobre el salario mínimo,
+/* Cierre 2026 (decisión del administrador): las liquidaciones con corte en 2026 se calculan sobre el salario base de la ficha, proporcional a los días trabajados,
    sin promedio de extras ni recargos. El salario mensual sí lleva extras y recargos. */
 const cierre2026 = d => !!d && d <= "2026-12-31";
-const salLiq = (e, d) => cierre2026(d) ? Math.min(+e.salary || 0, cfg().smmlv) : +e.salary || 0;
+const salLiq = (e, d) => +e.salary || 0; /* cierre 2026: salario base de la ficha, sin promedio de extras */
 function accr(e, asOf, aus) {
   const c = cfg(), A = cierre2026(asOf) ? { ...(aus || {}), varC: 0, varP: 0 } : (aus || {});
   if (!hasPrest(e) || !e.hire || asOf < e.hire) return { ces: 0, int: 0, pri: 0, vacDays: 0, vac: 0, dC: 0, dP: 0, dT: 0, base: 0 };
@@ -932,7 +932,7 @@ function finalCalc(e, end, o = {}) {
   const aus = annualAus(e, end), a = accr(tmp, end, aus);
   const nA = n => (n ? " (−" + n + " d. no laborados)" : "");
   if (prest && hasCesPri(e)) {
-    lines.push({ g: "dev", label: "Cesantías", detail: a.dC + " días" + nA(aus.c) + " · base " + money(a.base) + (aus.varC && !cierre2026(end) ? " (incl. promedio extras " + money(aus.varC) + ")" : cierre2026(end) ? " (cierre 2026: sobre el salario mínimo, sin extras)" : ""), amt: a.ces });
+    lines.push({ g: "dev", label: "Cesantías", detail: a.dC + " días" + nA(aus.c) + " · base " + money(a.base) + (aus.varC && !cierre2026(end) ? " (incl. promedio extras " + money(aus.varC) + ")" : cierre2026(end) ? " (cierre 2026: salario base de la ficha, sin extras)" : ""), amt: a.ces });
     lines.push({ g: "dev", label: "Intereses a las cesantías", detail: c.pInteres + "% anual · " + a.dC + " días", amt: a.int });
     lines.push({ g: "dev", label: "Prima de servicios", detail: a.dP + " días del semestre" + nA(aus.p) + (aus.varP ? " · base " + money(a.baseP) : ""), amt: a.pri });
   }
@@ -1008,7 +1008,7 @@ function liqPCalc(e, start, end, o = {}) {
   const vacDays = Math.max(0, dT * 15 / 360 - (+o.vacTaken || 0)), vac = Math.round(sal / 30 * vacDays);
   const nA = A.c ? " (−" + A.c + " d. no laborados)" : "";
   if (full) {
-    lines.push({ g: "dev", label: "Cesantías", detail: dT + " días" + nA + " · base " + money(base) + (varC ? " (incl. promedio extras " + money(varC) + ")" : ci ? " (cierre 2026: sobre el salario mínimo, sin extras)" : ""), amt: ces });
+    lines.push({ g: "dev", label: "Cesantías", detail: dT + " días" + nA + " · base " + money(base) + (varC ? " (incl. promedio extras " + money(varC) + ")" : ci ? " (cierre 2026: salario base de la ficha, sin extras)" : ""), amt: ces });
     lines.push({ g: "dev", label: "Intereses a las cesantías", detail: c.pInteres + "% anual · " + dT + " días", amt: int });
     lines.push({ g: "dev", label: "Prima de servicios", detail: dT + " días del periodo" + nA + " · base " + money(base), amt: pri });
   }
