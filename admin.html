@@ -238,7 +238,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     </div>
     <div class="card"><h2>Foto en la asistencia</h2>
       <p class="muted">Si está apagada, los empleados marcan entrada, receso, regreso y salida solo con el botón: queda la hora del registro. Las fotos anteriores se conservan.</p>
-      <div class="chips" id="ajFotoAsis" style="margin-top:6px"><button class="chip" data-fa="si">📷 Pedir foto</button><button class="chip" data-fa="no">Solo botón, sin foto</button></div>
+      <div class="chips" id="ajFotoAsis" style="margin-top:6px"><button class="chip" data-fa="si">📷 Pedir foto a todos</button><button class="chip" data-fa="estrellas">⭐ Foto solo a quienes tengan menos de 3 estrellas</button><button class="chip" data-fa="no">Solo botón, sin foto</button></div>
     </div>
     <div class="card"><h2>Desprendibles de nómina</h2>
       <p class="muted">Revisa el desprendible de cada empleado y publícalo mes por mes. El empleado solo ve lo que publiques (y solo si tiene el módulo "Desprendible de nómina" en su ficha). Si después cambia la nómina, sigue viendo lo publicado hasta que toques "Publicar cambios".</p>
@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223231104';
+  var V = '20261223232025';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223231104"></script>
+<script src="recargos.js?v=20261223232025"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -462,10 +462,11 @@ async function pintarIniAdel() {
   box.classList.toggle('hidden', !sol.length);
   if (!sol.length) return;
   const MED = ['Efectivo', 'Nequi', 'Daviplata', 'Transferencia'];
+  sol.sort((a, b) => (b.estrellas >= 4) - (a.estrellas >= 4) || String(a.creado).localeCompare(String(b.creado)));
   box.innerHTML = `<h2>Solicitudes de adelanto <span class="muted">${sol.length}</span></h2>
     <p class="muted" style="margin:4px 0 8px">Solo del mes en curso. Primero autoriza; cuando entregues el dinero, marca "Entregado" y queda registrado en la nómina como adelanto de salario.</p>
     ${sol.map(x => `<div style="padding:8px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b> · <b>${COP(x.valor)}</b> <span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
+      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b>${x.estrellas ? ` <span style="color:#e0a100">${'★'.repeat(x.estrellas)}</span>` : ''}${x.estrellas >= 4 ? ' <span class="badge ok">Prioridad</span>' : ''} · <b>${COP(x.valor)}</b> <span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
         <br><span class="muted" style="font-size:12px">${fechaCorta(String(x.creado).slice(0, 10))} ${hora(x.creado)}${x.nota ? ' · ' + esc(x.nota) : ''}${x.disponible != null ? ' · disponible ' + COP(x.disponible) : ''}${x.otro_mes ? ' · <span style="color:var(--rojo)">de un mes anterior: solo se puede rechazar</span>' : ''}</span></span>
       ${x.estado === 'pendiente' ? `${x.otro_mes ? '' : `<button class="btn peq" data-adok="${x.id}">Autorizar</button>`} <button class="btn peq rojo" data-adno="${x.id}">Rechazar</button>`
         : `<select data-admed="${x.id}" style="padding:6px 8px">${MED.map(m => `<option>${m}</option>`).join('')}</select> <button class="btn peq" data-adent="${x.id}">Entregado</button> <button class="btn peq sec" data-adno="${x.id}">Rechazar</button>`}</div>`).join('')}`;
@@ -733,7 +734,7 @@ async function abrirArqRapido(ref) {
       const id = await asegurar();
       await rpc('arq_admin_editar', { p_id: id, p, p_comentario: comentario });
       toast('Arqueo guardado');
-      if (cola) siguienteCola(true); else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
+      if (cola) siguienteCola(true); else if (colaD && $('rdNav')) { colaD.i++; abrirDesc(); cargarArq(); } else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
     } catch (e) { $('arErr').textContent = e.message; b.disabled = false; }
   };
   $('arGuardar').onclick = () => {
@@ -762,7 +763,7 @@ async function abrirArqRapido(ref) {
       if (venta != null) { const id = await asegurar(); await rpc('arq_admin_editar', { p_id: id, p: { venta_total: venta }, p_comentario: 'Venta registrada (administrador)' }); }
       await rpc('arq_admin_conteo_auto', { p_empresa: c.empresa_id, p_usuario: c.usuario_id || null, p_desde: fecha, p_hasta: fecha, p_activar: true });
       toast('Conteo automático activado');
-      if (cola) siguienteCola(true); else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
+      if (cola) siguienteCola(true); else if (colaD && $('rdNav')) { colaD.i++; abrirDesc(); cargarArq(); } else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
     } catch (e) { $('arErr').textContent = e.message; b.disabled = false; }
   };
   $('arSinVenta').onclick = () => { if (confirm('¿Marcar este día como SIN VENTA? No lleva conteo y la base se mantiene para el día siguiente.')) guardar({ sin_venta: true }, 'Día sin venta (administrador)', 'arSinVenta'); };
@@ -1859,7 +1860,7 @@ function pintarArq() {
   $('arqContenido').innerHTML = `<div class="kpis"><div class="kpi"><div class="muted">Arqueos</div><div class="n">${v.length}</div></div>
     <div class="kpi"><div class="muted">Venta total</div><div class="n">${COP(v.reduce((s, r) => s + Number(r.venta_total), 0))}</div></div>
     <div class="kpi"><div class="muted">Faltantes</div><div class="n neg">${COP(Math.abs(falt))}</div></div><div class="kpi"><div class="muted">Sobrantes</div><div class="n pos">${COP(sobr)}</div></div></div>
-    <div class="card"><h2>Arqueos (${rows.length}${rows.length !== base.length ? ' de ' + base.length : ''})</h2>${filtros}${rows.length ? `<div class="scroll"><table><tr>${th('fecha', 'Fecha')}${th('caja', 'Caja')}${th('resp', 'Responsable')}${th('base', 'Base', 1)}${th('venta', 'Venta', 1)}${th('movs', 'Movs.', 1)}${th('esperado', 'Esperado', 1)}${th('contado', 'Contado', 1)}${th('resultado', 'Resultado', 1)}<th></th></tr>
+    <div class="card"><div class="top"><h2 style="margin:0">Arqueos (${rows.length}${rows.length !== base.length ? ' de ' + base.length : ''})</h2>${(() => { ARQ_VISTA = rows; const n = rows.filter(r => !r.anulado && !r.sin_venta && Number(r.diferencia)).length; return n ? `<button class="btn peq" id="bRevDesc">🔍 Revisar descuadres uno por uno (${n})</button>` : ''; })()}</div>${filtros}${rows.length ? `<div class="scroll"><table><tr>${th('fecha', 'Fecha')}${th('caja', 'Caja')}${th('resp', 'Responsable')}${th('base', 'Base', 1)}${th('venta', 'Venta', 1)}${th('movs', 'Movs.', 1)}${th('esperado', 'Esperado', 1)}${th('contado', 'Contado', 1)}${th('resultado', 'Resultado', 1)}<th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
@@ -1874,8 +1875,33 @@ function pintarArq() {
     const k = h.dataset.ord; arqOrden = arqOrden.k === k ? { k, dir: -arqOrden.dir } : { k, dir: ['fecha', 'venta', 'base', 'movs', 'esperado', 'contado'].includes(k) ? -1 : 1 }; pintarArq();
   });
   $('arqContenido').querySelectorAll('[data-arq]').forEach(b => b.onclick = () => verArqueo(arqRows.find(r => r.id === Number(b.dataset.arq))));
+  if ($('bRevDesc')) $('bRevDesc').onclick = iniciarRevDesc;
 }
 $('qBuscar').onclick = cargarArq; $('qEmpresa').onchange = pintarArq;
+// Cola de revisión de descuadres: del mayor al menor (valor absoluto), con los filtros que estén aplicados
+let ARQ_VISTA = [], colaD = null;
+function iniciarRevDesc() {
+  const list = ARQ_VISTA.filter(r => !r.anulado && !r.sin_venta && Number(r.diferencia)).sort((a, b) => Math.abs(b.diferencia) - Math.abs(a.diferencia));
+  if (!list.length) { toast('No hay descuadres con estos filtros'); return; }
+  cola = null; colaD = { list, i: 0 }; abrirDesc();
+}
+async function abrirDesc() {
+  if (!colaD) return;
+  if (colaD.i >= colaD.list.length) { colaD = null; cerrarModal(); toast('Revisaste todos los descuadres de la lista'); return; }
+  if (colaD.i < 0) colaD.i = 0;
+  const x = colaD.list[colaD.i];
+  await abrirArqRapido({ fecha: x.fecha, empresa_id: x.empresa_id, usuario_id: x.usuario_id });
+  const m = $('modal'); if (!m || m.querySelector('#rdNav')) return;
+  const d = Number(x.diferencia);
+  m.insertAdjacentHTML('afterbegin', `<div id="rdNav" class="alerta" style="display:block;margin-bottom:10px">
+    <b>Descuadre ${colaD.i + 1} de ${colaD.list.length}</b> · ${fechaCorta(x.fecha)} · ${esc(x.caja || '')} · ${esc(x.empleado || 'Sin responsable')} ·
+    <b style="color:${d < 0 ? 'var(--rojo)' : '#175cd3'}">${d < 0 ? 'Faltante' : 'Sobrante'} ${COP(Math.abs(d))}</b>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn peq sec" id="rdAnt" ${colaD.i ? '' : 'disabled'}>← Anterior</button><button class="btn peq sec" id="rdVer">Ver movimientos y detalle</button><button class="btn peq sec" id="rdSig">Siguiente →</button><button class="btn peq sec" id="rdFin">Terminar</button></div></div>`);
+  $('rdAnt').onclick = () => { colaD.i--; abrirDesc(); };
+  $('rdSig').onclick = () => { colaD.i++; abrirDesc(); };
+  $('rdFin').onclick = () => { colaD = null; cerrarModal(); };
+  $('rdVer').onclick = () => { const c = colaD; colaD = null; verArqueo(x); colaD = c; };
+}
 function verArqueo(r) {
   const dens = Object.keys(r.conteo || {}).map(Number).sort((a, b) => a - b);
   abrirModal(`<h2>Arqueo · ${esc(r.caja)}</h2>${navCaja({ empresa: r.empresa }, r.fecha, ' · ' + hora(r.creado) + (r.anulado ? ' · ANULADO' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''))}
@@ -2197,7 +2223,7 @@ $('despAct').onclick = async () => {
 function pintarAjustes() {
   const a = E.ajustes || {};
   document.querySelectorAll('#ajFotoAsis [data-fa]').forEach(b => { b.classList.toggle('on', (a.asis_foto || 'no') === b.dataset.fa);
-    b.onclick = async () => { try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { asis_foto: b.dataset.fa } }); toast(b.dataset.fa === 'si' ? 'La asistencia pedirá foto' : 'Asistencia solo con botón'); pintarAjustes(); } catch (e) { toast(e.message); } }; }); try { pintarDespMeses(); } catch (e) { }
+    b.onclick = async () => { try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { asis_foto: b.dataset.fa } }); toast(b.dataset.fa === 'si' ? 'La asistencia pedirá foto' : b.dataset.fa === 'estrellas' ? 'Foto solo para menos de 3 estrellas' : 'Asistencia solo con botón'); pintarAjustes(); } catch (e) { toast(e.message); } }; }); try { pintarDespMeses(); } catch (e) { }
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
   $('ajRec').innerHTML = E.empresas.map(e => `<div><label for="ajRec_${e.id}">Quién recibe las recogidas importadas sin receptor · ${esc(e.nombre)}</label><select id="ajRec_${e.id}" data-ajrec="${e.id}"><option value="">— Nadie por defecto —</option>${E.empleados.filter(x => x.activo !== false).map(x => `<option value="${x.id}" ${a['rec_def:' + e.id] === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`).join('');
   $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';

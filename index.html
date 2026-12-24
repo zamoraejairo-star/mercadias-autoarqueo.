@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223231104';
+  var V = '20261223232025';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -363,6 +363,7 @@ const ERRORES = {
   EMPLEADO_DE_OTRA_EMPRESA: 'Ese empleado no pertenece a tu empresa.',
   SUPERA_DISPONIBLE: 'El valor supera lo que tienes disponible por cobrar este mes.',
   MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
+  NIVEL_ADELANTO: 'Para pedir adelantos necesitas 3 estrellas.',
   YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
   CONTEO_AUTOMATICO: 'El administrador dejó esta caja con conteo automático este día: no necesitas hacer el arqueo.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
@@ -982,7 +983,7 @@ async function cargarAdel() {
     <p class="muted" style="margin:4px 0 8px">Solo del mes en curso (${esc(mesTxt(r.mes))}). Puedes pedir hasta lo que tienes disponible por cobrar.</p>
     ${r.detalle ? cuentasHTML(r.detalle, 'Cómo se calcula tu disponible') + (r.pendiente ? `<div class="linea"><span>Solicitudes de adelanto sin entregar</span><span>−${COP(r.pendiente)}</span></div>` : '') : ''}
     <div class="resumen" style="margin-top:10px"><div><span>Disponible para adelanto</span><b>${COP(r.disponible)}</b></div>${r.pendiente && !r.detalle ? `<div><span>En solicitudes sin entregar</span><b>${COP(r.pendiente)}</b></div>` : ''}${r.calculado_en ? `<div><span>Calculado</span><b>${fechaCortaE(String(r.calculado_en).slice(0, 10))} ${hora(r.calculado_en)}</b></div>` : ''}</div>
-    ${r.disponible >= 1000 ? `<label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
+    ${r.puede_pedir === false ? `<p class="muted">🔒 Para pedir adelantos necesitas <b>3 estrellas</b>. Tienes ${r.estrellas}. Toca "Más información" junto a tus estrellas para ver cómo subir.</p>` : r.disponible >= 1000 ? `<label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
       <label for="adNota">Motivo (opcional)</label><input id="adNota" maxlength="300">
       <p class="error" id="adErr"></p><button class="btn" id="adPedir">Solicitar adelanto</button>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
     ${r.solicitudes.length ? `<h3 style="margin:14px 0 4px">Mis solicitudes</h3>${r.solicitudes.map(s => `<div class="linea"><span>${fechaCortaE(String(s.creado).slice(0, 10))} · ${COP(s.valor)}${s.nota ? `<br><span class="muted" style="font-size:12px">${esc(s.nota)}</span>` : ''}${s.respuesta ? `<br><span class="muted" style="font-size:12px">Respuesta: ${esc(s.respuesta)}</span>` : ''}</span>
@@ -1121,7 +1122,7 @@ $('bPosSeguir').onclick = () => {
 };
 let marcaPend = null;
 // Prueba sin foto (dic 2026): el administrador decide en el ajuste "asis_foto" si la asistencia pide foto
-const fotoAsis = () => ((cfg && cfg.contacto) || {}).asis_foto === 'si';
+const fotoAsis = () => { const m = ((cfg && cfg.contacto) || {}).asis_foto; return m === 'si' || (m === 'estrellas' && (MIS_EST == null || MIS_EST < 3)); };
 $('iFotoAsis').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f || !marcaPend) return;
   const m = marcaPend; marcaPend = null; enviarMarca(m, f);
@@ -1454,17 +1455,32 @@ document.addEventListener('click', e => {
 }, true);
 
 // ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
+const NIVELES = [
+  ['Tolerancia de descuadre $5.000', 'Para pedir adelantos necesitas 3 estrellas'],
+  ['Tolerancia $6.000'],
+  ['Tolerancia $7.000'],
+  ['Tolerancia $8.000', 'Puedes pedir adelantos', 'Marcas asistencia sin foto', 'Tus descuadres se descuentan al cierre de cada quincena'],
+  ['Tolerancia $9.000', 'Tus solicitudes de adelanto van de primeras'],
+  ['Tolerancia $10.000', 'Insignia de colaborador ejemplar']
+];
+let MIS_EST = null;
 async function cargarEstrellas() {
   let r; try { r = await rpc('mis_estrellas', { p_token: token }); } catch (e) { return; }
+  MIS_EST = r.estrellas;
   let box = $('estrellasBox');
   if (!box) { ($('perfilTag') || $('nombre')).insertAdjacentHTML('afterend', '<div id="estrellasBox" style="margin-top:4px"></div>'); box = $('estrellasBox'); }
-  const n = r.estrellas, falta = r.criterios.filter(c => !c.ok);
-  box.innerHTML = `<button class="link" id="estBtn" style="background:none;border:0;padding:0;cursor:pointer;font-size:20px;letter-spacing:2px;color:#e0a100;text-decoration:none">${'★'.repeat(n)}<span style="color:#cfd6d2">${'★'.repeat(5 - n)}</span></button>
-    <span class="muted" style="font-size:13px">${falta.length ? 'Te falta: ' + esc(falta[0].txt.toLowerCase()) : '¡Tienes las 5 estrellas!'}</span>
-    <div id="estDet" class="hidden card" style="margin-top:8px;padding:12px"><b>Tus estrellas (${n} de 5)</b>
-      <p class="muted" style="font-size:13px;margin:4px 0 8px">Se calculan con tus últimos 30 días. Cada estrella sube tu tolerancia de descuadre en los arqueos: hoy es de <b>${COP(r.tolerancia)}</b>.</p>
-      ${r.criterios.map(c => `<div class="linea" style="font-size:14px"><span>${c.ok ? '⭐' : '☆'} ${esc(c.txt)}<br><span class="muted" style="font-size:12px">${esc(c.det)}</span></span><span>${c.ok ? '✓' : ''}</span></div>`).join('')}</div>`;
-  $('estBtn').onclick = () => $('estDet').classList.toggle('hidden');
+  const n = r.estrellas, falta = r.criterios.filter(c => !c.ok && !c.extra);
+  const desbloq = [`Tolerancia de descuadre ${COP(r.tolerancia)}`, ...(n >= 3 ? ['adelantos', 'asistencia sin foto', 'descuadres por quincena'] : []), ...(n >= 4 ? ['adelantos de primeros'] : []), ...(n >= 5 ? ['🏅 colaborador ejemplar'] : [])];
+  box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:20px;letter-spacing:2px;color:#e0a100">${'★'.repeat(n)}<span style="color:#cfd6d2">${'★'.repeat(5 - n)}</span></span>
+      <button class="link" id="estBtn" style="font-size:13px">Más información</button></div>
+    <div class="muted" style="font-size:13px">Tienes: ${esc(desbloq.join(' · '))}</div>
+    <div id="estDet" class="hidden card" style="margin-top:8px;padding:12px">
+      <b>Cómo ganar estrellas</b> <span class="muted" style="font-size:12px">(últimos 30 días)</span>
+      ${r.criterios.map(c => `<div class="linea" style="font-size:14px"><span>${c.ok ? '⭐' : '☆'} ${esc(c.txt)}<br><span class="muted" style="font-size:12px">${esc(c.det)}</span></span><span>${c.ok ? '✓' : ''}</span></div>`).join('')}
+      <b style="display:block;margin-top:12px">Beneficios por nivel</b>
+      ${NIVELES.map((b, k) => `<div class="linea" style="font-size:14px;${k === n ? 'background:#fff7df;border-radius:8px;padding:4px 6px' : ''}${k > n ? ';opacity:.6' : ''}"><span><b style="color:#e0a100">${k ? '★'.repeat(k) : '0 ★'}</b>${k === n ? ' <span class="muted" style="font-size:12px">· tu nivel</span>' : ''}<br><span style="font-size:13px">${b.map(esc).join(' · ')}</span></span><span>${k <= n ? '🔓' : '🔒'}</span></div>`).join('')}
+      ${falta.length ? `<p class="muted" style="font-size:13px;margin-top:8px">Para tu próxima estrella: ${esc(falta[0].txt.toLowerCase())}.</p>` : ''}</div>`;
+  $('estBtn').onclick = () => { const d = $('estDet'); d.classList.toggle('hidden'); $('estBtn').textContent = d.classList.contains('hidden') ? 'Más información' : 'Ocultar'; };
 }
 </script>
 </body>
