@@ -236,6 +236,10 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
         <div><button class="btn" id="ajGuardar">Guardar</button></div>
       </div>
     </div>
+    <div class="card"><h2>Foto en la asistencia</h2>
+      <p class="muted">Si está apagada, los empleados marcan entrada, receso, regreso y salida solo con el botón: queda la hora del registro. Las fotos anteriores se conservan.</p>
+      <div class="chips" id="ajFotoAsis" style="margin-top:6px"><button class="chip" data-fa="si">📷 Pedir foto</button><button class="chip" data-fa="no">Solo botón, sin foto</button></div>
+    </div>
     <div class="card"><h2>Desprendibles de nómina</h2>
       <p class="muted">Revisa el desprendible de cada empleado y publícalo mes por mes. El empleado solo ve lo que publiques (y solo si tiene el módulo "Desprendible de nómina" en su ficha). Si después cambia la nómina, sigue viendo lo publicado hasta que toques "Publicar cambios".</p>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0"><button class="btn peq sec" id="despAct">↻ Recalcular desde la nómina</button><span class="muted" id="despMsg" style="font-size:13px"></span></div>
@@ -263,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223225716';
+  var V = '20261223230131';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -293,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223225716"></script>
+<script src="recargos.js?v=20261223230131"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2188,7 +2192,9 @@ $('despAct').onclick = async () => {
   $('despMsg').textContent = ''; pintarDespMeses();
 };
 function pintarAjustes() {
-  const a = E.ajustes || {}; try { pintarDespMeses(); } catch (e) { }
+  const a = E.ajustes || {};
+  document.querySelectorAll('#ajFotoAsis [data-fa]').forEach(b => { b.classList.toggle('on', (a.asis_foto || 'no') === b.dataset.fa);
+    b.onclick = async () => { try { E.ajustes = await rpc('mov_admin_ajustes_guardar', { p: { asis_foto: b.dataset.fa } }); toast(b.dataset.fa === 'si' ? 'La asistencia pedirá foto' : 'Asistencia solo con botón'); pintarAjustes(); } catch (e) { toast(e.message); } }; }); try { pintarDespMeses(); } catch (e) { }
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
   $('ajRec').innerHTML = E.empresas.map(e => `<div><label for="ajRec_${e.id}">Quién recibe las recogidas importadas sin receptor · ${esc(e.nombre)}</label><select id="ajRec_${e.id}" data-ajrec="${e.id}"><option value="">— Nadie por defecto —</option>${E.empleados.filter(x => x.activo !== false).map(x => `<option value="${x.id}" ${a['rec_def:' + e.id] === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`).join('');
   $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';

@@ -167,7 +167,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="aviso hidden" data-solo="asis" style="margin-top:14px">👁️ Solo consulta: puedes ver tu asistencia; el administrador la registra.</div>
         <div id="asisAcciones" style="margin-top:14px"></div>
         <input id="iFotoAsis" type="file" accept="image/*" capture="user" class="hidden">
-        <div class="muted centro" style="margin-top:8px;font-size:13px">📷 Cada marcación se registra con una foto tuya.</div>
+        <div class="muted centro" style="margin-top:8px;font-size:13px" id="asisFotoTxt">📷 Cada marcación se registra con una foto tuya.</div>
         <div id="asisOtraBox" class="hidden">
           <label class="check" style="display:flex;align-items:center;gap:8px;margin-top:16px;font-weight:600"><input type="checkbox" id="chkOtraHora" style="width:auto;transform:scale(1.3)"> Registrar con otra hora</label>
           <div id="gOtraHora" class="hidden"><input type="time" id="iOtraHora" style="margin-top:8px"><div class="aviso">Quedará pendiente de validación del administrador.</div></div>
@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223225716';
+  var V = '20261223230131';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1024,6 +1024,7 @@ function minutos(j) {
   return Math.max(0, Math.round(m));
 }
 async function cargarAsis() {
+  if ($('asisFotoTxt')) $('asisFotoTxt').textContent = fotoAsis() ? '📷 Cada marcación se registra con una foto tuya.' : 'Toca el botón y queda registrada la hora de tu marcación.';
   $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   try { asis = await rpc('asis_estado', { p_token: token }); pintarAsis(); }
   catch (e) { if (token) $('asisErr').textContent = msgError(e); }
@@ -1090,9 +1091,10 @@ async function marcar(ev, b) {
   }
   const pendHoy = ev === 'salida' ? misPend.filter(x => x.hoy) : [];
   if (pendHoy.length && !confirm(`Tienes pendiente el arqueo de: ${pendHoy.map(x => x.caja).join(', ')}.\n\nEres el responsable de esa caja hoy: si no haces el arqueo, el descuadre queda a tu cargo.\n\n¿Marcar la salida de todas formas?\n(Cancelar para ir a hacer el arqueo)`)) { irArqueoCaja(pendHoy[0].empresa_id + '|' + (pendHoy[0].usuario_id || '')); return; }
-  const pidePos = ev === 'salida' && requierePos();
-  if (ev === 'salida' && !confirm(pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
+  const conFoto = fotoAsis(), pidePos = conFoto && ev === 'salida' && requierePos();
+  if (ev === 'salida' && !confirm(!conFoto ? '¿Registrar tu salida definitiva?' : pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
   marcaPend = { ev, b, horaManual, nombre, empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null };
+  if (!conFoto) { const m = marcaPend; marcaPend = null; return enviarMarca(m, null); }
   if (pidePos) { posFotos = { venta: null, arqueo: null }; pintarPos(); $('posErr').textContent = ''; $('ovPos').classList.remove('hidden'); return; }
   $('iFotoAsis').value = ''; $('iFotoAsis').click();
 }
@@ -1118,13 +1120,17 @@ $('bPosSeguir').onclick = () => {
   $('iFotoAsis').value = ''; $('iFotoAsis').click();
 };
 let marcaPend = null;
+// Prueba sin foto (dic 2026): el administrador decide en el ajuste "asis_foto" si la asistencia pide foto
+const fotoAsis = () => ((cfg && cfg.contacto) || {}).asis_foto === 'si';
 $('iFotoAsis').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f || !marcaPend) return;
-  const { ev, b, horaManual, nombre, empresa, pos } = marcaPend; marcaPend = null;
-  const txt = b.textContent; b.disabled = true; b.textContent = 'Subiendo foto…';
+  const m = marcaPend; marcaPend = null; enviarMarca(m, f);
+});
+async function enviarMarca(mp, f) {
+  const { ev, b, horaManual, nombre, empresa, pos } = mp;
+  const txt = b.textContent; b.disabled = true; b.textContent = f ? 'Subiendo foto…' : 'Guardando…';
   try {
-    const blob = await reducir(f, 900, 0.65);
-    const foto = await subirFoto(blob);
+    const foto = f ? await subirFoto(await reducir(f, 900, 0.65)) : null;
     const args = { p_token: token, p_evento: ev, p_empresa: empresa, p_hora: horaManual, p_foto: foto };
     if (pos) { b.textContent = 'Subiendo soportes…'; args.p_foto_venta = await subirFoto(pos.venta.blob); args.p_foto_arqueo = await subirFoto(pos.arqueo.blob); }
     b.textContent = 'Guardando…';
@@ -1133,7 +1139,7 @@ $('iFotoAsis').addEventListener('change', async e => {
     $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
   } catch (e) { if (token) { $('asisErr').textContent = msgError(e); b.disabled = false; b.textContent = txt; cargarAsis(); } }
-});
+}
 
 // ---- Autoarqueo ----
 const MONEDAS = [50, 100, 200, 500, 1000], BILLETES = [2000, 5000, 10000, 20000, 50000, 100000];
