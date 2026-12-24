@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223232025';
+  var V = '20261223235140';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1461,8 +1461,9 @@ const NIVELES = [
   ['Tolerancia $7.000'],
   ['Tolerancia $8.000', 'Puedes pedir adelantos', 'Marcas asistencia sin foto', 'Tus descuadres se descuentan al cierre de cada quincena'],
   ['Tolerancia $9.000', 'Tus solicitudes de adelanto van de primeras'],
-  ['Tolerancia $10.000', 'Insignia de colaborador ejemplar']
+  ['Tolerancia $10.000', 'Insignia 🏅 Modo pro']
 ];
+const TITULOS = ['Estoy conociendo la app', 'Ahí voy, sin rendirme', 'Ya le cogí el tiro', 'La app y yo nos entendemos', 'Le saco jugo a la app', 'Modo pro: la app no me queda grande'];
 let MIS_EST = null;
 async function cargarEstrellas() {
   let r; try { r = await rpc('mis_estrellas', { p_token: token }); } catch (e) { return; }
@@ -1470,15 +1471,16 @@ async function cargarEstrellas() {
   let box = $('estrellasBox');
   if (!box) { ($('perfilTag') || $('nombre')).insertAdjacentHTML('afterend', '<div id="estrellasBox" style="margin-top:4px"></div>'); box = $('estrellasBox'); }
   const n = r.estrellas, falta = r.criterios.filter(c => !c.ok && !c.extra);
-  const desbloq = [`Tolerancia de descuadre ${COP(r.tolerancia)}`, ...(n >= 3 ? ['adelantos', 'asistencia sin foto', 'descuadres por quincena'] : []), ...(n >= 4 ? ['adelantos de primeros'] : []), ...(n >= 5 ? ['🏅 colaborador ejemplar'] : [])];
+  const desbloq = [`Tolerancia de descuadre ${COP(r.tolerancia)}`, ...(n >= 3 ? ['adelantos', 'asistencia sin foto', 'descuadres por quincena'] : []), ...(n >= 4 ? ['adelantos de primeros'] : []), ...(n >= 5 ? ['🏅 insignia Modo pro'] : [])];
   box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:20px;letter-spacing:2px;color:#e0a100">${'★'.repeat(n)}<span style="color:#cfd6d2">${'★'.repeat(5 - n)}</span></span>
+      <b style="font-size:14px">${esc(TITULOS[n])}</b>
       <button class="link" id="estBtn" style="font-size:13px">Más información</button></div>
     <div class="muted" style="font-size:13px">Tienes: ${esc(desbloq.join(' · '))}</div>
     <div id="estDet" class="hidden card" style="margin-top:8px;padding:12px">
       <b>Cómo ganar estrellas</b> <span class="muted" style="font-size:12px">(últimos 30 días)</span>
       ${r.criterios.map(c => `<div class="linea" style="font-size:14px"><span>${c.ok ? '⭐' : '☆'} ${esc(c.txt)}<br><span class="muted" style="font-size:12px">${esc(c.det)}</span></span><span>${c.ok ? '✓' : ''}</span></div>`).join('')}
       <b style="display:block;margin-top:12px">Beneficios por nivel</b>
-      ${NIVELES.map((b, k) => `<div class="linea" style="font-size:14px;${k === n ? 'background:#fff7df;border-radius:8px;padding:4px 6px' : ''}${k > n ? ';opacity:.6' : ''}"><span><b style="color:#e0a100">${k ? '★'.repeat(k) : '0 ★'}</b>${k === n ? ' <span class="muted" style="font-size:12px">· tu nivel</span>' : ''}<br><span style="font-size:13px">${b.map(esc).join(' · ')}</span></span><span>${k <= n ? '🔓' : '🔒'}</span></div>`).join('')}
+      ${NIVELES.map((b, k) => `<div class="linea" style="font-size:14px;${k === n ? 'background:#fff7df;border-radius:8px;padding:4px 6px' : ''}${k > n ? ';opacity:.6' : ''}"><span><b style="color:#e0a100">${k ? '★'.repeat(k) : '0 ★'}</b> <b>${esc(TITULOS[k])}</b>${k === n ? ' <span class="muted" style="font-size:12px">· tu nivel</span>' : ''}<br><span style="font-size:13px">${b.map(esc).join(' · ')}</span></span><span>${k <= n ? '🔓' : '🔒'}</span></div>`).join('')}
       ${falta.length ? `<p class="muted" style="font-size:13px;margin-top:8px">Para tu próxima estrella: ${esc(falta[0].txt.toLowerCase())}.</p>` : ''}</div>`;
   $('estBtn').onclick = () => { const d = $('estDet'); d.classList.toggle('hidden'); $('estBtn').textContent = d.classList.contains('hidden') ? 'Más información' : 'Ocultar'; };
 }

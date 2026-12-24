@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223232025';
+  var V = '20261223235140';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223232025"></script>
+<script src="recargos.js?v=20261223235140"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1328,7 +1328,8 @@ document.addEventListener('click', e => {
 const MODN = { mov: 'Movimientos', asis: 'Asistencia', arq: 'Arqueo' };
 let ESTR = {};
 async function cargarEstrellasAdm() { try { ESTR = await rpc('adm_estrellas') || {}; } catch (e) { ESTR = {}; } }
-const estrellasTxt = id => { const x = ESTR[id]; return x ? ` <span title="${x.criterios.filter(c => !c.ok).map(c => 'Falta: ' + c.txt).join('\n') || 'Cumple todo'}" style="color:#e0a100;letter-spacing:1px">${'★'.repeat(x.estrellas)}<span style="color:#cfd6d2">${'★'.repeat(5 - x.estrellas)}</span></span>` : ''; };
+const TITULOS_EST = ['Estoy conociendo la app', 'Ahí voy, sin rendirme', 'Ya le cogí el tiro', 'La app y yo nos entendemos', 'Le saco jugo a la app', 'Modo pro: la app no me queda grande'];
+const estrellasTxt = id => { const x = ESTR[id]; return x ? ` <span title="${TITULOS_EST[x.estrellas]}&#10;${x.criterios.filter(c => !c.ok).map(c => 'Falta: ' + c.txt).join('\n') || 'Cumple todo'}" style="color:#e0a100;letter-spacing:1px">${'★'.repeat(x.estrellas)}<span style="color:#cfd6d2">${'★'.repeat(5 - x.estrellas)}</span></span>` : ''; };
 const modsBadge = e => { const m = e.modulos || {}; return estrellasTxt(e.id) + (['directivo', 'ambos'].includes(e.perfil) ? ` <span class="badge ok">${e.perfil === 'ambos' ? 'Directivo + colaborador' : 'Directivo'}${(e.dir_empresas || []).length ? ' · ' + e.dir_empresas.map(id => (E.empresas.find(x => x.id === id) || {}).nombre || '').join(', ') : ''}</span>` : '') + Object.keys(MODN).filter(k => (m[k] || 'editar') !== 'editar').map(k => ` <span class="badge">${MODN[k]}: ${m[k] === 'ver' ? 'consulta' : 'oculto'}</span>`).join('') + (m.desp === 'ver' ? ' <span class="badge ok">Ve desprendible</span>' : ''); };
 // Convierte un <select> en botones (chips); el select queda oculto y sigue guardando el valor
 function chipsDeSelect(id) {
