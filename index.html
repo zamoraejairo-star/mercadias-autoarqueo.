@@ -307,7 +307,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261223235140';
+  var V = '20261224113841';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1456,11 +1456,11 @@ document.addEventListener('click', e => {
 
 // ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
 const NIVELES = [
-  ['Tolerancia de descuadre $5.000', 'Para pedir adelantos necesitas 3 estrellas'],
-  ['Tolerancia $6.000'],
-  ['Tolerancia $7.000'],
-  ['Tolerancia $8.000', 'Puedes pedir adelantos', 'Marcas asistencia sin foto', 'Tus descuadres se descuentan al cierre de cada quincena'],
-  ['Tolerancia $9.000', 'Tus solicitudes de adelanto van de primeras'],
+  ['Sin tolerancia de descuadre', 'Para pedir adelantos necesitas 3 estrellas'],
+  ['Tolerancia de descuadre $2.000'],
+  ['Tolerancia $4.000'],
+  ['Tolerancia $6.000', 'Puedes pedir adelantos', 'Marcas asistencia sin foto', 'Tus descuadres se descuentan al cierre de cada quincena'],
+  ['Tolerancia $8.000', 'Tus solicitudes de adelanto van de primeras'],
   ['Tolerancia $10.000', 'Insignia 🏅 Modo pro']
 ];
 const TITULOS = ['Estoy conociendo la app', 'Ahí voy, sin rendirme', 'Ya le cogí el tiro', 'La app y yo nos entendemos', 'Le saco jugo a la app', 'Modo pro: la app no me queda grande'];
@@ -1471,7 +1471,7 @@ async function cargarEstrellas() {
   let box = $('estrellasBox');
   if (!box) { ($('perfilTag') || $('nombre')).insertAdjacentHTML('afterend', '<div id="estrellasBox" style="margin-top:4px"></div>'); box = $('estrellasBox'); }
   const n = r.estrellas, falta = r.criterios.filter(c => !c.ok && !c.extra);
-  const desbloq = [`Tolerancia de descuadre ${COP(r.tolerancia)}`, ...(n >= 3 ? ['adelantos', 'asistencia sin foto', 'descuadres por quincena'] : []), ...(n >= 4 ? ['adelantos de primeros'] : []), ...(n >= 5 ? ['🏅 insignia Modo pro'] : [])];
+  const desbloq = [r.tolerancia ? `Tolerancia de descuadre ${COP(r.tolerancia)}` : 'Sin tolerancia de descuadre', ...(n >= 3 ? ['adelantos', 'asistencia sin foto', 'descuadres por quincena'] : []), ...(n >= 4 ? ['adelantos de primeros'] : []), ...(n >= 5 ? ['🏅 insignia Modo pro'] : [])];
   box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:20px;letter-spacing:2px;color:#e0a100">${'★'.repeat(n)}<span style="color:#cfd6d2">${'★'.repeat(5 - n)}</span></span>
       <b style="font-size:14px">${esc(TITULOS[n])}</b>
       <button class="link" id="estBtn" style="font-size:13px">Más información</button></div>
