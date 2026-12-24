@@ -48,7 +48,7 @@ async function webRecargar() {
 }
 
 /* ---- marcas → días y horas ---- */
-const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7 });
+const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7, dayHrs2026: e.dayHrs2026 || 9 });
 function nomPost() {
   S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
   // Descuadres de los arqueos del aplicativo: suma de valores absolutos por empleado y mes (1.ª y 2.ª quincena).
@@ -68,7 +68,15 @@ function nomPost() {
       const id = dayKey(e.id, d), en = S.days.find(x => x.id === id);
       const m = WEB.marcas.find(x => x.empleado_id === e.id && x.fecha === d);
       r.pendMarca = !!(m && m.pendientes && Object.keys(m.pendientes).length);
-      if (en) { en._calc = r; return; }
+      if (en) {
+        en._calc = r;
+        // 2026: los días ya aprobados se recalculan con la jornada de 9 h (queda en el historial)
+        if (en.aprobado && en.fromMarks && d <= "2026-12-31" && !en._rec26 && ["hed", "hen", "rn", "hd"].some(k => Math.round((+en[k] || 0) * 100) !== Math.round((+r[k] || 0) * 100))) {
+          const n = { ...en, hed: r.hed, hen: r.hen, rn: r.rn, hd: r.hd, note: (en.note || "") + (/(jornada 2026)/.test(en.note || "") ? "" : " · recalculado con jornada 2026") };
+          delete n._calc; en._rec26 = 1; try { persist("days", n, true); } catch (x) { }
+        }
+        return;
+      }
       S.days.push({ id, empId: e.id, date: d, kind: "work", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Marcas del aplicativo", _virt: true, _calc: r });
     });
   });

@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261223213758"></script>
-<script src="nomina-web.js?v=20261223213758"></script>
+<script src="recargos.js?v=20261223225716"></script>
+<script src="nomina-web.js?v=20261223225716"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -741,6 +741,8 @@ function pieces(t) {
   return out;
 }
 /* Semana lunes–domingo: ordinarias hasta 9 h/día y 42 h/semana; lo demás es extra (diurna o nocturna) */
+/* Jornada diaria: en 2026 la acordada por directivas (9 h, o la de "Jornada 2026" en la ficha); después, la del perfil */
+const jornadaDia = (e, d) => d <= "2026-12-31" ? (+e.dayHrs2026 || 9) : (+e.dayHrs || 9);
 function calcWeek(e, date, ov) {
   const mon = addDays(date, -((parse(date).getDay() + 6) % 7)), res = {}; let ord = 0;
   for (let i = 0; i < 7; i++) {
@@ -752,7 +754,7 @@ function calcWeek(e, date, ov) {
     pieces(t).forEach(p => {
       r.tot += p.d;
       if (cx.off) { if (p.night) r.rn += p.d; else r.hd += p.d; return; }
-      const o = Math.max(0, Math.min(p.d, 9 - dayOrd, 42 - ord)); dayOrd += o; ord += o;
+      const o = Math.max(0, Math.min(p.d, jornadaDia(e, d) - dayOrd, (d <= "2026-12-31" ? 1e9 : (e.weekHrs || 42)) - ord)); dayOrd += o; ord += o;
       const x = p.d - o; if (p.night) { r.rn += o; r.hen += x; } else r.hed += x;
     });
     ["tot", "rn", "hed", "hen", "hd"].forEach(k => r[k] = Math.round(r[k] * 100) / 100);
@@ -776,6 +778,8 @@ function dayAmts(e, en, date) {
   const ctx = dayCtx(e, date), hv = hourVal(e.salary, date), pd = ctx.off && !ctx.comp ? pDom(date) : 0, k = en.kind || defKind(e, date);
   const hed = +en.hed || 0, hen = +en.hen || 0, rn = +en.rn || 0, hd = k === "work" && ctx.off ? (+en.hd || 0) : 0;
   const hneg = k === "work" ? (+en.hneg || 0) : 0;
+  /* 2026: toda hora por encima de la jornada (de día, de noche o en descanso) se paga como hora ordinaria, sin recargos */
+  if (date <= "2026-12-31") return { hneg, aNeg: hneg * hv, hed: hed + hen + (ctx.off ? hd + rn : 0), hen: 0, rn: 0, hd: 0, aHed: (hed + hen + (ctx.off ? hd + rn : 0)) * hv, aHen: 0, aRn: 0, aDom: 0, off: ctx.off, x26: 1 };
   return { hneg, aNeg: hneg * hv, hed, hen, rn, hd, aHed: hed * hv * 1.25, aHen: hen * hv * 1.75, aRn: rn * hv * 0.35, aDom: (hd + hed + hen + rn) * hv * pd, off: ctx.off };
 }
 function attend(e, ym, from, to) {
@@ -815,7 +819,7 @@ function monthCalc(e, ym, endOverride) {
   if (aux) lines.push({ g: "dev", label: "Auxilio de transporte", detail: Math.max(0, days - absD) + " días", amt: aux });
   let ibc = sal;
   const ot = (label, h, amt) => { if (mod(e).ot === 0) return; amt = Math.round(amt); if (amt > 0) { lines.push({ g: "dev", label, detail: "Salarial · " + (+h.toFixed(2)) + " h", amt }); ibc += amt; } };
-  ot("Horas extras diurnas", at.hed, at.aHed); ot("Horas extras nocturnas", at.hen, at.aHen); ot("Recargo nocturno", at.rn, at.aRn);
+  ot(ym <= "2026-12" ? "Horas extra (tarifa ordinaria, 2026)" : "Horas extras diurnas", at.hed, at.aHed); ot("Horas extras nocturnas", at.hen, at.aHen); ot("Recargo nocturno", at.rn, at.aRn);
   ot("Recargo dominical / festivo", at.hd + (at.aDom ? 0 : 0), at.aDom);
   const adj = S.adjs.filter(a => a.empId === e.id && a.period === ym);
   adj.filter(a => a.type === "extra").forEach(a => { lines.push({ g: "dev", label: a.note || "Horas extras / comisión", detail: "Salarial", amt: a.amount, adjId: a.id }); ibc += a.amount; });
@@ -1421,7 +1425,7 @@ function formEmp(e) {
   <label class="opt"><input type="checkbox" id="eNoAux" ${v.noAux ? "checked" : ""}><span class="o-l">No pagar auxilio de transporte</span></label>
   <div class="fld"><span>Descanso semanal</span><div class="tchips" style="margin:0">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="rdl"><input type="checkbox" class="rdw" value="${d}" ${(v.restDow || [0]).includes(d) ? "checked" : ""}>${DOWN[d]}</label>`).join("")}</div></div>
   <label class="fld"><span>Descansos extra fijos cada mes (opcional)</span><input id="eAllow" inputmode="numeric" value="${v.restAllow || 0}"></label>
-  <label class="fld"><span>Jornada semanal (horas)</span><input id="eWk" inputmode="decimal" value="${v.weekHrs || 42}"></label><label class="fld"><span>Horas ordinarias por día (lo demás es extra)</span><input id="eDayH" inputmode="decimal" value="${v.dayHrs || 7}"></label>
+  <label class="fld"><span>Jornada semanal (horas)</span><input id="eWk" inputmode="decimal" value="${v.weekHrs || 42}"></label><label class="fld"><span>Horas ordinarias por día (lo demás es extra)</span><input id="eDayH" inputmode="decimal" value="${v.dayHrs || 7}"></label><label class="fld"><span>Jornada 2026 (horas por día; lo demás es extra a tarifa ordinaria)</span><input id="eDay26" inputmode="decimal" value="${v.dayHrs2026 || 9}"></label>
   <label class="opt"><input type="checkbox" id="eCuadre" ${v.cuadre === false ? "" : "checked"}><span class="o-l">Llevar su descuadre de caja acumulado del mes</span></label>
   <p class="hint">El cupo de descanso de cada mes se calcula solo: los días de descanso semanal que trae el mes (p. ej. los miércoles) más los festivos. Licencias o vacaciones se suman a mano desde el calendario del empleado. Los descansos que superen el cupo, las faltas y los permisos sin pago se descuentan.</p>
   <p class="hint">El auxilio se paga solo si el salario no supera ${c.auxTope} SMMLV. Cada modalidad aplica sus propias reglas: auxilio, prestaciones y descuentos se ajustan solos según el tipo de vinculación. Valídalo con tu contador o abogado laboral.</p>
@@ -1483,7 +1487,7 @@ function sheetEmp(id) {
       const o = {
         ...(e || {}), id: e ? e.id : (window.__nextEmpId || uid()), nombre: $("#eNom", b).value.trim(), apellido: $("#eApe", b).value.trim(), doc: $("#eDoc", b).value.trim(), phone: cleanPhone($("#ePhone", b).value), waUser: $("#eWaU", b).value.trim(), tg: $("#eTg", b).value.trim(),
         company: $("#eCo", b).value, cargo: $("#eCargo", b).value.trim(), ctype: $("#eType", b).value, salary: sal, hire, cStart: $("#eCS", b).value || hire, cEnd: $("#eCE", b).value || "",
-        restDow: [...b.querySelectorAll(".rdw:checked")].map(x => Number(x.value)), restAllow: num($("#eAllow", b).value), weekHrs: Number(String($("#eWk", b).value).replace(",", ".")) || 42, dayHrs: Math.min(9, Math.max(4, Number(String($("#eDayH", b).value).replace(",", ".")) || 7)), cuadre: $("#eCuadre", b).checked, aportes: $("#eAportes", b).checked, pensionado: $("#ePensionado", b).checked, noAux: $("#eNoAux", b).checked, vacTaken: Number(String($("#eVac", b).value).replace(",", ".")) || 0,
+        restDow: [...b.querySelectorAll(".rdw:checked")].map(x => Number(x.value)), restAllow: num($("#eAllow", b).value), weekHrs: Number(String($("#eWk", b).value).replace(",", ".")) || 42, dayHrs: Math.min(9, Math.max(4, Number(String($("#eDayH", b).value).replace(",", ".")) || 7)), dayHrs2026: Math.min(12, Math.max(1, Number(String($("#eDay26", b).value).replace(",", ".")) || 9)), cuadre: $("#eCuadre", b).checked, aportes: $("#eAportes", b).checked, pensionado: $("#ePensionado", b).checked, noAux: $("#eNoAux", b).checked, vacTaken: Number(String($("#eVac", b).value).replace(",", ".")) || 0,
         bank: $("#eBank", b).value.trim(), account: $("#eAcc", b).value.trim(), eps: $("#eEps", b).value.trim(), pension: $("#ePen", b).value.trim(), caja: $("#eCaja", b).value.trim(), fces: $("#eFces", b).value.trim(),
         email: $("#eMail", b).value.trim(), rh: $("#eRh", b).value.trim(), photo: photo, notes: $("#eNotes", b).value.trim()
       };

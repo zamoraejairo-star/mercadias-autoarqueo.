@@ -41,14 +41,17 @@
   const esLibre = (perfil, fecha) => ((perfil && perfil.restDow) || [0]).includes(parse(fecha).getDay()) || festivos(parse(fecha).getFullYear()).has(fecha);
   /* marcas: [{fecha, entrada, salida, sal_r1, lle_r1, sal_r2, lle_r2}] de un empleado. Devuelve { fecha: {tot, rn, hed, hen, hd, libre, festivo} } */
   function calcular(marcas, perfil, desde) {
-    const res = {}, wk = {}, lim = (perfil && +perfil.weekHrs) || 42, limDia = (perfil && +perfil.dayHrs) || 7;
+    const res = {}, wk = {}, limW = (perfil && +perfil.weekHrs) || 42, limD = (perfil && +perfil.dayHrs) || 7;
+    /* 2026 (decisión de directivas): jornada acordada de 9 h diarias (o la del perfil para 2026), sin tope semanal;
+       lo que pase de ahí es hora extra pagada como hora ordinaria */
+    const es26 = f => f <= "2026-12-31", limDia_ = f => es26(f) ? ((perfil && +perfil.dayHrs2026) || 9) : limD, lim_ = f => es26(f) ? 1e9 : limW;
     marcas.filter(m => m.entrada && m.salida && (!desde || m.fecha >= desde)).sort((a, b) => a.fecha < b.fecha ? -1 : 1)
       .forEach(m => { const mon = addDays(m.fecha, -((parse(m.fecha).getDay() + 6) % 7)); (wk[mon] = wk[mon] || []).push(m); });
     Object.values(wk).forEach(list => {
       let ord = 0;
       list.forEach(m => {
         const t = { in: m.entrada, out: m.salida, b: [[m.sal_r1, m.lle_r1], [m.sal_r2, m.lle_r2]].filter(x => x[0] && x[1]) };
-        const off = esLibre(perfil, m.fecha), r = { tot: 0, rn: 0, hed: 0, hen: 0, hd: 0 }; let dayOrd = 0;
+        const off = esLibre(perfil, m.fecha), r = { tot: 0, rn: 0, hed: 0, hen: 0, hd: 0 }; let dayOrd = 0; const limDia = limDia_(m.fecha), lim = lim_(m.fecha);
         pieces(t).forEach(p => {
           r.tot += p.d;
           if (off) { if (p.night) r.rn += p.d; else r.hd += p.d; return; }
