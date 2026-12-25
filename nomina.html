@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261224113841"></script>
-<script src="nomina-web.js?v=20261224113841"></script>
+<script src="recargos.js?v=20261225004556"></script>
+<script src="nomina-web.js?v=20261225004556"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1306,7 +1306,8 @@ const cuTxt = (e, ym, c) => `Actualizamos tus descuadres de caja de ${monthLabel
 MSG.day = (e, date, o, cuLine) => {
   const k = o.kind || "work", bits = [];
   if (k === "work") {
-    if (o.hed) bits.push(+o.hed + " h extra diurna"); if (o.hen) bits.push(+o.hen + " h extra nocturna"); if (o.rn) bits.push(+o.rn + " h con recargo nocturno");
+    if (date <= "2026-12-31") { const hx = (+o.hed || 0) + (+o.hen || 0) + (dayCtx(e, date).off ? (+o.hd || 0) + (+o.rn || 0) : 0); if (hx) bits.push(Math.round(hx * 100) / 100 + " h extra (tarifa ordinaria)"); }
+    else { if (o.hed) bits.push(+o.hed + " h extra diurna"); if (o.hen) bits.push(+o.hen + " h extra nocturna"); if (o.rn) bits.push(+o.rn + " h con recargo nocturno"); }
     if (o.hneg) bits.push(+o.hneg + " h de menos");
     const c = dayCtx(e, date); if (c.off) bits.push(c.fest ? "festivo trabajado" : c.comp ? "día de descanso trabajado, compensado el " + dayLong(c.comp) + " (sin recargo dominical)" : "día de descanso trabajado (con recargo dominical)");
   }
@@ -2059,7 +2060,7 @@ function sheetDayEdit(id, date, ret) {
         const tt = readT(), r = (calcWeek(e, date, { [date]: tt.in && tt.out ? tt : null })[date]) || { tot: 0, rn: 0, hed: 0, hen: 0, hd: 0 };
         const wk = calcWeek(e, date, { [date]: tt.in && tt.out ? tt : null }), wt = Object.values(wk).reduce((a, x) => a + x.tot, 0), wx = Object.values(wk).reduce((a, x) => a + x.hed + x.hen, 0);
         const a = dayAmts(e, { kind: "work", hed: r.hed, hen: r.hen, rn: r.rn, hd: r.hd }, date), tot = Math.round(a.aHed) + Math.round(a.aHen) + Math.round(a.aRn) + Math.round(a.aDom);
-        p.innerHTML = `<span>Trabajó <b>${r.tot} h</b>${r.rn ? " · " + r.rn + " h con recargo nocturno" : ""}${r.hed ? " · " + r.hed + " h extra diurna" : ""}${r.hen ? " · " + r.hen + " h extra nocturna" : ""}<small style="display:block;font-weight:400">Semana: ${+wt.toFixed(2)} h de 42 · extras de la semana ${+wx.toFixed(2)} h${wx > 12 ? " ⚠ pasa de 12 h extra" : ""}</small></span><b>+${money(tot)}</b>`;
+        p.innerHTML = `<span>Trabajó <b>${r.tot} h</b>${date <= "2026-12-31" ? ((hx => hx ? " · " + Math.round(hx * 100) / 100 + " h extra (tarifa ordinaria)" : "")((r.hed || 0) + (r.hen || 0) + (dayCtx(e, date).off ? (r.hd || 0) + (r.rn || 0) : 0))) : (r.rn ? " · " + r.rn + " h con recargo nocturno" : "") + (r.hed ? " · " + r.hed + " h extra diurna" : "") + (r.hen ? " · " + r.hen + " h extra nocturna" : "")}<small style="display:block;font-weight:400">Semana: ${+wt.toFixed(2)} h de 42 · extras de la semana ${+wx.toFixed(2)} h${wx > 12 ? " ⚠ pasa de 12 h extra" : ""}</small></span><b>+${money(tot)}</b>`;
         return;
       }
       const a = dayAmts(e, { kind: "work", ...v }, date), tot = Math.round(a.aHed) + Math.round(a.aHen) + Math.round(a.aRn) + Math.round(a.aDom);

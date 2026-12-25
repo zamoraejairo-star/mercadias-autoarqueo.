@@ -153,7 +153,9 @@ function porAprobar() {
 }
 function valorHoras(e, date, h) { const a = dayAmts(e, { kind: "work", hed: h.hed, hen: h.hen, rn: h.rn, hd: h.hd }, date); return a.aHed + a.aHen + a.aRn + a.aDom; }
 const hTxt = h => Recargos.fmtH(h) + " h";
-function lineasHoras(r) {
+const ext26 = r => (+r.hed || 0) + (+r.hen || 0) + (r.libre ? (+r.hd || 0) + (+r.rn || 0) : 0);
+function lineasHoras(r, date) {
+  if (date && date <= "2026-12-31") return ext26(r) > 0 ? "Horas extra (tarifa ordinaria, 2026): " + hTxt(ext26(r)) : "Jornada ordinaria";
   return [["rn", "Recargo nocturno (+35 %)"], ["hed", "Extra diurna (+25 %)"], ["hen", "Extra nocturna (+75 %)"], ["hd", "Dominical / festivo"]]
     .filter(([k]) => r[k] > 0).map(([k, l]) => l + ": " + hTxt(r[k])).join(" · ");
 }
@@ -163,7 +165,7 @@ function sheetAprobar() {
     <div class="row-list">${L.map(d => { const e = empById(d.empId), r = d._calc, t = r.marcas;
       return `<button class="lrow" data-act="web-dia" data-id="${esc(d.id)}" type="button" style="text-align:left;display:block;width:100%"><b>${esc(fullName(e))}</b> · ${esc(dayLong(d.date))}${r.libre ? (r.festivo ? " · festivo" : " · descanso") : ""}
         <div class="muted" style="font-size:13px">${esc(t.in)}–${esc(t.out)}${t.b.length ? " · recesos " + t.b.map(x => x[0] + "–" + x[1]).join(", ") : ""} · ${hTxt(r.tot)} trabajadas</div>
-        <div style="font-size:13px">${esc(lineasHoras(r))} · <b>${money(valorHoras(e, d.date, r))}</b>${d.fromMarks ? ' · <span style="color:var(--warn)">las marcas cambiaron después de aprobar</span>' : ""}${r.pendMarca ? ' · <span style="color:var(--warn)">marca pendiente de validar en Asistencias</span>' : ""}</div></button>`; }).join("")}</div>
+        <div style="font-size:13px">${esc(lineasHoras(r, d.date))} · <b>${money(valorHoras(e, d.date, r))}</b>${d.fromMarks ? ' · <span style="color:var(--warn)">las marcas cambiaron después de aprobar</span>' : ""}${r.pendMarca ? ' · <span style="color:var(--warn)">marca pendiente de validar en Asistencias</span>' : ""}</div></button>`; }).join("")}</div>
     ${L.length > 1 ? '<div class="btns"><button class="btn primary" data-act="web-aprobar-todo" type="button">Aprobar todas como están</button></div>' : ""}`
     : '<p class="hint">No hay horas extra ni recargos pendientes. 🎉</p>');
 }
@@ -182,7 +184,8 @@ function sheetWebDia(id) {
   const e = empById(d.empId), r = d._calc;
   const f = (k, l) => `<label class="fld"><span>${l}</span><input data-h="${k}" inputmode="decimal" value="${r[k] || 0}"></label>`;
   openSheet(fullName(e) + " · " + fmtD(d.date), `<p class="hint">${esc(r.marcas.in)}–${esc(r.marcas.out)} · ${hTxt(r.tot)} trabajadas${r.libre ? (r.festivo ? " · festivo" : " · día de descanso") : ""}. Horas en decimales (1,5 = 1 h 30 min).</p>
-    <div class="row2">${f("rn", "Recargo nocturno")}${f("hed", "Extra diurna")}</div><div class="row2">${f("hen", "Extra nocturna")}${f("hd", "Dominical / festivo")}</div>
+    ${d.date <= "2026-12-31" ? `<p class="hint">2026: no hay recargos ni extra nocturna; todo lo que pase de la jornada se paga como hora extra a tarifa ordinaria (${hTxt(ext26(r))}).</p>` : ""}
+    <div class="row2">${f("rn", "Recargo nocturno")}${f("hed", d.date <= "2026-12-31" ? "Horas extra" : "Extra diurna")}</div><div class="row2">${f("hen", "Extra nocturna")}${f("hd", "Dominical / festivo")}</div>
     <p class="hint" id="wdVal"></p>
     <div class="btns"><button class="btn primary" id="wdOk" type="button">Aprobar</button><button class="btn" id="wdNo" type="button">No aprobar</button></div>`, b => {
     const read = () => { const h = {}; b.querySelectorAll("[data-h]").forEach(i => h[i.dataset.h] = Math.max(0, Number(String(i.value).replace(",", ".")) || 0)); return h; };

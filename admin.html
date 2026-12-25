@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261224113841';
+  var V = '20261225004556';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261224113841"></script>
+<script src="recargos.js?v=20261225004556"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1492,12 +1492,16 @@ function recargosDe(empId, fecha) {
   const dia = ((NOMW.docs || {}).days || []).find(x => x.id === empId + '_' + fecha);
   r.estado = dia && dia.fromMarks ? (['rn', 'hed', 'hen', 'hd'].every(k => Math.abs((+(dia.calc || {})[k] || 0) - (+r[k] || 0)) < 0.01) ? (dia.aprobado ? 'aprobado' : 'no_aprobado') : 'cambio') : 'pendiente';
   r.apr = dia && dia.fromMarks ? dia : null;
+  r.x26 = fecha <= '2026-12-31';
   return r;
 }
+const extra26 = r => (r.hed || 0) + (r.hen || 0) + (r.libre ? (r.hd || 0) + (r.rn || 0) : 0);
 function recargosHTML(r) {
   if (!r) return '<span class="muted">—</span>';
   if (r.sinPerfil) return '<span class="muted" title="Créale el perfil en la pestaña Nómina">sin perfil de nómina</span>';
-  const parts = [['rn', 'Rec. nocturno'], ['hed', 'Extra diurna'], ['hen', 'Extra nocturna'], ['hd', r.festivo ? 'Festivo' : 'Dominical']].filter(([k]) => r[k] > 0).map(([k, l]) => `${l} <b>${Recargos.fmtH(r[k])}</b>`);
+  // 2026: no hay extra diurna/nocturna ni recargos; todo lo que pasa de la jornada (9 h o la del perfil) es hora extra a tarifa ordinaria
+  const parts = r.x26 ? (h => h > 0 ? [`Horas extra <b>${Recargos.fmtH(h)}</b> <span class="muted" style="font-size:12px">(tarifa ordinaria)</span>`] : [])(extra26(r))
+    : [['rn', 'Rec. nocturno'], ['hed', 'Extra diurna'], ['hen', 'Extra nocturna'], ['hd', r.festivo ? 'Festivo' : 'Dominical']].filter(([k]) => r[k] > 0).map(([k, l]) => `${l} <b>${Recargos.fmtH(r[k])}</b>`);
   if (!parts.length) return '<span class="muted">Jornada ordinaria</span>';
   const est = { aprobado: '<span class="badge ok">aprobado</span>', no_aprobado: '<span class="badge">no aprobado</span>', cambio: '<span class="badge pendiente">cambió: revisar</span>', pendiente: '<span class="badge pendiente">por aprobar</span>' }[r.estado];
   return parts.join('<br>') + '<br>' + est;
@@ -1530,7 +1534,7 @@ function pintarAsis() {
   const extrasDe = r => { const x = recargosDe(r.empleado_id, r.fecha); return x && !x.sinPerfil ? x : null; };
   const rows = asisRows.filter(r => (!FA.emp || r.empleado_id === FA.emp) && (!FA.empresa || r.empresa_id === FA.empresa || r.empresa === empNom)
     && (!FA.estado || (FA.estado === 'pend' && r.pendientes && Object.keys(r.pendientes).length) || (FA.estado === 'sinsal' && !r.salida)
-      || (FA.estado === 'auto' && r.salida_auto) || (FA.estado === 'extras' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0)(extrasDe(r))) || (FA.estado === 'porapr' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0 && x.estado !== 'aprobado' && x.estado !== 'no_aprobado')(extrasDe(r)))))
+      || (FA.estado === 'auto' && r.salida_auto) || (FA.estado === 'extras' && (x => x && (x.x26 ? extra26(x) : x.rn + x.hed + x.hen + x.hd) > 0)(extrasDe(r))) || (FA.estado === 'porapr' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0 && x.estado !== 'aprobado' && x.estado !== 'no_aprobado')(extrasDe(r)))))
     .sort(FA.orden === 'antiguo' ? (a, b) => (a.fecha + (a.entrada || '')).localeCompare(b.fecha + (b.entrada || '')) : FA.orden === 'empleado' ? (a, b) => (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha)
       : FA.orden === 'horas' ? (a, b) => minTrab(b) - minTrab(a) : (a, b) => (b.fecha + (b.entrada || '')).localeCompare(a.fecha + (a.entrada || '')));
   const vistaA = FA.vista || 'todo';
@@ -1538,7 +1542,7 @@ function pintarAsis() {
   const desc = (!FA.estado || FA.estado === 'descanso' || FA.estado === 'descpend') ? diasSinMarca(asisRows, fd, fhasta).filter(x => (!FA.emp || x.empleado_id === FA.emp) && (!FA.empresa || !x.empresas || x.empresas.includes(FA.empresa)) && (FA.estado !== 'descpend' || !x.doc)) : [];
   const filasDesc = desc;
   const verRegistros = FA.estado !== 'descanso' && FA.estado !== 'descpend';
-  const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); });
+  const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) { if (x.x26) t.hed += extra26(x); else ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); } });
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
   $('asisContenido').innerHTML = (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${[...(verRegistros ? rows : []), ...filasDesc.map(x => ({ ...x, _desc: true }))].sort((a, b) => FA.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : FA.orden === 'empleado' ? (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha) : FA.orden === 'horas' ? (b._desc ? -1 : 0) : b.fecha.localeCompare(a.fecha) || (a._desc ? 1 : -1)).map(r => r._desc
@@ -1548,8 +1552,8 @@ function pintarAsis() {
       ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${k === 'salida' && r.salida_auto ? '<div style="font-size:11px;color:var(--ambar)">completada por el sistema</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" data-man="${/manual/.test(r.pendientes[k]) ? 1 : ''}" title="${/manual/.test(r.pendientes[k]) ? 'Rechazar la hora manual: queda la hora en que la envió' : 'Anular'}">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
       <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
       <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
-      <p class="muted" style="margin-top:8px">Recargos y horas extra calculados con las marcas (jornada ordinaria de 7 h al día —o la del perfil— y la semanal del perfil; noche de 7 p. m. a 6 a. m.). Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>`)
-    + `${vistaA !== 'registros' && Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Extra diurna</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
+      <p class="muted" style="margin-top:8px">En 2026 la jornada es de 9 h al día (o la del perfil para 2026) y lo que pase de ahí es hora extra a tarifa ordinaria, sin recargos nocturnos ni dominicales. Desde 2027: jornada del perfil, noche de 7 p. m. a 6 a. m. y recargos de ley. Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>`)
+    + `${vistaA !== 'registros' && Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Horas extra (diurna)</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
   $('asisContenido').querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
   $('asisContenido').querySelectorAll('[data-desc-ok]').forEach(b => b.onclick = async () => {
     const [emp, f] = b.dataset.descOk.split('|'); b.disabled = true;
