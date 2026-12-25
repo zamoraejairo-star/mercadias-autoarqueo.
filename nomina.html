@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261225004556"></script>
-<script src="nomina-web.js?v=20261225004556"></script>
+<script src="recargos.js?v=20261225010314"></script>
+<script src="nomina-web.js?v=20261225010314"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1221,7 +1221,9 @@ async function saveBlob(name, blob) {
 }
 
 /* ---------- hojas ---------- */
+let TASK_OPEN = null; // lista de alertas abierta, para volver a ella tras atender una
 function openSheet(title, html, mount) {
+  TASK_OPEN = null;
   const root = $("#sheet");
   root.innerHTML = `<div class="scrim" data-close></div><div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="phead"><h2>${esc(title)}</h2><button class="x" type="button" data-close aria-label="Cerrar">×</button></div><div class="pbody">${html}</div></div>`;
   root.hidden = false; document.body.classList.add("lock");
@@ -2572,12 +2574,13 @@ function sheetTasks(which) {
     const secs = [...(which === "all" ? [d.asist, d.cu, d.pv, d.vt, d.vh].filter(Boolean).map(g => ({ label: g.title, tone: g.tone, items: g.items })) : []), ...d.cats];
     const rowH = i => `<div class="trow"><button class="lrow" ${i.attrs}><span>${i.t}<small>${i.s}</small></span>${i.chip || ""}</button>${i.quick || ""}<button class="btn sm ghost" data-act="alert-menu" data-key="${esc(i.key)}" aria-label="Opciones de la alerta">⋯</button></div>`;
     openSheet(which === "all" ? "Todas las tareas" : "Novedades por atender", secs.length ? secs.map(c => `<h3 class="sub">${c.label} · ${c.items.length}</h3><div class="row-list">${c.items.slice(0, 80).map(rowH).join("")}</div>`).join("") : '<p class="hint">Todo al día.</p>');
-    return;
+    TASK_OPEN = which; return;
   }
   const g = which === "asist" ? d.asist : which === "cuadre" ? d.cu : which === "prov" ? d.pv : which === "ventas" ? d.vt : which === "vhist" ? d.vh : d.cats.find(c => c.key === which);
-  if (!g) { closeSheet(); return; }
+  if (!g) { closeSheet(); toast("Listo: no quedan alertas de este tipo"); return; }
   const menu = i => `<button class="btn sm ghost" data-act="alert-menu" data-key="${esc(i.key)}" aria-label="Opciones de la alerta">⋯</button>`;
   openSheet(g.title || g.label, `<div class="row-list">${g.items.map(i => `<div class="trow"><button class="lrow" ${i.attrs}><span>${i.t}<small>${i.s}</small></span>${i.chip || ""}</button>${i.quick || ""}${menu(i)}</div>`).join("")}</div>${g.more ? `<p class="hint" style="margin:8px 0 0">${g.more}</p>` : ""}`);
+  TASK_OPEN = which;
 }
 function cuCard() {
   const ym = ymNow(), es = S.employees.filter(e => hasCu(e) && !e.retiredOn && activeIn(e, ym)), tot = sum(es, e => cuadreSum(e, ym).amt), n = es.filter(e => cuadreSum(e, ym).amt > 0).length;
@@ -2606,6 +2609,7 @@ function tasksHtml() {
 }
 function sheetAlert(key) {
   const i = TASKIDX[key]; if (!i) return;
+  sheetAlert.back = TASK_OPEN;
   openSheet("Alerta", `<p class="hint"><b>${i.t}</b><br>${i.s}</p>
     <div class="btns"><button class="btn ok" data-act="alert-set" data-key="${esc(key)}" data-st="done">Marcar como atendida</button><button class="btn" data-act="alert-set" data-key="${esc(key)}" data-st="ignored">Descartar</button><button class="btn" ${i.attrs}>Ir a resolverla</button></div>
     <p class="hint" style="margin-top:12px">Atendida o descartada la oculta del tablero. Si el valor de la alerta cambia, vuelve a aparecer. Puedes restaurarla desde "Atendidas y descartadas".</p>`);
@@ -3026,7 +3030,9 @@ document.addEventListener("click", ev => {
     case "rep-pdf": repPdf(sheetReport.cur); break;
     case "rep-msg": { const m = sheetReport.cur; offerWA(m.e.id, repText(m), "Reporte de asistencia " + monthLabel(m.ym), true); break; }
     case "alert-menu": sheetAlert(el.dataset.key); break;
-    case "alert-set": { const it = TASKIDX[el.dataset.key]; if (it) { persist("alerts", { id: it.key, status: el.dataset.st, fp: it.fp, at: new Date().toISOString(), title: plainTxt(it.t) }); } closeSheet(); toast(el.dataset.st === "done" ? "Marcada como atendida" : "Alerta descartada"); break; }
+    case "alert-set": { const it = TASKIDX[el.dataset.key]; if (it) { persist("alerts", { id: it.key, status: el.dataset.st, fp: it.fp, at: new Date().toISOString(), title: plainTxt(it.t) }); } toast(el.dataset.st === "done" ? "Marcada como atendida" : "Alerta descartada");
+      // Vuelve a la misma lista de alertas para seguir con la siguiente
+      if (sheetAlert.back) { const w = sheetAlert.back; sheetAlert.back = null; setTimeout(() => sheetTasks(w), 0); } else closeSheet(); break; }
     case "alert-restore": remove("alerts", el.dataset.key); toast("Alerta restaurada"); break;
     case "cuadre": sheetCuadre(el.dataset.ym || ymNow(), el.dataset.id); break;
     case "view": setView(v); toast("Vista cambiada"); break;
