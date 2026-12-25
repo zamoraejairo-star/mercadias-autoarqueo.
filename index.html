@@ -23,6 +23,12 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 .btn.grande{font-size:19px;padding:20px;border-radius:18px;box-shadow:0 6px 18px #14532d33}
 .link{background:none;border:0;color:var(--gris);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
 .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tourHole{position:fixed;z-index:60;border-radius:14px;box-shadow:0 0 0 9999px rgba(10,30,20,.62);transition:all .25s ease;pointer-events:none}
+.tourBlock{position:fixed;inset:0;z-index:59}
+.tourCard{position:fixed;z-index:61;left:12px;right:12px;max-width:440px;margin:0 auto;background:#fff;border-radius:16px;padding:16px;box-shadow:0 12px 32px #0004;transition:top .25s ease}
+.tourCard h3{margin:0 0 6px;font-size:17px}.tourCard p{margin:0;line-height:1.45;font-size:15px}
+.tourCard .tNav{display:flex;align-items:center;gap:8px;margin-top:14px}.tourCard .tNav .btn{width:auto;padding:10px 16px}
+.tourDots{flex:1;font-size:13px;color:var(--gris)}
 .error{color:var(--rojo);font-size:14px;margin-top:10px;min-height:18px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--borde);background:#fff;border-radius:999px;padding:11px 15px;font:inherit;font-size:15px;cursor:pointer;color:var(--texto)}
@@ -115,7 +121,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
   <section id="vInicio" class="hidden">
     <div class="top">
       <div><div class="muted">Hola,</div><h1 id="nombre"></h1></div>
-      <button class="link" id="bSalir">Salir</button>
+      <div style="display:flex;gap:14px;align-items:center"><button class="link" id="bTour" title="Ver el recorrido por la aplicación">🧭 Tour</button><button class="link" id="bSalir">Salir</button></div>
     </div>
     <div id="pMov">
     <div id="movDir" class="hidden"></div>
@@ -307,7 +313,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261225094526';
+  var V = '20261225182316';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -455,6 +461,7 @@ async function iniciar() {
     vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
+    try { if (!sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 900); } } catch (e) { }
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
@@ -1484,6 +1491,68 @@ async function cargarEstrellas() {
       ${falta.length ? `<p class="muted" style="font-size:13px;margin-top:8px">Para tu próxima estrella: ${esc(falta[0].txt.toLowerCase())}.</p>` : ''}</div>`;
   $('estBtn').onclick = () => { const d = $('estDet'); d.classList.toggle('hidden'); $('estBtn').textContent = d.classList.contains('hidden') ? 'Más información' : 'Ocultar'; };
 }
+
+// ---- Tour por la aplicación: se ofrece cada vez que alguien entra; se puede omitir y repetir con el botón "Tour" ----
+const TOUR = [
+  { t: '👋 Bienvenido al aplicativo', d: 'Te mostramos en un minuto dónde está cada cosa. Puedes omitir el recorrido cuando quieras y verlo de nuevo con el botón "🧭 Tour", arriba a la derecha.' },
+  { sel: '#estrellasBox', t: '⭐ Tus estrellas', d: 'Se ganan usando bien la app: asistencia a tiempo (o "Hoy descanso"), movimientos reportados y arqueos hechos por ti y cuadrados. Más estrellas = más tolerancia en descuadres y más beneficios. Toca "Más información" para ver cómo subir.' },
+  { sel: '#nav', t: '📱 Menú de módulos', d: 'Abajo cambias entre Movimientos, Asistencia, Autoarqueo y Desprendible.' },
+  { p: 'pMov', sel: '#bRegistrar', t: '⇄ Registrar movimientos', d: 'Cada pago, gasto, recogida o entrega de dinero se registra aquí, en el momento en que pasa.' },
+  { p: 'pMov', sel: '#cardConfirmar', t: '✅ Confirmar entregas', d: 'Cuando alguien te entrega dinero aparece aquí. Confírmalo apenas lo recibas.' },
+  { p: 'pMov', sel: '#bSolicitar', t: '📅 Días anteriores', d: 'Si olvidaste reportar algo de otro día, solicita aquí que te habiliten ese día.' },
+  { p: 'pAsis', sel: '#asisPropio', t: '🕘 Asistencia', d: 'Marca entrada, salidas y regresos de descanso y salida, a la hora real. Si no trabajas, toca "Hoy descanso": también cuenta para tus estrellas.' },
+  { p: 'pAsis', sel: '#asisDir', t: '🕘 Asistencia del equipo', d: 'Como directivo, aquí ves la asistencia de tu equipo.' },
+  { p: 'pArq', sel: '#arqLista', t: '🧮 Autoarqueo', d: 'Al cerrar tu caja, y antes de marcar salida, haz aquí el arqueo: base, venta del POS y efectivo contado. Si la base del día está mal, sugiere la corrección.' },
+  { p: 'pDesp', sel: '#despAdel', t: '💵 Adelantos', d: 'Ves cuánto tienes disponible y puedes pedir un adelanto del mes. El administrador lo autoriza y te avisa cuando lo entrega.' },
+  { p: 'pDesp', sel: '#despLista', t: '🧾 Desprendibles', d: 'Aquí quedan tus desprendibles de pago, con el detalle de lo devengado y lo descontado.' },
+  { sel: '#bTour', t: '🧭 Ver el tour otra vez', d: '¡Listo! Si quieres repasar, toca "Tour" cuando quieras.' }
+];
+let TOUR_I = -1, TOUR_STEPS = [], TOUR_PANEL0 = null;
+const visible = el => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== 'hidden';
+function irPanelTour(p) { if (!p || p === panel) return false; const b = document.querySelector(`#nav button[data-p="${p}"]`); if (!b || b.classList.contains('hidden')) return null; b.click(); return true; }
+function iniciarTour(auto) {
+  if (!$('vInicio') || $('vInicio').classList.contains('hidden')) return;
+  TOUR_PANEL0 = panel;
+  // Solo los pasos de módulos que la persona puede ver
+  TOUR_STEPS = TOUR.filter(x => !x.p || mod(PANEL_MOD[x.p]) !== 'no');
+  if (!document.getElementById('tourCard')) document.body.insertAdjacentHTML('beforeend', '<div class="tourBlock" id="tourBlock"></div><div class="tourHole" id="tourHole"></div><div class="tourCard" id="tourCard"></div>');
+  TOUR_I = -1; pasoTour(1);
+}
+async function pasoTour(dir) {
+  let i = TOUR_I + dir;
+  while (i >= 0 && i < TOUR_STEPS.length) {
+    const s = TOUR_STEPS[i];
+    if (s.p) { const c = irPanelTour(s.p); if (c === null) { i += dir; continue; } if (c) await new Promise(r => setTimeout(r, 450)); }
+    if (!s.sel || visible(document.querySelector(s.sel))) break;
+    i += dir;
+  }
+  if (i < 0) i = 0;
+  if (i >= TOUR_STEPS.length) { cerrarTour(); return; }
+  TOUR_I = i; pintarTour();
+}
+function pintarTour() {
+  const s = TOUR_STEPS[TOUR_I], el = s.sel ? document.querySelector(s.sel) : null, hole = $('tourHole'), card = $('tourCard');
+  const ult = TOUR_I === TOUR_STEPS.length - 1;
+  card.innerHTML = `<h3>${s.t}</h3><p>${s.d}</p><div class="tNav"><span class="tourDots"></span>
+    ${ult ? '' : '<button class="link" id="tOmitir">Omitir</button>'}${TOUR_I ? '<button class="btn sec peq" id="tAnt">Anterior</button>' : ''}<button class="btn peq" id="tSig">${ult ? 'Terminar' : 'Siguiente'}</button></div>`;
+  $('tSig').onclick = () => pasoTour(1); if ($('tAnt')) $('tAnt').onclick = () => pasoTour(-1); if ($('tOmitir')) $('tOmitir').onclick = cerrarTour;
+  const ubicar = () => {
+    const H = window.innerHeight, ch = card.offsetHeight;
+    if (!el) { hole.style.cssText = 'top:50%;left:50%;width:0;height:0'; card.style.top = Math.max(12, (H - ch) / 2) + 'px'; return; }
+    const r = el.getBoundingClientRect(), pad = 6, top = Math.max(4, r.top - pad), h = Math.min(r.height + pad * 2, H * 0.55);
+    hole.style.cssText = `top:${top}px;left:${Math.max(4, r.left - pad)}px;width:${Math.min(window.innerWidth - 8, r.width + pad * 2)}px;height:${h}px`;
+    const abajo = top + h + 12, arriba = top - ch - 12;
+    card.style.top = (abajo + ch < H - 8 ? abajo : arriba > 8 ? arriba : Math.max(8, H - ch - 8)) + 'px';
+  };
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(ubicar, 380); }
+  ubicar();
+}
+function cerrarTour() {
+  ['tourBlock', 'tourHole', 'tourCard'].forEach(x => { const n = document.getElementById(x); if (n) n.remove(); });
+  TOUR_I = -1; if (TOUR_PANEL0) irPanelTour(TOUR_PANEL0); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+$('bTour').onclick = () => iniciarTour(false);
+window.addEventListener('resize', () => { if (TOUR_I >= 0) pintarTour(); });
 </script>
 </body>
 </html>
