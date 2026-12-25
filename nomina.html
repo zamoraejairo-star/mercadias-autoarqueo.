@@ -548,8 +548,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261225010314"></script>
-<script src="nomina-web.js?v=20261225010314"></script>
+<script src="recargos.js?v=20261225094526"></script>
+<script src="nomina-web.js?v=20261225094526"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -837,11 +837,18 @@ function monthCalc(e, ym, endOverride) {
     if (!e.pensionado) lines.push({ g: "ded", label: "Pensión " + c.pPension + "%", detail: dt, amt: Math.round(bs * c.pPension / 100) });
   }
   const cu = hasCu(e) ? cuadreSum(e, ym) : { amt: 0, days: 0 };
-  if (cu.amt > 0) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con descuadre (suma de valores absolutos)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : ""), amt: cu.amt });
+  // Los descuadres del mes en curso se descuentan el último día del mes (o al retiro), no antes
+  const cuPend = cu.amt > 0 && cuDiferido(e, ym, endOverride) ? cu.amt : 0;
+  if (cu.amt > 0 && !cuPend) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con descuadre (suma de valores absolutos)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : ""), amt: cu.amt });
   adj.filter(a => a.type === "descuento").forEach(a => lines.push({ g: "ded", label: a.note || "Descuento autorizado", detail: "", amt: a.amount, adjId: a.id }));
   const advs = advOf(e, p => p.concept === "salario" && p.period === ym);
   advs.slice().sort((x, y) => (x.date || "").localeCompare(y.date || "") || (x.at || "").localeCompare(y.at || "")).forEach(p => lines.push({ g: "ded", label: "Adelanto de salario", detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id, date: p.date }));
-  return finish(lines, { days });
+  return finish(lines, { days, cuPend });
+}
+function cuDiferido(e, ym, endOverride) {
+  const fin = monthBounds(ym).end;
+  if (e.retiredOn && e.retiredOn <= fin) return false;
+  return ym === ymNow() && mind(endOverride || today(), today()) < fin;
 }
 function finish(lines, extra) {
   const dev = sum(lines.filter(l => l.g === "dev"), "amt"), ded = sum(lines.filter(l => l.g === "ded"), "amt");
@@ -1629,7 +1636,7 @@ function sheetAdv(id, concept) {
   openSheet("Registrar adelanto", `<form id="f">
     <p class="hint"><b>${esc(fullName(e))}</b> · el adelanto se descuenta en la liquidación del concepto elegido.</p>
     <label class="fld"><span>Concepto</span><select id="aCon">${optList(CONCEPTS.filter(c => c[0] === "salario" || c[0] === "otro" || (hasPrest(e) && (hasCesPri(e) || c[0] === "vacaciones"))), concept || "salario")}</select></label>
-    <div class="payrow" id="aInfo" style="margin:0 0 8px"></div>
+    <div id="aInfo" style="margin:0 0 8px"></div>
     <button type="button" class="link" id="aAll" style="margin:0 0 10px">Usar todo lo disponible</button>
     <div class="row2"><label class="fld"><span>Valor</span><div class="pfx"><i>$</i><input id="aAmt" inputmode="numeric" required></div></label>
     <label class="fld"><span>Fecha</span><input type="date" id="aDate" value="${t}"></label></div>
@@ -1640,16 +1647,24 @@ function sheetAdv(id, concept) {
     <div class="btns"><button class="btn primary" type="submit">Registrar adelanto</button></div></form>`, b => {
     digitsOnly($("#aAmt", b));
     const info = () => {
-      const con = $("#aCon", b).value, d = $("#aDate", b).value || t;
+      const con = $("#aCon", b).value, d = mind($("#aDate", b).value || t, t);
+      const li = (k, v, cls) => `<div class="payrow"><span>${k}</span><b class="${cls || ""}">${v}</b></div>`;
       let html = "";
       if (con === "salario") {
-        const ym = d.slice(0, 7), m = monthCalc(e, ym, d);
-        html = `Devengado a la fecha <b>${money(m.dev)}</b> · Disponible estimado <b>${money(Math.max(0, m.neto))}</b>`;
-        info.avail = Math.max(0, m.neto);
-      } else if (con === "otro") { html = "Sin límite calculado"; info.avail = Infinity; }
+        const ym = d.slice(0, 7), m = monthCalc(e, ym, d), L = m.lines.filter(l => l.g === "ded");
+        const ad = sum(L.filter(l => /^Adelanto/.test(l.label)), "amt"), de = m.ded - ad, paid = monthRow(e, ym).paid;
+        info.avail = Math.max(0, m.dev - de - ad - paid);
+        html = li("Salario devengado a la fecha (" + m.days + " días)", money(m.dev)) + (de ? li("Descuentos (salud, pensión, otros)", "−" + money(de)) : "") + (ad ? li("Adelantos de salario ya dados", "−" + money(ad)) : "") + (paid ? li("Pagos de nómina del mes", "−" + money(paid)) : "")
+          + (m.cuPend ? li("Descuadres del mes (se descuentan el " + fmtD(monthBounds(ym).end) + ")", money(m.cuPend), "muted") : "");
+      } else if (con === "otro") { html = '<span class="hint">"Otro" no corresponde a un concepto devengado: no tiene tope calculado.</span>'; info.avail = Infinity; }
       else {
-        html = "Se registra como adelanto de liquidación: no se descuenta del salario y queda en el desprendible del mes como evidencia"; info.avail = Infinity;
+        const LBL = { cesantias: "Cesantías", intereses: "Intereses a las cesantías", prima: "Prima de servicios", vacaciones: "Vacaciones" }[con];
+        const P = liqPend(e, d); let dev = 0, ad = 0;
+        P.forEach(q => q.lines.forEach(l => { if (l.g === "dev" && l.label === LBL) dev += l.amt; if (l.g === "ded" && l.payId && (S.pays.find(p => p.id === l.payId) || {}).concept === con) ad += l.amt; }));
+        info.avail = Math.max(0, dev - ad);
+        html = li(LBL + " causado a la fecha", money(dev)) + (ad ? li("Adelantos de " + LBL.toLowerCase() + " ya dados", "−" + money(ad)) : "");
       }
+      if (isFinite(info.avail)) html += `<div class="payrow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span><b>Disponible para adelantar</b></span><b>${money(info.avail)}</b></div>`;
       $("#aInfo", b).innerHTML = html;
     };
     $("#aAll", b).onclick = () => { if (isFinite(info.avail)) $("#aAmt", b).value = String(Math.round(info.avail)); };
@@ -1658,8 +1673,8 @@ function sheetAdv(id, concept) {
       ev.preventDefault();
       const amt = num($("#aAmt", b).value); if (!amt) { $("#aErr", b).textContent = "Escribe el valor del adelanto."; return; }
       const d = $("#aDate", b).value || t, con = $("#aCon", b).value;
-      const exceeds = amt > info.avail && !$("#f", b).dataset.ok;
-      if (exceeds) { $("#aErr", b).textContent = "Supera lo disponible estimado (" + money(info.avail) + "). Pulsa de nuevo para registrarlo igual."; $("#f", b).dataset.ok = "1"; return; }
+      info();
+      if (amt > info.avail) { $("#aErr", b).textContent = "No se puede adelantar más de lo devengado: el disponible es " + money(info.avail) + "."; return; }
       const p = { id: uid(), empId: id, kind: "adelanto", concept: con, period: d.slice(0, 7), date: d, amount: amt, method: $("#aMet", b).value, note: $("#aNote", b).value.trim(), ...srcPart(b, "aSrc", e) };
       persist("pays", p); toast("Adelanto registrado"); offerWA(id, MSG.adv(e, p), "Adelanto registrado");
     };
@@ -1688,6 +1703,7 @@ function sheetLiq(id, ym) {
     ${live && ym > ymNow() ? '<p class="hint">Mes futuro: aún no hay salario causado.</p>' : ""}
     ${live && live.days === 0 && ym <= ymNow() ? '<p class="hint">El empleado no tiene días laborados en este mes.</p>' : ""}
     ${liqBody(lines)}
+    ${live && live.cuPend ? `<p class="hint">Descuadres acumulados del mes: <b>${money(live.cuPend)}</b>. Se descuentan el último día del mes (${fmtD(monthBounds(ym).end)}); mientras tanto no restan.</p>` : ""}
     ${hasCu(e) && !liq ? `<button class="link" data-act="cuadre" data-id="${id}" data-ym="${ym}">Editar acumulado de descuadres del mes (${money(cuadreSum(e, ym).amt)})</button>` : ""}
     ${!liq && ym === ymNow() && neto < 0 ? `<p class="hint">Mes en curso: los adelantos superan lo causado a hoy (${money(neto)}). Es normal: el saldo se va amortizando día a día y la nómina <b>queda abierta</b>. Saldo proyectado al último día del mes: <b>${sgnMoney(monthProj(e, ym))}</b>.</p>` : ""}
     ${neto < 0 && !(!liq && ym === ymNow() && monthProj(e, ym) >= 0) ? `<p class="hint" style="color:var(--bad)">Este mes cierra en negativo (${money(neto)}). No se descuenta del mes siguiente: ${liq ? "queda" : "quedará al cerrar"} como <b>saldo a deber</b> en la ficha del empleado.</p>` : ""}
@@ -1710,9 +1726,9 @@ function sheetLiq(id, ym) {
 }
 /* neto proyectado al último día del mes (mes en curso): los adelantos pueden superar lo causado hoy y se van amortizando día a día */
 function monthProj(e, ym) {
-  const m = monthCalc(e, ym); if (ym !== ymNow() || m.days >= 30) return m.neto;
+  const m = monthCalc(e, ym); if (ym !== ymNow() || m.days >= 30) return m.neto - (m.cuPend || 0);
   const c = cfg(), dayNet = (e.salary + (hasAux(e) ? c.aux : 0) - (hasDed(e) ? dedBase(e, e.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30;
-  return Math.round(m.neto + (30 - m.days) * dayNet);
+  return Math.round(m.neto - (m.cuPend || 0) + (30 - m.days) * dayNet);
 }
 function closeLiq(e, ym) {
   const m = monthCalc(e, ym), id = uid();

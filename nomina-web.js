@@ -55,9 +55,8 @@ function nomPost() {
   // Si registras a mano los descuadres de un mes en la nómina, ese valor manda.
   S.cuadres = (S.cuadres || []).filter(c => !c._virt);
   const cuW = {};
-  // Beneficio desde 3 estrellas: los descuadres de la quincena en curso se descuentan al cerrarla, no antes
-  const hoyQ = today(), qAct = f => f.slice(0, 7) === hoyQ.slice(0, 7) && ((+f.slice(8, 10) <= 15) === (+hoyQ.slice(8, 10) <= 15));
-  (WEB.descuadres || []).filter(d => !((WEB.estrellas || {})[d.empleado_id] >= 3 && qAct(d.fecha))).forEach(d => { const k = d.empleado_id + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: d.empleado_id, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
+  // Todos los descuadres se suman al mes; los del mes en curso se descuentan el último día del mes (ver cuDiferido en la nómina)
+  (WEB.descuadres || []).forEach(d => { const k = d.empleado_id + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: d.empleado_id, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
     if (+d.fecha.slice(8, 10) <= 15) x.q1 += +d.valor; else x.q2 += +d.valor; x.n++; });
   Object.entries(cuW).forEach(([k, x]) => { if (S.cuadres.some(c => c.id === k)) return;
     S.cuadres.push({ id: k, empId: x.empId, ym: x.ym, amount: x.q1 + x.q2, q1: x.q1, q2: x.q2, n: x.n, at: new Date().toISOString(), _virt: true, _web: true }); });
