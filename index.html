@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226123954';
+  var V = '20261226175939';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -394,6 +394,7 @@ const ERRORES = {
   YA_HECHO: 'Esta caja ya fue arqueada hoy.',
   EVENTO_INVALIDO: 'Ese registro no corresponde ahora. Actualiza la pantalla.',
   HORA_FUTURA: 'La hora no puede ser posterior a la actual.',
+  BASE_NO_EDITABLE: 'La base de inicio viene del conteo del día anterior y no se puede cambiar (solo el 1 de diciembre).',
   FALTA_CAJA_BASE: 'Antes de reportar movimientos confirma tu caja y la base de hoy (en Asistencia).',
   ARQUEO_ANTES_DE_SALIDA: 'Antes de marcar la salida haz el arqueo de tu caja en Autoarqueo. Al guardar el arqueo tu salida queda marcada.',
   FUERA_DE_JORNADA: 'Solo puedes reportar movimientos dentro de tu jornada: después de marcar entrada, y no durante el receso ni después de la salida.',
@@ -1413,7 +1414,7 @@ function abrirDetalleArq(r) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<div class="aviso" style="margin-top:14px">El administrador te autorizó a corregir este arqueo hasta las ${hora(r.edicion_hasta)}.</div><button class="btn" style="margin-top:10px" id="bCorregirArq">Corregir arqueo</button>`);
     $('bCorregirArq').onclick = () => corregirArqueo(r);
   }
-  if (puede('arq') && !r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(31)) {
+  if (puede('arq') && !r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(31) && r.fecha <= '2026-12-01') {
     $('diaResumen').insertAdjacentHTML('beforeend', `<button type="button" class="btn sec" style="margin-top:12px" id="bBaseMal">✏️ ${Number(r.base_inicial) === 0 ? 'La base está en $0: sugerir base' : 'La base inicial está mal: corregirla'}</button>
       <div id="dBaseCorr" class="hidden" style="margin-top:6px">${formBaseHTML('dBaseNueva', 'dBaseMot')}<div class="error" id="dBaseErr"></div><button class="btn" style="margin-top:10px" id="dBaseEnviar">Enviar corrección</button></div>`);
     enlazarMoneda($('diaResumen'));
@@ -1526,7 +1527,8 @@ async function abrirArqueo(c) {
       ${d.sin_base ? `<label for="arqBase">Base inicial sugerida</label><input id="arqBase" class="valor" inputmode="numeric" placeholder="$ 0">
         <div class="aviso">Esta caja no tiene arqueos anteriores. La base que escribas quedará pendiente de validación del administrador.</div>`
         : `<div class="resumen" style="margin-top:12px"><div><span>Base inicial ${d.base_provisional ? '(provisional, la confirma el administrador)' : '(último conteo)'}</span><b>${COP(d.base_inicial)}</b></div></div>
-        <button type="button" class="link" id="arqBaseToggle" style="background:none;border:0;padding:6px 0;cursor:pointer;color:var(--verde);font-weight:600">✏️ ${Number(d.base_inicial) === 0 ? 'La base está en $0: sugerir base' : '¿La base está mal? Corregirla'}</button>
+ ${d.fecha > '2026-12-01' ? '<div class="muted" style="font-size:13px;margin-top:4px">La base viene del conteo del día anterior y no se puede cambiar. Si no coincide con lo que hay, avísale al administrador.</div>' : ''}
+        <button type="button" class="link ${d.fecha > '2026-12-01' ? 'hidden' : ''}" id="arqBaseToggle" style="background:none;border:0;padding:6px 0;cursor:pointer;color:var(--verde);font-weight:600">✏️ ${Number(d.base_inicial) === 0 ? 'La base está en $0: sugerir base' : '¿La base está mal? Corregirla'}</button>
         <div id="arqBaseCorr" class="hidden">${formBaseHTML('arqBaseNueva', 'arqBaseMot')}</div>`}
       <label>Fotos del sistema POS</label>
       <div class="muted" style="font-size:13px">Al guardar el arqueo también queda marcada tu salida, con estas fotos como soporte.</div>
