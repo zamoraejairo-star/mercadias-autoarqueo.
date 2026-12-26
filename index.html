@@ -321,7 +321,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226075426';
+  var V = '20261226075550';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1320,7 +1320,8 @@ function corregirArqueo(r) {
 }
 let misArq = [], cajasHoy = [];
 const fechaCortaE = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short' });
-const difDe = r => r.cuadrado_admin || r.sin_venta ? 0 : Number(r.diferencia);
+// Sin conteo: descuadre provisional como si hubiera $0 en caja (base + venta − movimientos), hasta que se cuente
+const difDe = r => r.cuadrado_admin || r.sin_venta ? 0 : r.sin_conteo ? -Math.max(Number(r.esperado) || 0, 0) : Number(r.diferencia);
 const claveCaja = (empresa_id, usuario_id) => empresa_id + '|' + (usuario_id || '');
 function abrirDetalleArq(r) {
   $('diaTitulo').textContent = 'Arqueo · ' + r.caja;
@@ -1349,7 +1350,7 @@ function fechaMenos(n) { const d = new Date(Date.now() - 5 * 3600e3 - n * 86400e
 const filaArq = (r, i) => {
   const dif = difDe(r);
   return `<button class="caja" data-m="${i}" style="${r.anulado ? 'opacity:.5' : ''}"><div><b>${esc(r.caja)}</b><div class="muted">${fechaCortaE(r.fecha)}${r.por_admin ? ' · asignado por el administrador' : ''}${r.anulado ? ' · anulado' : ''}</div></div>
-    ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.pendiente_datos && !r.sin_venta ? 'var(--ambar)' : r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.pendiente_datos && !r.sin_venta ? 'Datos pendientes' : r.sin_venta ? 'Sin venta' : r.cuadrado_admin ? 'Cuadrada (admin)' : dif === 0 ? (Number(r.ajuste_tolerancia) ? 'Cuadrada (tolerancia)' : 'Cuadrada') : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
+    ${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta ? `<span class="badge pendiente" style="margin-right:6px">Corregir</span>` : ''}<b style="color:${r.pendiente_datos && !r.sin_conteo && !r.sin_venta ? 'var(--ambar)' : r.sin_venta || dif === 0 ? 'var(--verde)' : dif < 0 ? 'var(--rojo)' : '#175cd3'}">${r.pendiente_datos && !r.sin_venta ? 'Datos pendientes' : r.sin_venta ? 'Sin venta' : r.cuadrado_admin ? 'Cuadrada (admin)' : dif === 0 ? (Number(r.ajuste_tolerancia) ? 'Cuadrada (tolerancia)' : 'Cuadrada') : (dif < 0 ? '−' : '+') + COP(Math.abs(dif))}</b></button>`;
 };
 // Mis arqueos con filtros; por defecto del mayor descuadre al menor
 function filtrosActivos() { return ['mfFecha', 'mfCaja', 'mfRes'].filter(id => $(id).value).length + ($('mfOrden').value !== 'descuadre' ? 1 : 0); }
@@ -1360,12 +1361,12 @@ function pintarMisArqueos() {
   const llenar = (id, opts, todos) => { const cur = $(id).value; $(id).innerHTML = `<option value="">${todos}</option>` + opts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join(''); if ([...$(id).options].some(o => o.value === cur)) $(id).value = cur; };
   llenar('mfFecha', [...new Set(misArq.map(r => r.fecha))].sort().reverse().map(f => [f, fechaCortaE(f)]), 'Todas');
   llenar('mfCaja', [...new Map(misArq.map(r => [claveCaja(r.empresa_id, r.usuario_id), r.caja + (multiEmpresa() ? ' · ' + r.empresa : '')])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })), 'Todas');
-  const tipo = r => r.sin_venta ? 'sinventa' : r.pendiente_datos ? 'pendiente' : difDe(r) < 0 ? 'faltante' : difDe(r) > 0 ? 'sobrante' : 'cuadrada';
+  const tipo = r => r.sin_venta ? 'sinventa' : r.pendiente_datos && !r.sin_conteo ? 'pendiente' : difDe(r) < 0 ? 'faltante' : difDe(r) > 0 ? 'sobrante' : 'cuadrada';
   let rows = misArq.filter(r => !r.anulado && (!$('mfFecha').value || r.fecha === $('mfFecha').value) && (!$('mfCaja').value || claveCaja(r.empresa_id, r.usuario_id) === $('mfCaja').value) && (!$('mfRes').value || tipo(r) === $('mfRes').value));
   const o = $('mfOrden').value;
   rows.sort((a, b) => o === 'reciente' ? (b.fecha + b.creado).localeCompare(a.fecha + a.creado) : o === 'antiguo' ? (a.fecha + a.creado).localeCompare(b.fecha + b.creado) : Math.abs(difDe(b)) - Math.abs(difDe(a)));
-  // Los arqueos a los que aún les falta la venta o el conteo no cuentan en los totales (ni en la nómina) hasta que se completen
-  const ok = rows.filter(r => !r.pendiente_datos && !r.sin_venta), pend = rows.filter(r => r.pendiente_datos && !r.sin_venta);
+  // Sin conteo: cuentan como descuadre provisional. Con conteo pero sin venta: no cuentan hasta que se complete la venta
+  const ok = rows.filter(r => (!r.pendiente_datos || r.sin_conteo) && !r.sin_venta), pend = rows.filter(r => r.pendiente_datos && !r.sin_conteo && !r.sin_venta);
   const falt = ok.filter(r => difDe(r) < 0).reduce((t, r) => t + difDe(r), 0), sobr = ok.filter(r => difDe(r) > 0).reduce((t, r) => t + difDe(r), 0);
   $('arqMisResumen').innerHTML = rows.length ? `${rows.length} arqueo${rows.length > 1 ? 's' : ''} · Faltantes <b style="color:var(--rojo)">${COP(Math.abs(falt))}</b> · Sobrantes <b style="color:#175cd3">${COP(sobr)}</b>${pend.length ? `<br><span style="font-size:13px">${pend.length} arqueo${pend.length > 1 ? 's' : ''} con datos pendientes (sin conteo o sin venta): no se suman hasta que el administrador los complete.</span>` : ''}` : '';
   $('arqMis').innerHTML = rows.length ? rows.map((r, i) => filaArq(r, i)).join('') : `<p class="muted">${misArq.length ? 'No hay arqueos con esos filtros.' : 'Aún no tienes arqueos.'}</p>`;
