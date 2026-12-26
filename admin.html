@@ -280,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226083704';
+  var V = '20261226084259';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -310,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226083704"></script>
+<script src="recargos.js?v=20261226084259"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -725,6 +725,7 @@ async function abrirArqRapido(ref) {
     <div class="resumen" style="background:#f6f8f7;border:1px solid var(--borde);border-radius:10px;padding:10px;margin-top:8px">
       <div class="top"><span>Base inicial</span>${baseInput ? '<input id="arBase" inputmode="numeric" placeholder="$ 0" style="max-width:160px">' : dest ? `<button class="link" id="arOrigen" style="background:none;border:0;cursor:pointer;font:inherit;font-weight:700;color:var(--verde);text-decoration:underline">${COP(base)}</button>` : `<b>${COP(base)}</b>`}</div>
       ${dest && !baseInput ? `<div class="muted" style="font-size:12px;text-align:right">Sale del conteo del ${fechaCorta(dest)} · tócala para ir a ese conteo</div>` : ''}
+      ${c.base_declarada ? (bd => `<div class="top"><span>Base declarada al iniciar <span class="muted" style="font-size:12px">por ${esc(bd.empleado)}${+bd.intentos > 1 ? ` · ${bd.intentos} intentos (primera: ${COP(bd.primera)})` : ''}</span></span><b style="color:${bd.coincide ? 'var(--verde)' : 'var(--rojo)'}">${COP(bd.base)} ${bd.coincide ? '✓' : '⚠️ ' + COP(bd.base - bd.sistema)}</b></div>`)(c.base_declarada) : ''}
       <div class="top"><span>Movimientos del día</span><b>${COP(movs)}</b></div>
     </div>
  ${!movs && !(a && a.sin_venta) ? `<div class="alerta" style="margin-top:10px"><span>Esta caja no tiene movimientos registrados este día.<br><span style="font-weight:400;font-size:13px">Si los tienes en texto, impórtalos antes de cerrar el arqueo.</span></span><button class="btn peq" id="arImportar">📝 Pegar movimientos</button></div>` : ''}
