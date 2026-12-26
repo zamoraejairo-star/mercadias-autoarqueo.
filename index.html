@@ -191,7 +191,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 
     <!-- AUTOARQUEO -->
     <div id="pArq" class="hidden">
-<div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
+<div class="card hidden" data-mispend="arq" style="background:#fffaeb;border-color:#fedf89"></div>
       <div class="card" id="arqLista">
         <div class="top"><h2>Autoarqueo</h2><button class="link" id="bArqAct">↻ Actualizar</button></div>
         <div class="aviso hidden" data-solo="arq" style="margin-top:8px">👁️ Solo consulta: puedes revisar tus arqueos; el administrador los registra.</div>
@@ -319,7 +319,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261225214112';
+  var V = '20261225214838';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -550,7 +550,8 @@ async function cargarMisPend() {
   // El aviso solo aparece cuando ya lleva al menos 6 horas de turno (o ya marcó salida); al marcar salida sí se avisa siempre
   const vis = misPend.filter(x => x.listo !== false);
   const hoyP = vis.filter(x => x.hoy), antes = vis.filter(x => !x.hoy);
-  document.querySelectorAll('[data-mispend]').forEach(box => {
+  pintarSugeridas();
+  document.querySelectorAll('[data-mispend]:not([data-mispend="arq"])').forEach(box => {
     box.classList.toggle('hidden', !vis.length);
     if (!vis.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h2 style="color:#b54708">Arqueos a tu cargo</h2>
@@ -559,6 +560,20 @@ async function cargarMisPend() {
       ${antes.length ? `<div class="muted" style="margin-top:6px"><b>Días anteriores sin arqueo:</b> ${antes.map(x => `${fechaCortaE(x.fecha)} · ${esc(x.caja)}`).join(', ')}. Avísale al administrador para que los registre.</div>` : ''}`;
     box.querySelectorAll('[data-irarq]').forEach(b => b.onclick = () => irArqueoCaja(b.dataset.irarq));
   });
+}
+
+// En el módulo Autoarqueo siempre se sugiere qué caja(s) le corresponde arquear hoy como cajero responsable sugerido
+function pintarSugeridas() {
+  const box = document.querySelector('[data-mispend="arq"]'); if (!box) return;
+  const hoyT = misPend.filter(x => x.hoy), antes = misPend.filter(x => !x.hoy && x.listo !== false);
+  box.classList.toggle('hidden', !hoyT.length && !antes.length);
+  if (!hoyT.length && !antes.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h2 style="color:#b54708">🧮 ${hoyT.length ? (hoyT.length > 1 ? 'Hoy te corresponde arquear estas cajas' : 'Hoy te corresponde arquear esta caja') : 'Arqueos pendientes'}</h2>
+    ${hoyT.length ? `<p class="muted" style="margin:4px 0 6px">Eres el cajero responsable sugerido (mayor participación en reportes y valor, o responsable de la caja). Haz el arqueo cuando la caja cierre y antes de marcar tu salida. Si no se hace, el descuadre queda a tu cargo.</p>` : ''}
+    ${hoyT.map(x => `<div class="item"><div><b>${esc(x.caja)}</b>${x.usuario_id ? ' · ' + esc(x.empresa) : ''}<span class="muted">${x.por_defecto ? 'Eres responsable de esta caja' : x.n + ' movimiento' + (x.n > 1 ? 's' : '') + ' tuyos hoy'}</span></div>
+      <button class="btn peq" data-irarq="${x.empresa_id}|${x.usuario_id || ''}">Hacer arqueo</button></div>`).join('')}
+    ${antes.length ? `<div class="muted" style="margin-top:6px"><b>Días anteriores sin arqueo:</b> ${antes.map(x => `${fechaCortaE(x.fecha)} · ${esc(x.caja)}`).join(', ')}. Avísale al administrador para que los registre.</div>` : ''}`;
+  box.querySelectorAll('[data-irarq]').forEach(b => b.onclick = () => irArqueoCaja(b.dataset.irarq));
 }
 async function irArqueoCaja(clave) {
   const [e, u] = clave.split('|');
@@ -929,7 +944,7 @@ document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
   window.scrollTo(0, 0);
   if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); }
-  if (panel === 'pArq') cargarCajas();
+  if (panel === 'pArq') { cargarCajas(); cargarMisPend().then(() => { const h = misPend.filter(x => x.hoy); if (h.length && TOUR_I < 0) toast('🧮 Hoy te corresponde arquear: ' + h.map(x => x.caja).join(', ')); }); }
   if (panel === 'pDesp') cargarDesp();
   if (panel === 'pMov' && esDir()) cargarMovDir();
 });
