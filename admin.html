@@ -281,7 +281,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226120536';
+  var V = '20261226121252';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -311,7 +311,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226120536"></script>
+<script src="recargos.js?v=20261226121252"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -843,12 +843,12 @@ function tablaDetalle(rows, conFecha) {
   return `<div class="card"><h2>Detalle (${rows.length})</h2><div class="scroll"><table>
     <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
-      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}</td>
+      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}${r.controvertido && !r.anulado ? `<div style="font-size:12px;color:var(--rojo);max-width:240px;margin-top:2px">⚠️ <b>Controvertido:</b> ${esc(r.verificacion_nota || '')} · no suma hasta que el cajero corrija</div>` : ''}</td>
       <td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>${r.verificacion === 'rechazado' && !r.anulado ? `<div style="font-size:11px;color:var(--rojo)">No suma hasta que el cajero corrija${r.verificacion_nota ? ' · 💬 ' + esc(r.verificacion_nota) : ''}</div>` : ''}` : esc(r.proveedor || '')}</td>
-      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
+      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : r.motivo_validacion === 'sin_foto' ? 'Sin foto · no suma hasta validar' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
-      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> <button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
+      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> ${!r.anulado && !r.creado_por_admin ? (r.controvertido ? `<button class="btn peq sec" data-contro="${r.id}" data-on="0" title="Quitar la controversia: vuelve a contar">Quitar controversia</button> ` : `<button class="btn peq sec" data-contro="${r.id}" data-on="1" title="Marcar una irregularidad y pedir al cajero que corrija">⚠️ Controvertir</button> `) : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
@@ -878,6 +878,13 @@ function enlazarAcciones(cont, recargar, filas) {
     catch (e) { toast(e.message); }
   });
   cont.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
+  cont.querySelectorAll('[data-contro]').forEach(b => b.onclick = async () => {
+    const on = b.dataset.on === '1';
+    const m = on ? prompt('¿Por qué controviertes este movimiento? El cajero verá este mensaje y deberá corregirlo. Mientras tanto no suma en el arqueo.') : (confirm('¿Quitar la controversia? El movimiento vuelve a contar en el arqueo.') ? '' : null);
+    if (m === null) return; if (on && !m.trim()) { toast('Escribe el motivo.'); return; }
+    try { await rpc('mov_admin_controvertir', { p_id: Number(b.dataset.contro), p_motivo: m, p_controvertir: on }); toast(on ? 'Movimiento controvertido: se le pidió al cajero corregirlo' : 'Controversia quitada'); await cargarEstado(); recargar(); }
+    catch (e) { toast(e.message); }
+  });
   cont.querySelectorAll('[data-validar]').forEach(b => b.onclick = async () => {
     const ok = b.dataset.ok === '1';
     if (!ok && !confirm('¿Rechazar este movimiento? Quedará anulado y no contará en los totales.')) return;
@@ -1949,6 +1956,9 @@ function aplicarRangoArq(cargar) {
   if (cargar) cargarArq();
 }
 ['qDesde', 'qHasta'].forEach(id => $(id).addEventListener('change', () => { FQ.rango = 'otro'; FQ.desde = $('qDesde').value; FQ.hasta = $('qHasta').value; guardarF('arq2', FQ); aplicarRangoArq(false); }));
+// Descuadre potencial: lo que daría si se confirman/validan los movimientos en espera (recogidas sin confirmar, Redeban sin foto…)
+const enEspera = r => Number(((r.movimientos || {}).en_espera_total) || 0);
+const potHtml = r => { const e = enEspera(r); if (!e || r.sin_venta || r.anulado) return ''; const p = Number(r.diferencia) + e; return `<div style="font-size:11px;color:#b54708;white-space:normal;max-width:220px;margin-left:auto">⏳ ${COP(e)} en movimientos pendientes · potencial: ${p === 0 ? 'cuadra' : (p < 0 ? 'faltante ' : 'sobrante ') + COP(Math.abs(p))}</div>`; };
 const resTipo = r => r.anulado ? 'anulado' : r.sin_venta ? 'sinventa' : difFinal(r) < 0 ? 'faltante' : difFinal(r) > 0 ? 'sobrante' : 'cuadrada';
 const tieneAvisos = r => !r.anulado && !r.sin_venta && (r.venta_registrada === false || r.conteo_registrado === false || r.base_validacion === 'pendiente' || r.mov_manual);
 // Filtro de resultado: se pueden marcar uno, varios o ninguno (= todos)
@@ -1997,7 +2007,7 @@ function pintarArq() {
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
       <td class="n">${COP(r.venta_total)}</td><td class="n">${COP(r.movimientos_total)}${r.mov_manual && !r.anulado ? '<br><span class="badge pendiente" title="Total escrito a mano; se reemplaza cuando se registren los movimientos">provisional</span>' : ''}${!r.mov_manual && r.mov_provisional != null && Number(r.mov_provisional) > Number(r.movimientos_total) && !r.anulado ? `<br><span class="badge pendiente" title="Provisional ${COP(r.mov_provisional)}">faltan ${COP(r.mov_provisional - r.movimientos_total)}</span>` : ''}${r.movimientos.post_arqueo && !r.anulado ? `<br><span class="badge pendiente" title="Movimientos registrados después del arqueo, pendientes de tu validación">+${r.movimientos.post_arqueo} por validar</span>` : ''}</td>
-      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin, r.ajuste_tolerancia)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}${!r.anulado && !r.sin_venta ? [r.venta_registrada === false ? 'Venta vacía' : '', r.conteo_registrado === false ? 'Conteo vacío' : ''].filter(Boolean).map(t => `<div style="font-size:11px;color:var(--ambar);font-weight:600">⚠ ${t}</div>`).join('') : ''}</td>
+      <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin, r.ajuste_tolerancia)}${potHtml(r)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}${!r.anulado && !r.sin_venta ? [r.venta_registrada === false ? 'Venta vacía' : '', r.conteo_registrado === false ? 'Conteo vacío' : ''].filter(Boolean).map(t => `<div style="font-size:11px;color:var(--ambar);font-weight:600">⚠ ${t}</div>`).join('') : ''}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No hay arqueos con esos filtros.</p>'}</div>`;
   const on = (id, k) => { if ($(id)) $(id).onchange = () => { arqF[k] = $(id).value; pintarArq(); }; };
   on('afFecha', 'fecha'); on('afCaja', 'caja'); on('afResp', 'resp');
@@ -2051,6 +2061,7 @@ function verArqueo(r) {
       ${r.mov_provisional != null ? `<tr><td colspan="2" class="muted">Total provisional ingresado: ${COP(r.mov_provisional)} · Registrados: ${COP(r.movimientos.total)}${Number(r.mov_provisional) > Number(r.movimientos.total) ? ` · <b style="color:var(--ambar)">Faltan ${COP(r.mov_provisional - r.movimientos.total)} por registrar</b>` : ' · <b style="color:var(--verde)">Completo</b>'}${r.mov_manual ? '. Se usará el registrado apenas haya movimientos.' : ''}</td></tr>` : ''}
       <tr><td><b>= Esperado</b></td><td class="n"><b>${COP(r.esperado)}</b></td></tr><tr><td>Contado</td><td class="n">${COP(r.efectivo_contado)}</td></tr>
       <tr><td><b>Resultado</b></td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin, r.ajuste_tolerancia)}</td></tr>
+      ${enEspera(r) && !r.sin_venta ? `<tr><td colspan="2" style="background:#fffaeb;color:#b54708;font-size:13px">⏳ Hay <b>${COP(enEspera(r))}</b> en movimientos pendientes que no se están contando (${(r.movimientos.en_espera_det || []).map(x => esc(x.tipo) + ' ' + COP(x.valor) + (x.motivo === 'confirmacion' ? ' por confirmar' : ' sin foto')).join(', ')}). Si se confirman, el resultado sería <b>${(p => p === 0 ? 'cuadrado' : (p < 0 ? 'faltante ' : 'sobrante ') + COP(Math.abs(p)))(Number(r.diferencia) + enEspera(r))}</b>.</td></tr>` : ''}
       ${Number(r.retiro) > 0 ? `<tr><td>Retiro de efectivo <span class="muted">💬 ${esc(r.retiro_comentario || '')}</span></td><td class="n">− ${COP(r.retiro)}</td></tr><tr><td>Base para el día siguiente</td><td class="n"><b>${COP(r.efectivo_contado - r.retiro)}</b></td></tr>` : ''}
     ${Number(r.ajuste_tolerancia) ? `<tr><td colspan="2" class="muted">${tolTxt(r.ajuste_tolerancia)}</td></tr>` : ''}
     ${r.cuadrado_admin ? `<tr><td colspan="2" class="muted">Diferencia original: ${difHtml(Number(r.diferencia), false, false)} · 💬 ${esc(r.ajuste_comentario || '')}</td></tr>` : ''}</table>

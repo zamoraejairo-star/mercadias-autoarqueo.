@@ -134,7 +134,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
     <div class="card hidden" id="cardRechazados" style="background:#fef3f2;border-color:#fecdca">
       <h2 style="color:var(--rojo)">Movimientos que debes corregir</h2>
-      <p class="muted" style="margin:6px 0 0">La persona que indicaste dice que <b>no recibió</b> el dinero. No suman hasta que corrijas quién lo recibió o el tipo de movimiento.</p>
+      <p class="muted" style="margin:6px 0 0">Quien indicaste dice que <b>no recibió</b> el dinero, o el administrador encontró una irregularidad. No suman en el arqueo hasta que los corrijas.</p>
       <div id="listaRechazados" style="margin-top:6px"></div>
     </div>
 
@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226120536';
+  var V = '20261226121252';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -606,8 +606,8 @@ async function cargarRechazados() {
     const rows = await rpc('mov_mis_rechazados', { p_token: token });
     $('cardRechazados').classList.toggle('hidden', !rows.length);
     $('listaRechazados').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap"><div><b>${esc(r.tipo)} · ${COP(r.valor)}</b>
-      <span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''} · indicaste que recibió ${esc(r.receptor || '—')}</span>
-      ${r.verificacion_nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.receptor || '')}: ${esc(r.verificacion_nota)}</div>` : ''}</div>
+      <span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''}${r.controvertido ? '' : ' · indicaste que recibió ' + esc(r.receptor || '—')}</span>
+      ${r.controvertido ? `<div style="font-size:14px;margin-top:3px;color:var(--rojo)">⚠️ <b>El administrador controvirtió este movimiento:</b> ${esc(r.verificacion_nota || '')}. No suma en el arqueo hasta que lo corrijas.</div>` : r.verificacion_nota ? `<div style="font-size:14px;margin-top:3px">💬 ${esc(r.receptor || '')}: ${esc(r.verificacion_nota)}</div>` : ''}</div>
       ${puede('mov') ? `<button class="btn peq" style="margin-top:8px" data-corr="${r.id}">Corregir</button>` : '<div class="muted" style="margin-top:6px">Avísale al administrador para que lo corrija.</div>'}</div>`).join('');
     $('listaRechazados').querySelectorAll('[data-corr]').forEach(b => b.onclick = () => abrirForm(rows.find(x => x.id === Number(b.dataset.corr))));
   } catch (e) { /* silencioso */ }
@@ -618,7 +618,7 @@ async function cargarAtrasados() {
     const txt = { pendiente: ['pendiente', 'Por validar'], aprobada: ['aprobada', 'Validado'], rechazada: ['rechazada', 'Rechazado'] };
     $('cardAtrasados').classList.toggle('hidden', !rows.length);
     $('listaAtrasados').innerHTML = rows.map(r => `<div class="item"><div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b>
-      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}${r.motivo_validacion === 'post_arqueo' ? ' · después del arqueo' : ''}</span></div>
+      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}${r.motivo_validacion === 'post_arqueo' ? ' · después del arqueo' : r.motivo_validacion === 'sin_foto' ? ' · sin foto (no suma en el arqueo hasta que se valide)' : ''}</span></div>
       <div><span class="badge ${txt[r.validacion][0]}">${txt[r.validacion][1]}</span></div></div>`).join('');
   } catch (e) { /* silencioso */ }
 }
@@ -894,7 +894,7 @@ $('bConfirmar').onclick = async () => {
     });
     limpiarFoto();
     $('ovForm').classList.add('hidden');
-    toast(r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: el arqueo se actualizó y el movimiento queda pendiente de validación del administrador.'
+    toast(r.motivo_validacion === 'sin_foto' ? '✓ Registrado sin foto: queda por validar del administrador y no suma en el arqueo hasta que lo valide.' : r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: el arqueo se actualizó y el movimiento queda pendiente de validación del administrador.'
       : r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
     cargarHoy(); if (r.validacion) cargarAtrasados();
   } catch (e) { if (token) $('cErr').textContent = msgError(e); }
@@ -1356,6 +1356,7 @@ function detalleArqueo(r) {
     <div class="res-arq ${cls}"><div>${r.cuadrado_admin ? 'Cuadrada por el administrador' : dif === 0 ? 'Caja cuadrada' : dif < 0 ? 'Faltante' : 'Sobrante'}</div><div class="n">${COP(Math.abs(dif))}</div></div>
     ${!r.cuadrado_admin && Number(r.ajuste_tolerancia) ? `<p class="muted" style="margin:6px 0 0;text-align:center">Diferencia de ${COP(Math.abs(Number(r.ajuste_tolerancia)))} (${Number(r.ajuste_tolerancia) < 0 ? 'faltante' : 'sobrante'}) ajustada automáticamente: es menor a la tolerancia de $5.000.</p>` : ''}
     ${r.cuadrado_admin && r.ajuste_comentario ? `<div class="muted" style="margin-top:6px">💬 ${esc(r.ajuste_comentario)}</div>` : ''}
+    ${+r.en_espera_total && !r.cuadrado_admin ? `<div class="aviso" style="background:#fffaeb;border-color:#fedf89;color:#b54708;margin-top:8px">⏳ Hay <b>${COP(r.en_espera_total)}</b> en movimientos pendientes (recogidas sin confirmar o Redeban sin foto) que no se cuentan todavía. Si se confirman, el resultado sería <b>${(p => p === 0 ? 'caja cuadrada' : (p < 0 ? 'faltante ' : 'sobrante ') + COP(Math.abs(p)))(dif + Number(r.en_espera_total))}</b>.</div>` : ''}
     ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
     ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
 }
@@ -1530,7 +1531,8 @@ async function abrirArqueo(c) {
       <h2>Movimientos reportados hoy en esta caja</h2>
       ${mv.por_tipo.length ? mv.por_tipo.map(t => `<div class="tot"><span>${esc(t.tipo)} (${t.n})</span><span>${COP(t.valor)}</span></div>`).join('') : '<p class="muted">No hay movimientos reportados.</p>'}
       <div class="tot final"><span>Total movimientos</span><span>${COP(mv.total)}</span></div>
-      ${mv.pendientes ? `<div class="aviso">${mv.pendientes} movimiento(s) están por verificar o validar; se incluyen en el cálculo.</div>` : ''}
+      ${mv.pendientes ? `<div class="aviso">${mv.pendientes} movimiento(s) están por validar; se incluyen en el cálculo.</div>` : ''}
+      ${+mv.en_espera ? `<div class="aviso" style="background:#fffaeb;border-color:#fedf89;color:#b54708">⏳ <b>${COP(mv.en_espera_total)}</b> en ${mv.en_espera} movimiento(s) pendientes <b>no se cuentan</b> todavía (${(mv.en_espera_det || []).map(x => esc(x.tipo) + ' ' + COP(x.valor) + (x.motivo === 'confirmacion' ? ' sin confirmar por quien recibe' : ' sin foto, por validar')).join(', ')}). Si da descuadre por eso, es potencial: se corrige solo cuando se confirmen.</div>` : ''}
       <div class="muted" style="margin-top:8px">Si falta algún movimiento, regístralo antes de hacer el arqueo.</div>
     </div>
     <div class="card">
