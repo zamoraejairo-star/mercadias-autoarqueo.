@@ -134,6 +134,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
     <div class="card hidden" id="iniVentas"></div>
     <div class="card hidden" id="iniBases"></div>
@@ -281,7 +282,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226121559';
+  var V = '20261226121707';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -311,7 +312,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226121559"></script>
+<script src="recargos.js?v=20261226121707"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -466,7 +467,25 @@ const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_vent
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf();
+}
+
+// Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
+async function pintarIniConf() {
+  let l = []; try { l = await rpc('mov_admin_por_confirmar'); } catch (e) { }
+  const box = $('iniConf'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
+  const tot = l.reduce((a, r) => a + Number(r.valor), 0);
+  box.innerHTML = `<h2>⏳ Entregas por confirmar <span class="muted">${l.length} · ${COP(tot)}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">No suman en el arqueo hasta que quien recibió las confirme. Puedes revisar la foto y confirmarlas tú.</p>
+    <div class="scroll"><table><tr><th>Fecha</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Entregó → Recibe</th><th>Soporte</th><th></th></tr>
+    ${l.map(r => `<tr><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td>${esc(r.usuario || '—')}<div class="muted">${esc(r.empresa)}</div></td><td>${esc(r.tipo)}${r.nota ? `<div class="muted">💬 ${esc(r.nota)}</div>` : ''}</td>
+      <td class="n"><b>${COP(r.valor)}</b></td><td>${esc(r.reportante)} → <b>${esc(r.receptor || '')}</b></td>
+      <td>${r.foto ? `<button class="btn peq sec" data-cfoto="${esc(r.foto)}">📷 Ver foto</button>` : '<span class="muted">Sin foto</span>'}</td>
+      <td style="white-space:nowrap"><button class="btn peq" data-cok="${r.id}">✓ Confirmar</button> <button class="btn peq rojo" data-cno="${r.id}">No se recibió</button></td></tr>`).join('')}</table></div>`;
+  box.querySelectorAll('[data-cfoto]').forEach(b => b.onclick = () => verFoto(b.dataset.cfoto));
+  const act = async (id, est, msg) => { try { await rpc('mov_admin_verificar', { p_id: id, p_estado: est }); toast(msg); pintarIniConf(); cargarEstado(); } catch (e) { toast(e.message); } };
+  box.querySelectorAll('[data-cok]').forEach(b => b.onclick = () => { if (confirm('¿Confirmar que esta entrega sí se recibió? Pasa a sumar en el arqueo.')) act(Number(b.dataset.cok), 'confirmado', 'Entrega confirmada: ya suma en el arqueo'); });
+  box.querySelectorAll('[data-cno]').forEach(b => b.onclick = () => { if (confirm('¿Marcar que NO se recibió? El cajero deberá corregirlo y no sumará en el arqueo.')) act(Number(b.dataset.cno), 'rechazado', 'Marcada como no recibida'); });
 }
 // Solicitudes de adelanto de los empleados: autorizar y luego registrar la entrega
 async function pintarIniAdel() {
