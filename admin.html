@@ -80,9 +80,12 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 #rkSnap{background:#fff;border:1px solid var(--borde,#e4e7ec);border-radius:14px;padding:16px;max-width:760px}
 #rkSnap h3{margin:0;font-size:18px}#rkSnap .sub{color:#667085;font-size:13px;margin:2px 0 12px}
 #rkSnap table{width:100%;border-collapse:collapse;font-size:14px}#rkSnap th{font-size:12px;color:#667085;text-align:right;font-weight:600;padding:6px 6px;border-bottom:2px solid #eaecf0}
-#rkSnap th:nth-child(-n+2),#rkSnap td:nth-child(-n+2){text-align:left}#rkSnap td{padding:7px 6px;border-bottom:1px solid #f2f4f7;text-align:right;white-space:nowrap}
+#rkSnap th:nth-child(-n+2),#rkSnap td:nth-child(-n+2){text-align:left}#rkSnap td:nth-child(2){white-space:normal}#rkSnap h3{text-transform:none}#rkSnap td{padding:7px 6px;border-bottom:1px solid #f2f4f7;text-align:right;white-space:nowrap}
 #rkSnap tr.tot td{font-weight:700;border-top:2px solid #eaecf0;border-bottom:0}#rkSnap .f{color:#b42318}#rkSnap .s{color:#175cd3}#rkSnap .pv{font-size:11px;color:#b54708;display:block}
 #rkSnap .bar{height:6px;border-radius:3px;background:#fda29b;margin-top:3px}
+
+#rkSnap{padding:14px 12px}#rkSnap table{font-size:13.5px}#rkSnap th,#rkSnap td{padding:7px 4px}#rkSnap th{white-space:nowrap}
+#rkSnap td:nth-child(1){font-size:11px;white-space:nowrap}#rkSnap td:nth-child(3){white-space:normal}#rkSnap .pv{white-space:normal}
 </style>
 </head>
 <body>
@@ -277,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226080216';
+  var V = '20261226080552';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -307,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226080216"></script>
+<script src="recargos.js?v=20261226080552"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1863,19 +1866,17 @@ function pintarRanking() {
   $('rkBox').innerHTML = !rows.length ? '<p class="muted">No hay arqueos en este periodo.</p>' : `<div id="rkSnap">
     <h3>🏆 Ranking de arqueos por empleado</h3>
     <div class="sub">${esc(emp)} · ${f(RK.desde)} al ${f(RK.hasta)} · de menor a mayor descuadre</div>
-    <table><thead><tr><th>#</th><th>Empleado</th><th>Cuadrados</th><th>Faltante</th><th>Sobrante</th><th>Total descuadre</th></tr></thead><tbody>
-    ${rows.map((r, i) => `<tr><td>${i < 3 ? med[i] : i + 1}</td>
-      <td><b>${esc(r.nombre)}</b> <span style="color:#e0a100;font-size:12px">${'★'.repeat(r.estrellas)}</span>${+r.sin_arqueo ? `<span class="pv">${r.sin_arqueo} arqueo${r.sin_arqueo > 1 ? 's' : ''} sin hacer</span>` : ''}</td>
-      <td>${r.cuadrados}/${r.arqueos}</td>
-      <td class="f">${+r.faltante ? COP(r.faltante) : '—'}${+r.provisional ? `<span class="pv">incl. ${COP(r.provisional)} provisional</span>` : ''}</td>
-      <td class="s">${+r.sobrante ? COP(r.sobrante) : '—'}</td>
-      <td><b>${COP(r.tot)}</b><div class="bar" style="width:${Math.max(2, Math.round(r.tot / max * 100))}%;margin-left:auto"></div></td></tr>`).join('')}
-    <tr class="tot"><td></td><td>Total</td><td>${T('cuadrados')}/${T('arqueos')}</td><td class="f">${COP(T('faltante'))}</td><td class="s">${COP(T('sobrante'))}</td><td>${COP(T('faltante') + T('sobrante'))}</td></tr>
+    <table><thead><tr><th>Estrellas</th><th>Empleado</th><th>Descuadre total</th><th>Con desc.</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td style="color:#e0a100;letter-spacing:-1px">${'★'.repeat(r.estrellas)}<span style="color:#d0d5dd">${'★'.repeat(5 - r.estrellas)}</span></td>
+      <td><b>${i < 3 ? med[i] + ' ' : (i + 1) + '. '}${esc(r.nombre)}</b>${+r.sin_arqueo ? `<span class="pv">${r.sin_arqueo} arqueo${r.sin_arqueo > 1 ? 's' : ''} sin hacer</span>` : ''}</td>
+      <td><b class="${r.tot ? 'f' : ''}">${COP(r.tot)}</b>${+r.provisional ? `<span class="pv">incl. ${COP(r.provisional)} provisional</span>` : ''}</td>
+      <td>${r.arqueos - r.cuadrados} de ${r.arqueos}</td></tr>`).join('')}
+    <tr class="tot"><td></td><td>Total</td><td class="f">${COP(T('faltante') + T('sobrante'))}</td><td>${T('arqueos') - T('cuadrados')} de ${T('arqueos')}</td></tr>
     </tbody></table>
     <div class="sub" style="margin:10px 0 0">Responsable de cada arqueo: quien lo hizo o el cajero responsable sugerido.${prov ? ' "Provisional": arqueo sin conteo o sin hacer, contado como si la caja tuviera $0 hasta que se resuelva.' : ''} Generado el ${new Date().toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div></div>`;
   $('rkCopiar').onclick = () => {
-    const t = `🏆 *Ranking de arqueos* · ${emp}\n${f(RK.desde)} al ${f(RK.hasta)} (de menor a mayor descuadre)\n\n` + rows.map((r, i) => `${i < 3 ? med[i] : (i + 1) + '.'} ${r.nombre}: ${COP(r.tot)} · cuadró ${r.cuadrados}/${r.arqueos}${+r.faltante ? ' · faltante ' + COP(r.faltante) : ''}${+r.sobrante ? ' · sobrante ' + COP(r.sobrante) : ''}${+r.provisional ? ' (incl. ' + COP(r.provisional) + ' provisional)' : ''}`).join('\n')
-      + `\n\n*Total:* ${COP(T('faltante') + T('sobrante'))} · faltante ${COP(T('faltante'))} · sobrante ${COP(T('sobrante'))}`;
+    const t = `🏆 *Ranking de arqueos* · ${emp}\n${f(RK.desde)} al ${f(RK.hasta)} (de menor a mayor descuadre)\n\n` + rows.map((r, i) => `${'⭐'.repeat(r.estrellas) || '☆'} ${r.nombre}: ${COP(r.tot)} · ${r.arqueos - r.cuadrados} de ${r.arqueos} con descuadre${+r.provisional ? ' (incl. ' + COP(r.provisional) + ' provisional)' : ''}`).join('\n')
+      + `\n\n*Total:* ${COP(T('faltante') + T('sobrante'))} · ${T('arqueos') - T('cuadrados')} de ${T('arqueos')} arqueos con descuadre`;
     navigator.clipboard.writeText(t).then(() => toast('Ranking copiado: pégalo en WhatsApp'), () => toast('No se pudo copiar'));
   };
 }
