@@ -168,6 +168,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     <div id="pAsis" class="hidden">
       <div id="asisDir" class="hidden"></div>
       <div id="asisPropio">
+      <div class="aviso hidden" id="avisoJornada" style="margin-bottom:12px"></div>
       <div class="card">
         <h2>Asistencia de hoy</h2>
         <div class="muted" id="asisFecha"></div>
@@ -185,6 +186,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
         <div class="error" id="asisErr"></div>
       </div>
       <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
+      <div class="card"><h2>Últimos 7 días</h2><div id="asis7" class="muted" style="margin-top:6px">Cargando…</div></div>
       <div class="card"><h2>Mis registros recientes</h2><div id="asisHist" class="muted" style="margin-top:6px">Cargando…</div></div>
       </div>
     </div>
@@ -319,7 +321,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261225214838';
+  var V = '20261226075014';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -385,6 +387,8 @@ const ERRORES = {
   YA_HECHO: 'Esta caja ya fue arqueada hoy.',
   EVENTO_INVALIDO: 'Ese registro no corresponde ahora. Actualiza la pantalla.',
   HORA_FUTURA: 'La hora no puede ser posterior a la actual.',
+  FUERA_DE_JORNADA: 'Solo puedes reportar movimientos dentro de tu jornada: después de marcar entrada, y no durante el receso ni después de la salida.',
+  ARQUEO_PENDIENTE_ANTERIOR: 'No puedes marcar entrada: en tu último día de trabajo te correspondía el arqueo de una caja y no se hizo. Avísale al administrador para que lo resuelva.',
   HORA_ANTIGUA: 'Esa hora es demasiado antigua.',
   HORA_ANTERIOR: 'La hora debe ser posterior a la marcación anterior.',
   SOLO_ULTIMA: 'Solo puedes eliminar la última hora marcada.',
@@ -464,6 +468,7 @@ async function iniciar() {
     $('nombre').textContent = cfg.nombre;
     aplicarPerfil(); cargarEstrellas();
     $('hoyFecha').textContent = fechaTxt(cfg.hoy);
+    if (mod('asis') === 'editar' && esEmp()) asis = await rpc('asis_estado', { p_token: token }).catch(() => null);
     vista('vInicio'); aplicarModulos();
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
@@ -489,8 +494,15 @@ function avisoSolo(k) {
     ${wa ? `<a class="btn peq" href="https://wa.me/${esc(wa)}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">Pedir que me reactiven el módulo</a>` : ''}</div>
     ${wa ? '' : '<div class="muted" style="margin-top:6px;font-size:13px">Si quieres que te reactiven este módulo, escríbele al administrador por WhatsApp.</div>'}`;
 }
+// Quien marca asistencia solo ve Movimientos dentro de su jornada (con entrada, sin receso ni salida)
+const marcaAsis = () => !!cfg && esEmp() && mod('asis') === 'editar';
+const enJornada = () => { const j = asis && asis.jornada; return !!(j && j.entrada && !j.salida && !(j.sal_r1 && !j.lle_r1) && !(j.sal_r2 && !j.lle_r2)); };
+const movBloqueado = () => marcaAsis() && !!asis && !enJornada();
 function aplicarModulos() {
-  const vis = Object.keys(PANEL_MOD).filter(p => mod(PANEL_MOD[p]) !== 'no');
+  const vis = Object.keys(PANEL_MOD).filter(p => mod(PANEL_MOD[p]) !== 'no' && !(p === 'pMov' && movBloqueado()));
+  const aviso = $('avisoJornada');
+  if (aviso) { const j = asis && asis.jornada; aviso.classList.toggle('hidden', !movBloqueado() || mod('mov') === 'no');
+    aviso.innerHTML = '🔒 <b>Movimientos</b> ' + (!j || !j.entrada ? 'se habilita cuando marques tu entrada.' : j.salida ? 'ya está cerrado: terminaste tu jornada.' : 'está pausado mientras estás en receso. Se habilita al marcar tu regreso.'); }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('hidden', !vis.includes(b.dataset.p)));
   $('nav').classList.toggle('hidden', vis.length < 2);
   document.querySelectorAll('[data-solo]').forEach(x => { x.classList.toggle('hidden', mod(x.dataset.solo) !== 'ver'); if (mod(x.dataset.solo) === 'ver') x.innerHTML = avisoSolo(x.dataset.solo); });
@@ -1134,14 +1146,31 @@ async function cargarAsis() {
   $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   try { asis = await rpc('asis_estado', { p_token: token }); pintarAsis(); }
   catch (e) { if (token) $('asisErr').textContent = msgError(e); }
+  cargarAsis7();
   try {
     const h = await rpc('asis_mis', { p_token: token });
     $('asisHist').innerHTML = h.length ? h.map(a => { const m = minutos(a); return `<div class="linea"><span>${fechaCortaE(a.fecha)}<br><span class="muted" style="font-size:13px">${EVENTOS.filter(([k]) => a[k]).map(([k, n]) => (k === 'entrada' ? 'Entrada ' : k === 'salida' ? 'Salida ' : n.replace('Salida a ', 'Sale ').replace('Llegada de ', 'Llega ') + ' ') + hora(a[k])).join(' · ')}</span>${a.pendientes && Object.keys(a.pendientes).length ? ' <span class="badge pendiente">por validar</span>' : ''}</span><b>${a.salida ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : 'sin salida'}</b></div>`; }).join('')
       : '<p class="muted">Aún no tienes registros.</p>';
   } catch (e) { $('asisHist').textContent = ''; }
 }
+
+// Resumen de los últimos 7 días y último día descansado
+async function cargarAsis7() {
+  try {
+    const r = await rpc('asis_resumen', { p_token: token });
+    const EST = { trabajo: null, descanso: ['😴 Descanso', '#1a7f37'], descanso_admin: ['😴 Descanso (marcado por el administrador)', '#1a7f37'], jornada_admin: ['✅ Jornada ordinaria (marcada por el administrador)', '#1a7f37'],
+      hoy: ['Hoy · aún sin marcar', 'var(--gris)'], sin_marcar: ['⚠️ Sin marcar', '#b42318'], falta: ['Falta', '#b42318'], permiso: ['Permiso', 'var(--gris)'], incap: ['Incapacidad o licencia', 'var(--gris)'] };
+    const hTxt = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
+    const trab = r.dias.filter(d => d.estado === 'trabajo'), tot = trab.reduce((a, d) => a + (+d.horas || 0), 0);
+    $('asis7').innerHTML = `<div class="resumen" style="margin:0 0 8px"><div><span>Días trabajados</span><b>${trab.length}</b></div><div><span>Horas trabajadas</span><b>${hTxt(tot)}</b></div>
+        <div><span>Último día de descanso</span><b>${r.ultimo_descanso ? fechaCortaE(r.ultimo_descanso) : 'Sin registro'}</b></div></div>`
+      + r.dias.map(d => { const e = EST[d.estado] || [d.estado, 'var(--gris)'];
+        return `<div class="linea"><span>${fechaCortaE(d.fecha)}</span><b style="font-weight:600;${d.estado === 'trabajo' ? '' : 'color:' + e[1]}">${d.estado === 'trabajo' ? hTxt(+d.horas || 0) + (d.salida ? '' : ' · en curso') + (d.manual ? ' · ✏️' : '') : e[0]}</b></div>`; }).join('');
+  } catch (e) { $('asis7').textContent = ''; }
+}
 function pintarAsis() {
   const j = asis.jornada, sig = siguientes(j);
+  setTimeout(aplicarModulos, 0);
   $('asisFecha').textContent = fechaTxt(j ? j.fecha : asis.hoy);
   const emps = cfg.empresas;
   const pedirEmp = !j && emps.length > 1;

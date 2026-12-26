@@ -179,7 +179,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
     <div class="card">
-      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aDescanso">😴 Marcar descanso</button><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
+      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aDescanso">😴 Marcar descanso</button><button class="btn peq sec" id="aJornada">✅ Marcar jornada ordinaria</button><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
       <div class="muted" id="aResumenF" style="margin-top:6px"></div>
       <div id="aPanel" class="hidden">
         <div class="filtros" style="margin-top:10px">
@@ -267,7 +267,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261225214838';
+  var V = '20261226075014';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +297,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261225214838"></script>
+<script src="recargos.js?v=20261226075014"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1424,15 +1424,17 @@ let NOMW = null, NOMW_t = 0;
 const KIND_NOM = { work: 'Trabajó', rest: 'Descansó', falta: 'Falta', permiso: 'Permiso sin pago', incap: 'Incapacidad o licencia' };
 // Días sin ninguna marca (días anteriores, o hoy pasadas las 9 p. m.) de quien registra asistencia en la app
 // Marcar a mano que un empleado descansó (hoy u otro día)
-function marcarDescanso() {
+// Marcar a mano descanso (kind 'rest') o jornada ordinaria sin horas (kind 'work') para uno o varios empleados que no han marcado
+function marcarDescanso(kind = 'rest') {
+  const W = kind === 'work', TIT = W ? 'Marcar jornada ordinaria' : 'Marcar descanso';
   const emps = E.empleados.filter(e => e.activo && e.perfil !== 'directivo');
-  abrirModal(`<h2>Marcar descanso</h2>
-    <p class="muted">El día queda como descanso en la nómina (no cuenta como trabajado). Si el empleado ya tiene marcas ese día, primero corrige su asistencia.</p>
+  abrirModal(`<h2>${TIT}</h2>
+    <p class="muted">${W ? 'El día queda en la nómina como trabajado en jornada ordinaria, sin horas extra ni recargos y sin necesidad de marcas.' : 'El día queda como descanso en la nómina (no cuenta como trabajado).'} Si el empleado ya tiene marcas ese día, primero corrige su asistencia.</p>
     <label for="mdFecha">Fecha</label><input type="date" id="mdFecha" value="${E.hoy}">
     <label>Empleado</label><div class="chips" id="mdEmps"><span class="muted">Cargando…</span></div><p class="muted" id="mdInfo" style="font-size:13px;margin:4px 0 0"></p>
-    <label for="mdNota">Nota (opcional)</label><input id="mdNota" maxlength="200" placeholder="Ej.: día libre de la semana, permiso…">
+    <label for="mdNota">Nota (opcional)</label><input id="mdNota" maxlength="200" placeholder="${W ? 'Ej.: trabajó pero no marcó, falla del celular…' : 'Ej.: día libre de la semana, permiso…'}">
     <p class="error" id="mdErr"></p>
-    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mdOk">Marcar descanso</button></div>`);
+    <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="mdOk">${TIT}</button></div>`);
   // Solo quienes ese día no han marcado ni tienen ya el descanso confirmado
   const pintarEmps = async () => {
     const f = $('mdFecha').value; if (!f) return;
@@ -1441,10 +1443,10 @@ function marcarDescanso() {
     try { await cargarNomW(); } catch (e) { }
     const docs = ((NOMW && NOMW.docs) || {}).days || [];
     const marco = id => rows.some(r => r.empleado_id === id && r.fecha === f && r.entrada);
-    const descansa = id => docs.some(d => d.id === id + '_' + f && (d.kind || (d.data || {}).kind) === 'rest' && !d.eliminado_en);
+    const descansa = id => docs.some(d => d.id === id + '_' + f && ['rest', 'work'].includes(d.kind || (d.data || {}).kind) && !d.eliminado_en);
     const ok = emps.filter(e => !marco(e.id) && !descansa(e.id)), nM = emps.filter(e => marco(e.id)).length, nD = emps.filter(e => !marco(e.id) && descansa(e.id)).length;
-    $('mdEmps').innerHTML = ok.length ? ok.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('') : '<span class="muted">Todos ya marcaron o ya tienen el descanso confirmado ese día.</span>';
-    $('mdInfo').textContent = [nM ? `${nM} ya marcó asistencia` : '', nD ? `${nD} ya tiene descanso confirmado` : ''].filter(Boolean).join(' · ') + (nM || nD ? ' (no aparecen en la lista).' : '');
+    $('mdEmps').innerHTML = ok.length ? ok.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('') : '<span class="muted">Todos ya marcaron o ya tienen el día marcado (descanso o jornada).</span>';
+    $('mdInfo').textContent = [nM ? `${nM} ya marcó asistencia` : '', nD ? `${nD} ya tiene el día marcado` : ''].filter(Boolean).join(' · ') + (nM || nD ? ' (no aparecen en la lista).' : '');
     $('mdEmps').querySelectorAll('[data-mde]').forEach(b => b.onclick = () => b.classList.toggle('on'));
   };
   $('mdFecha').onchange = pintarEmps; pintarEmps();
@@ -1457,16 +1459,17 @@ function marcarDescanso() {
       const rows = await rpc('asis_admin', { p_desde: f, p_hasta: f }).catch(() => []);
       for (const id of sel) {
         if ((rows || []).some(r => r.empleado_id === id && r.fecha === f && r.entrada)) { con.push((E.empleados.find(e => e.id === id) || {}).nombre); continue; }
-        await rpc('nom_admin_set', { p_col: 'days', p_id: id + '_' + f, p_data: { empId: id, date: f, kind: 'rest', confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: 'Descanso marcado por el administrador' + (nota ? ' · ' + nota : '') } });
+        await rpc('nom_admin_set', { p_col: 'days', p_id: id + '_' + f, p_data: { empId: id, date: f, kind, confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: (W ? 'Jornada ordinaria marcada por el administrador' : 'Descanso marcado por el administrador') + (nota ? ' · ' + nota : '') } });
       }
       NOMW_t = 0; await cargarNomW().catch(() => {});
       if (con.length) { $('mdErr').textContent = 'No se marcó a ' + con.join(', ') + ': ya tiene marcas ese día.'; $('mdOk').disabled = false; }
       else cerrarModal();
-      toast('Descanso marcado'); if (tabActual === 'asis') pintarAsis();
+      toast(W ? 'Jornada ordinaria marcada' : 'Descanso marcado'); if (tabActual === 'asis') pintarAsis();
     } catch (e) { $('mdErr').textContent = e.message; $('mdOk').disabled = false; }
   };
 }
-$('aDescanso').onclick = marcarDescanso;
+$('aDescanso').onclick = () => marcarDescanso('rest');
+$('aJornada').onclick = () => marcarDescanso('work');
 function diasSinMarca(rows, desde, hasta) {
   const horaB = new Date(Date.now() - 5 * 3600e3).getUTCHours(), out = [];
   const docs = ((NOMW && NOMW.docs) || {}).days || [];
