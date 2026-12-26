@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226121252';
+  var V = '20261226121559';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -650,6 +650,9 @@ function chips(cont, items, key, onPick) {
 // ---- Registrar ----
 const empresaSel = () => cfg.empresas.find(e => e.id === sel.empresa);
 const tipoSel = () => cfg.tipos.find(t => t.id === sel.tipo);
+// Foto obligatoria según el tipo; algunos tipos la eximen según quién recibe (p. ej. Recogida entregada a Yuneisy)
+const fotoOblig = t => !!t && t.foto === 'obligatoria' && !((t.receptores_sin_foto || []).includes(sel.receptor) && sel.receptor);
+const pintarLFoto = () => { const t = tipoSel(); if (t) $('lFoto').textContent = 'Foto del soporte' + (fotoOblig(t) ? ' (obligatoria)' : ' (opcional)'); try { if (VARIOS.length) pintarVarios(); } catch (e) { } };
 function pintarUsuarios() {
   const emp = empresaSel(); const us = emp ? emp.usuarios : [];
   if (us.length === 1) sel.usuario = us[0].id; else if (!us.some(u => u.id === sel.usuario)) sel.usuario = null;
@@ -681,7 +684,7 @@ function pintarReceptor() {
   if (pideRec(t)) {
     $('lReceptor').textContent = t.pide === 'empleado' ? '¿A quién se le entregó?' : '¿Quién recibió?';
     if (sel.receptor && !recLista().some(x => x.id === sel.receptor)) sel.receptor = null;
-    chips('cReceptor', recLista(), 'receptor');
+    chips('cReceptor', recLista(), 'receptor', pintarLFoto);
   }
   $('gProveedor').classList.toggle('hidden', !(t && t.pide === 'proveedor'));
   $('gValor').classList.toggle('hidden', !!(t && t.pide_valor === false));
@@ -689,7 +692,7 @@ function pintarReceptor() {
   $('gFoto').classList.toggle('hidden', !(t && t.foto !== 'no') || !!editando);
   $('gComentario').classList.toggle('hidden', !(t && t.comentario && t.comentario !== 'no'));
   if (t) $('lComentario').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)');
-  if (t) $('lFoto').textContent = 'Foto del soporte' + (t.foto === 'obligatoria' ? ' (obligatoria)' : ' (opcional)');
+  pintarLFoto();
   if (typeof aplicarVarios === 'function') aplicarVarios();
 }
 $('iBuscarProv').addEventListener('input', pintarProveedores);
@@ -773,7 +776,7 @@ function pintarVarios() {
       <input class="valor" inputmode="numeric" placeholder="$ 0" data-vv="${i}" value="${v.valor ? COP(v.valor) : ''}" style="flex:1;min-width:0">
       <input type="time" data-vh="${i}" value="${v.hora || ''}" style="width:112px">
       ${VARIOS.length > 1 ? `<button type="button" class="link" data-vx="${i}" title="Quitar" style="color:var(--rojo)">✕</button>` : ''}</div>
-      ${conFoto ? `<label class="foto-box" for="vf${i}">${v.url ? `<img src="${v.url}" alt="">Cambiar foto` : '📷 Foto' + (t.foto === 'obligatoria' ? ' (obligatoria)' : ' (opcional)')}</label><input id="vf${i}" data-vf="${i}" type="file" accept="image/*" class="hidden">` : ''}</div>`).join('');
+      ${conFoto ? `<label class="foto-box" for="vf${i}">${v.url ? `<img src="${v.url}" alt="">Cambiar foto` : '📷 Foto' + (fotoOblig(t) ? ' (obligatoria)' : ' (opcional)')}</label><input id="vf${i}" data-vf="${i}" type="file" accept="image/*" class="hidden">` : ''}</div>`).join('');
   $('variosLista').querySelectorAll('[data-vv]').forEach(x => x.oninput = () => { const d = x.value.replace(/\D/g, '').slice(0, 12); x.value = d ? COP(d) : ''; VARIOS[+x.dataset.vv].valor = Number(d) || 0; });
   $('variosLista').querySelectorAll('[data-vh]').forEach(x => x.onchange = () => { VARIOS[+x.dataset.vh].hora = x.value; });
   $('variosLista').querySelectorAll('[data-vx]').forEach(x => x.onclick = () => { const v = VARIOS.splice(+x.dataset.vx, 1)[0]; if (v && v.url) URL.revokeObjectURL(v.url); pintarVarios(); });
@@ -801,7 +804,7 @@ function validarVarios(t) {
     if (v.valor < 1000) return `El valor mínimo es $1.000 (movimiento ${n}).`;
     if (!v.hora) return `Escribe la hora del movimiento ${n}.`;
     if (hoy && v.hora > ahora) return `La hora del movimiento ${n} no puede ser posterior a la actual.`;
-    if (t.foto === 'obligatoria' && !v.blob) return `Falta la foto del movimiento ${n}.`;
+    if (fotoOblig(t) && !v.blob) return `Falta la foto del movimiento ${n}.`;
   }
   return '';
 }
@@ -818,7 +821,7 @@ $('bContinuar').onclick = () => {
   else if (pideRec(t) && !sel.receptor) err = t.pide === 'empleado' ? 'Selecciona a quién se le entregó.' : 'Selecciona quién recibió.';
   else if (t.pide === 'proveedor' && !sel.proveedor && !sel.proveedorNuevo) err = 'Selecciona o agrega la empresa que cobra.';
   else if (t.comentario === 'obligatorio' && !$('iComentario').value.trim()) err = 'Escribe el comentario: para qué fue.';
-  if (!err && !modoVarios() && t.foto === 'obligatoria' && !fotoBlob && !editando) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; elegirFoto($('iFoto')); return; }
+  if (!err && !modoVarios() && fotoOblig(t) && !fotoBlob && !editando) { $('fErr').textContent = 'Toma la foto del soporte para continuar.'; seguirTrasFoto = true; elegirFoto($('iFoto')); return; }
   else if (!err && $('chkAtrasado').checked && (!$('iFecha').value || $('iFecha').value > $('iFecha').max || $('iFecha').value < $('iFecha').min)) err = 'Elige una fecha anterior a hoy (máximo 31 días atrás).';
   $('fErr').textContent = err;
   if (err) return;
