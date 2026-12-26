@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226084259';
+  var V = '20261226084800';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1383,7 +1383,7 @@ function abrirDetalleArq(r) {
   if (puede('arq') && !r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(7)) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<details id="dPosBox" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--verde)">${r.venta_pos ? '✏️ Editar' : '＋ Agregar'} detalle de la venta según el POS</summary>
       ${ventaPosInputs(r.venta_pos)}<div class="error" id="dPosErr"></div><button class="btn" style="margin-top:10px" id="dPosGuardar">Guardar detalle</button></details>`);
-    activarVentaPos($('dPosBox'));
+    activarVentaPos($('dPosBox'), () => efectivoPos($('dPosBox'), r.venta_total)); efectivoPos($('dPosBox'), r.venta_total);
     $('dPosGuardar').onclick = async () => {
       try { const x = await rpc('arq_venta_pos', { p_token: token, p_id: r.id, p_detalle: leerVentaPos($('dPosBox')) }); r.venta_pos = x.venta_pos; toast('✓ Detalle del POS guardado'); await cargarMisArqueos(); abrirDetalleArq(misArq.find(y => y.id === r.id) || r); }
       catch (e) { $('dPosErr').textContent = msgError(e); }
@@ -1515,7 +1515,7 @@ async function abrirArqueo(c) {
       <label for="arqVenta">Venta total del día (según el sistema)</label>
       <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
       <details id="arqPosBox" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--verde)">Detalle de la venta según el POS (opcional)</summary>
-        <div class="muted" style="font-size:13px;margin:6px 0">Copia del reporte del POS cuánto fue por cada medio de pago. Es una guía para comparar con lo reportado en el aplicativo, aunque no coincida.</div>
+        <div class="muted" style="font-size:13px;margin:6px 0">La venta se toma como 100% efectivo. Si el POS indica pagos por otros medios, escríbelos aquí y se descuentan del efectivo. Es una guía para comparar con lo reportado en el aplicativo.</div>
         ${ventaPosInputs(null)}<div class="muted" id="arqPosSuma" style="font-size:13px;margin-top:6px"></div></details>
     </div>
     <div class="card">
@@ -1544,8 +1544,8 @@ async function abrirArqueo(c) {
     catch { toast('No se pudo leer la foto. Intenta con otra.'); }
   }));
   $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; sumaPos(); });
-  const sumaPos = () => { const d = leerVentaPos($('arqPosBox')), t = Object.values(d).reduce((a, v) => a + v, 0), vt = Number($('arqVenta').value.replace(/\D/g, '')) || 0;
-    $('arqPosSuma').innerHTML = t ? `Suma de medios: <b>${COP(t)}</b>${vt ? (t === vt ? ' · ✓ coincide con la venta total' : ` · diferencia con la venta total: <b>${COP(t - vt)}</b>`) : ''}` : ''; };
+  const sumaPos = () => { const vt = Number($('arqVenta').value.replace(/\D/g, '')) || 0, e = efectivoPos($('arqPosBox'), vt);
+    $('arqPosSuma').innerHTML = vt && e < 0 ? '<span style="color:var(--rojo)">Los otros medios suman más que la venta total: revisa los valores.</span>' : ''; };
   activarVentaPos($('arqPosBox'), sumaPos);
   $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
   $('arqRevisar').onclick = revisarArqueo;
@@ -1663,14 +1663,19 @@ document.addEventListener('click', e => {
 // ---- Detalle de la venta según el POS, por medio de pago (guía para comparar con lo reportado) ----
 const MEDIOS_POS = ['Efectivo', 'Bancolombia', 'Nequi', 'DaviPlata', 'Redeban', 'Bold', 'Otros'];
 function ventaPosInputs(vp) {
-  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px">${MEDIOS_POS.map(m => `<div><label style="margin:4px 0 2px;font-size:13px">${m}</label>
+  // El efectivo no se escribe: es la venta total menos lo que el POS indique en los otros medios
+  return `<div class="vposEf" style="margin:4px 0 8px;font-size:14px">💵 Efectivo según el POS: <b class="vposEfV">—</b> <span class="muted" style="font-size:12px">(venta total − otros medios)</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px">${MEDIOS_POS.filter(m => m !== 'Efectivo').map(m => `<div><label style="margin:2px 0;font-size:12px">${m}</label>
     <input data-vpos="${m}" inputmode="numeric" placeholder="$ 0" value="${vp && vp[m] ? COP(vp[m]) : ''}" style="padding:10px 12px"></div>`).join('')}</div>`;
 }
+function efectivoPos(box, venta) { const o = leerVentaPos(box), t = Object.values(o).reduce((a, v) => a + v, 0), e = (Number(venta) || 0) - t; const el = box.querySelector('.vposEfV'); if (el) { el.textContent = venta ? COP(e) : '—'; el.style.color = e < 0 ? 'var(--rojo)' : ''; } return e; }
 function activarVentaPos(box, cb) { box.querySelectorAll('[data-vpos]').forEach(i => i.oninput = () => { const v = i.value.replace(/\D/g, '').slice(0, 12); i.value = v ? COP(v) : ''; cb && cb(); }); }
-function leerVentaPos(box) { const o = {}; box.querySelectorAll('[data-vpos]').forEach(i => { const v = Number(i.value.replace(/\D/g, '')); if (v > 0) o[i.dataset.vpos] = v; }); return o; }
+function leerVentaPos(box) { const o = {}; box.querySelectorAll('[data-vpos]').forEach(i => { if (i.dataset.vpos === 'Efectivo') return; const v = Number(i.value.replace(/\D/g, '')); if (v > 0) o[i.dataset.vpos] = v; }); return o; }
 // Compara lo que dice el POS con lo reportado en el aplicativo
 function compararPos(vp, r, porTipo) {
-  if (!vp || !Object.keys(vp).length) return '';
+  if (!r || !(Number(r.venta_total) > 0) || r.sin_venta) return '';
+  vp = Object.assign({}, vp || {}); delete vp.Efectivo;
+  const otros = Object.values(vp).reduce((a, v) => a + v, 0); vp.Efectivo = Math.max(0, Number(r.venta_total) - otros);
   const rep = {}; (porTipo || []).forEach(t => { rep[t.tipo.toLowerCase()] = (rep[t.tipo.toLowerCase()] || 0) + Number(t.valor); });
   const bill = MEDIOS_POS.filter(m => m !== 'Efectivo' && m !== 'Otros'), movTot = (porTipo || []).reduce((a, t) => a + Number(t.valor), 0);
   const salidas = movTot - bill.reduce((a, m) => a + (rep[m.toLowerCase()] || 0), 0);
@@ -1683,7 +1688,7 @@ function compararPos(vp, r, porTipo) {
   return `<div style="margin-top:12px"><b>Venta según el POS vs. aplicativo</b>
     <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px"><tr class="muted" style="font-size:12px"><td>Medio</td><td style="text-align:right">POS</td><td style="text-align:right">Aplicativo</td><td style="text-align:right">Dif.</td></tr>${filas}
     <tr style="border-top:1px solid var(--borde)"><td><b>Total POS</b></td><td style="text-align:right"><b>${COP(tPos)}</b></td><td colspan="2" class="muted" style="text-align:right;font-size:12px">${r && r.venta_total ? (tPos === Number(r.venta_total) ? 'igual a la venta total' : 'venta total ' + COP(r.venta_total)) : ''}</td></tr></table>
-    <div class="muted" style="font-size:12px;margin-top:4px">Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…).</div></div>`;
+    <div class="muted" style="font-size:12px;margin-top:4px">POS: efectivo = venta total − otros medios. Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…).</div></div>`;
 }
 // ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
 const NIVELES = [
