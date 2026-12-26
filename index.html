@@ -294,7 +294,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <!-- VER DÍA AUTORIZADO -->
 <div class="overlay hidden" id="ovBase">
   <div class="sheet"><h1 style="margin:0 0 4px">Caja y base de hoy</h1>
-    <p class="muted" style="margin:0 0 8px">Confirma qué caja vas a usar hoy y cuánto dinero hay de base al empezar. Cuenta el efectivo antes de escribirlo.</p>
+    <p class="muted" style="margin:0 0 8px">Confirma qué caja vas a usar hoy y si está la base con la que quedó en el último conteo.</p>
     <div id="obCuerpo"></div>
   </div>
 </div>
@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226084800';
+  var V = '20261226092714';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1293,31 +1293,39 @@ async function pedirCajaBase(forzar) {
   if (!CB.cajas.length || (CB.declarada && !forzar)) { pintarAvisoBase(); return; }
   const disp = CB.cajas.filter(c => !c.arqueada);
   let selC = (disp.find(c => c.sugerida) || (disp.length === 1 ? disp[0] : null) || {}).usuario_id || null;
+  let otro = false;
   const pintar = () => {
+    const c0 = disp.find(x => x.usuario_id === selC);
     $('obCuerpo').innerHTML = `<label>¿Qué caja vas a usar hoy?</label><div class="chips" id="obCajas">${disp.map(c => `<button type="button" class="chip ${c.usuario_id === selC ? 'on' : ''}" data-obc="${c.usuario_id}">${esc(c.caja)}${multiEmpresa() ? ' · ' + esc(c.empresa) : ''}${c.sugerida ? ' ⭐' : ''}</button>`).join('')}</div>
-      <label for="obBase">Base de inicio (efectivo que hay en la caja)</label><input id="obBase" class="valor" inputmode="numeric" placeholder="$ 0">
-      <div class="error" id="obErr"></div>
-      <button class="btn" id="obOk" style="margin-top:10px">Confirmar caja y base</button>
+      ${c0 ? `<div class="resumen" style="margin-top:12px"><div><span>${c0.ultimo_conteo ? 'En el último conteo (' + fechaCortaE(c0.ultimo_conteo) + ') quedó de base' : 'No hay conteo anterior de esta caja: base'}</span><b>${COP(c0.base_sistema)}</b></div></div>
+        <p style="margin:10px 0 4px;font-weight:600">¿Hay ese valor en la caja?</p>
+        <div id="obOtroBox" class="${otro ? '' : 'hidden'}"><label for="obBase">¿Cuánto hay?</label><input id="obBase" class="valor" inputmode="numeric" placeholder="$ 0"></div>
+        <div class="error" id="obErr"></div>
+        ${otro ? `<button class="btn" id="obOk" style="margin-top:10px">Reportar este valor</button><button class="btn sec" id="obVolver" style="margin-top:8px">Cancelar, sí hay ${COP(c0.base_sistema)}</button>`
+          : `<button class="btn" id="obSi" style="margin-top:6px">✅ Sí, hay ${COP(c0.base_sistema)}</button><button class="btn sec" id="obOtro" style="margin-top:8px">Hay otro valor (reportar novedad)</button>`}`
+      : '<p class="muted" style="margin-top:10px">Elige la caja para ver su base.</p><div class="error" id="obErr"></div>'}
       <button class="link" id="obNo" style="width:100%;margin-top:12px;text-align:center">Hoy no voy a usar caja</button>`;
-    $('obCajas').querySelectorAll('[data-obc]').forEach(b => b.onclick = () => { selC = b.dataset.obc; $('obCajas').querySelectorAll('[data-obc]').forEach(x => x.classList.toggle('on', x === b)); });
-    $('obBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
+    $('obCajas').querySelectorAll('[data-obc]').forEach(b => b.onclick = () => { selC = b.dataset.obc; otro = false; pintar(); });
+    if ($('obBase')) { $('obBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; }; $('obBase').focus(); }
+    if ($('obOtro')) $('obOtro').onclick = () => { otro = true; pintar(); };
+    if ($('obVolver')) $('obVolver').onclick = () => { otro = false; pintar(); };
+    if ($('obSi')) $('obSi').onclick = () => declarar(c0, Number(c0.base_sistema));
     $('obNo').onclick = () => { $('ovBase').classList.add('hidden'); try { sessionStorage.setItem('sinCaja_' + cfg.hoy, '1'); } catch (e) { } pintarAvisoBase(); };
-    $('obOk').onclick = async () => {
-      const c = disp.find(x => x.usuario_id === selC), v = $('obBase').value.replace(/\D/g, '');
-      if (!c) { $('obErr').textContent = 'Elige la caja que vas a usar.'; return; }
-      if (v === '') { $('obErr').textContent = 'Escribe la base de inicio (si no hay dinero, escribe 0).'; return; }
-      $('obOk').disabled = true;
-      try {
-        const r = await rpc('asis_declarar_base', { p_token: token, p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_base: Number(v) });
-        $('obCuerpo').innerHTML = r.coincide
-          ? `<div class="aviso" style="background:#ecfdf3;border-color:#abefc6;color:#067647;font-size:16px">✅ <b>Base confirmada:</b> ${COP(r.base_declarada)} en la caja ${esc(c.caja)}. Coincide con el último conteo.</div><button class="btn" id="obFin" style="margin-top:12px">Listo</button>`
-          : `<div class="aviso" style="background:#fef3f2;border-color:#fecdca;color:#b42318;font-size:16px">⚠️ <b>La base no coincide.</b><br>Declaraste ${COP(r.base_declarada)} y según el último conteo debería haber ${COP(r.base_sistema)} (diferencia ${COP(r.base_declarada - r.base_sistema)}).</div>
-             <p class="muted">Ya se le avisó al administrador. Vuelve a contar el efectivo; si te equivocaste, puedes declararla otra vez.</p>
-             <button class="btn sec" id="obOtra" style="margin-top:6px">Volver a declarar</button><button class="btn" id="obFin" style="margin-top:10px">Entendido</button>`;
-        $('obFin').onclick = () => { $('ovBase').classList.add('hidden'); pedirCajaBase(false); };
-        if ($('obOtra')) $('obOtra').onclick = () => pedirCajaBase(true);
-      } catch (e) { $('obErr').textContent = msgError(e); $('obOk').disabled = false; }
+    if ($('obOk')) $('obOk').onclick = () => {
+      const v = $('obBase').value.replace(/\D/g, '');
+      if (v === '') { $('obErr').textContent = 'Escribe cuánto hay en la caja (si no hay dinero, escribe 0).'; return; }
+      declarar(c0, Number(v));
     };
+  };
+  const declarar = async (c, base) => {
+    document.querySelectorAll('#obCuerpo .btn').forEach(b => b.disabled = true);
+    try {
+      const r = await rpc('asis_declarar_base', { p_token: token, p_empresa: c.empresa_id, p_usuario: c.usuario_id, p_base: base });
+      $('obCuerpo').innerHTML = r.coincide
+        ? `<div class="aviso" style="background:#ecfdf3;border-color:#abefc6;color:#067647;font-size:16px">✅ <b>Base confirmada:</b> ${COP(r.base_declarada)} en la caja ${esc(c.caja)}.</div><button class="btn" id="obFin" style="margin-top:12px">Listo</button>`
+        : `<div class="aviso" style="background:#fffaeb;border-color:#fedf89;color:#b54708;font-size:16px">⚠️ <b>Novedad reportada.</b><br>En la caja ${esc(c.caja)} hay ${COP(r.base_declarada)} y según el último conteo debía haber ${COP(r.base_sistema)} (diferencia ${COP(r.base_declarada - r.base_sistema)}). Ya se le avisó al administrador.</div><button class="btn" id="obFin" style="margin-top:12px">Entendido</button>`;
+      $('obFin').onclick = () => { $('ovBase').classList.add('hidden'); pedirCajaBase(false); };
+    } catch (e) { $('obErr') && ($('obErr').textContent = msgError(e)); document.querySelectorAll('#obCuerpo .btn').forEach(b => b.disabled = false); }
   };
   if (!disp.length) { pintarAvisoBase(); return; }
   pintar(); $('ovBase').classList.remove('hidden');
