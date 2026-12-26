@@ -280,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226092714';
+  var V = '20261226114007';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -310,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226092714"></script>
+<script src="recargos.js?v=20261226114007"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -734,6 +734,7 @@ async function abrirArqRapido(ref) {
       <div class="top"><span>Movimientos del día</span><b>${COP(movs)}</b></div>
     </div>
  ${!movs && !(a && a.sin_venta) ? `<div class="alerta" style="margin-top:10px"><span>Esta caja no tiene movimientos registrados este día.<br><span style="font-weight:400;font-size:13px">Si los tienes en texto, impórtalos antes de cerrar el arqueo.</span></span><button class="btn peq" id="arImportar">📝 Pegar movimientos</button></div>` : ''}
+    ${a && a.sin_venta ? `<div class="alerta" style="margin-top:10px;display:block">Esta caja está marcada <b>sin venta</b> este día.<div style="margin-top:8px"><button class="btn peq sec" id="arQuitarSV">↩️ Quitar «sin venta»</button></div><span class="muted" style="font-size:12px;font-weight:400">La caja vuelve a quedar con venta y conteo por registrar. Queda en el historial.</span></div>` : ''}
     <label for="arVenta">Venta del día</label><input id="arVenta" inputmode="numeric" placeholder="$ 0" value="${a && a.venta_registrada !== false && !a.sin_venta ? COP(a.venta_total) : ''}">
     <details id="arPosBox" style="margin-top:8px" ${a && a.venta_pos ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;color:var(--verde)">Detalle de la venta según el POS (opcional)</summary>
       <p class="muted" style="font-size:12px;margin:4px 0">La venta se toma como 100% efectivo; lo que escribas en otros medios (según el POS) se descuenta del efectivo. Guía para comparar con lo reportado.</p>${ventaPosInputs(a && a.venta_pos)}<div class="muted" id="arPosSuma" style="font-size:12px;margin-top:4px"></div></details>
@@ -799,6 +800,12 @@ async function abrirArqRapido(ref) {
     }
     if (!Object.keys(k.conteo).length && !Object.keys(k.retiro).length && !confirm('No escribiste ningún conteo: el efectivo quedará en $0. ¿Guardar así? (Si no tienes el conteo, usa "Conteo automático").')) return;
     guardar({ venta_total: venta, conteo: k.conteo, conteo_retiro: k.retiro }, 'Arqueo con conteo por denominaciones (administrador)', 'arGuardar');
+  };
+  if ($('arQuitarSV')) $('arQuitarSV').onclick = async () => {
+    const c2 = prompt('¿Por qué quitas «sin venta» de esta caja? (opcional)', '');
+    if (c2 === null) return;
+    try { await rpc('arq_admin_quitar_sin_venta', { p_id: a.id, p_comentario: c2 }); toast('Se quitó «sin venta»: registra la venta y el conteo'); abrirArqRapido(ref); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } }
+    catch (e) { $('arErr').textContent = e.message; }
   };
   if ($('arAutoOff')) $('arAutoOff').onclick = async () => {
     if (!confirm('¿Quitar el conteo automático? El efectivo queda fijo en ' + COP(a.efectivo_contado) + ' y ya no se ajusta solo.')) return;
@@ -2024,12 +2031,12 @@ function verArqueo(r) {
     ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>${r.creado_por_admin ? 'Confirmar base inicial' : r.base_original != null ? 'Validar corrección de base' : 'Validar base sugerida'}</h3>${r.base_original != null ? `<p class="muted" style="margin:0 0 6px">${esc(r.responsable || r.empleado || 'El cajero')} propone ${COP(r.base_inicial)} en lugar de ${COP(r.base_original)}${r.base_motivo ? ' · 💬 ' + esc(r.base_motivo) : ''}. Si la rechazas, vuelve a ${COP(r.base_original)}.</p>` : ''}<input id="vbBase" inputmode="numeric" value="${r.creado_por_admin && Number(r.base_inicial) === 0 ? '' : COP(r.base_inicial)}" placeholder="$ 0"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
     ${!r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
     ${r.historial && r.historial.length ? `<h3>Historial</h3><div class="muted" style="font-size:12px;max-height:140px;overflow:auto">${r.historial.map(h => {
-      const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado' }[h.accion] || 'Cambio';
+      const a = h.antes || {}; const acc = { cuadrar: 'Cuadrado', quitar_cuadre: 'Quitó el cuadre', editar: 'Editado', quitar_sin_venta: 'Quitó «sin venta»', venta_pos: 'Detalle del POS' }[h.accion] || 'Cambio';
       const det = [a.retiro ? 'retiro ' + COP(a.retiro) : '', a.venta_total != null ? 'venta ' + COP(a.venta_total) : '', a.base_inicial != null ? 'base ' + COP(a.base_inicial) : '', a.efectivo_contado != null ? 'contado ' + COP(a.efectivo_contado) : '', a.diferencia != null ? 'diferencia ' + COP(a.diferencia) : ''].filter(Boolean).join(', ');
       return `<div>${new Date(h.en).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' })} · ${acc} por ${esc(h.por)}${h.comentario ? ' · 💬 ' + esc(h.comentario) : ''}${det ? '. Antes: ' + det : ''}</div>`;
     }).join('')}</div>` : ''}
     <div class="error" id="vErr"></div>
-    <div class="fila">${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '' : ''}${!r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
+    <div class="fila">${!r.anulado && r.sin_venta ? '<button class="btn sec" id="vQuitarSV">↩️ Quitar «sin venta»</button>' : ''}${!r.anulado && !r.sin_venta ? `<button class="btn sec" id="vCuadrar">${r.cuadrado_admin ? 'Quitar cuadre' : 'Cuadrar ($0)'}</button><button class="btn sec" id="vEditar">Editar arqueo</button>${r.empleado_id ? `<button class="btn sec" id="vAutorizar">${r.edicion_hasta && new Date(r.edicion_hasta) > new Date() ? 'Corrección autorizada hasta ' + hora(r.edicion_hasta) : 'Autorizar corrección al responsable'}</button>` : ''}` : ''}${!r.anulado ? '' : ''}${!r.anulado ? '<button class="btn sec" id="vResp">Guardar responsable</button>' : ''}<button class="btn" onclick="cerrarModal()">Cerrar</button></div>`, true);
   enlazarNav({ empresa_id: r.empresa_id, usuario_id: r.usuario_id, nombre: r.caja, empresa: r.empresa }, r.fecha);
   const listo = async msg => { cerrarModal(); toast(msg); await cargarEstado(); cargarArq(); cargarCajasAdm(); };
   if ($('vbBase')) {
@@ -2043,6 +2050,8 @@ function verArqueo(r) {
     try { await rpc('arq_admin_cuadrar', { p_id: r.id, p_cuadrar: !r.cuadrado_admin, p_comentario: c }); listo(r.cuadrado_admin ? 'Cuadre eliminado' : 'Arqueo cuadrado en $0'); } catch (e) { $('vErr').textContent = e.message; }
   };
   if ($('vEditar')) $('vEditar').onclick = () => editarArqueo(r, listo);
+  if ($('vQuitarSV')) $('vQuitarSV').onclick = async () => { const c2 = prompt('¿Por qué quitas «sin venta» de esta caja? (opcional)', ''); if (c2 === null) return;
+    try { await rpc('arq_admin_quitar_sin_venta', { p_id: r.id, p_comentario: c2 }); listo('Se quitó «sin venta»: registra la venta y el conteo'); } catch (e) { $('vErr').textContent = e.message; } };
   if ($('vPosBox')) { activarVentaPos($('vPosBox'), () => efectivoPos($('vPosBox'), r.venta_total)); efectivoPos($('vPosBox'), r.venta_total); $('vPosGuardar').onclick = async () => { try { await rpc('arq_admin_venta_pos', { p_id: r.id, p_detalle: leerVentaPos($('vPosBox')) }); listo('Detalle del POS guardado'); } catch (e) { $('vErr').textContent = e.message; } }; }
   if ($('vAutorizar')) $('vAutorizar').onclick = async () => {
     const h = prompt(`¿Por cuántas horas autorizas a ${r.empleado} a corregir este arqueo? (1 a 48; 0 para quitar la autorización)`, '2');
