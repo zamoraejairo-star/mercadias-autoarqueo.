@@ -280,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226114532';
+  var V = '20261226114809';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -310,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226114532"></script>
+<script src="recargos.js?v=20261226114809"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1962,8 +1962,8 @@ function pintarArq() {
   const baseRes = base.filter(r => (!arqF.fecha || r.fecha === arqF.fecha) && (!arqF.caja || r.empresa_id + '|' + (r.usuario_id || '') === arqF.caja) && (!arqF.resp || (r.empleado_id || 'ninguno') === arqF.resp));
   const cuenta = k => baseRes.filter(r => k === 'avisos' ? tieneAvisos(r) : resTipo(r) === k).length, rs = resSel();
   const lblRes = !rs.length ? 'Todos' : rs.map(k => RES_OPC.find(o => o[0] === k)[1]).join(', ');
-  const checkRes = `<div style="position:relative"><label>Resultado</label>
-      <button type="button" id="afResBtn" style="width:100%;text-align:left;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer;display:flex;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lblRes)}</span><span>▾</span></button>
+  const checkRes = `<div style="position:relative"><label>Resultado <span class="muted" style="font-weight:400;font-size:12px">· marca uno o varios</span></label>
+      <button type="button" id="afResBtn" style="width:100%;text-align:left;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer;display:flex;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">☑️ ${esc(lblRes)}</span><span>▾</span></button>
       <div id="afResPanel" class="hidden" style="position:absolute;z-index:20;top:100%;left:0;min-width:240px;background:#fff;border:1px solid var(--borde);border-radius:12px;box-shadow:0 10px 28px #0002;padding:8px;margin-top:4px">
         <label style="display:flex;align-items:center;gap:10px;padding:8px;margin:0;cursor:pointer;font-weight:700;border-bottom:1px solid var(--borde)"><input type="checkbox" data-resc="" ${rs.length ? '' : 'checked'} style="width:18px;height:18px"> Todos <span class="muted" style="margin-left:auto">${baseRes.length}</span></label>
         ${RES_OPC.map(([k, l, c]) => `<label style="display:flex;align-items:center;gap:10px;padding:8px;margin:0;cursor:pointer;font-weight:600;color:${c}"><input type="checkbox" data-resc="${k}" ${rs.includes(k) ? 'checked' : ''} style="width:18px;height:18px"> ${l} <span class="muted" style="margin-left:auto">${cuenta(k)}</span></label>`).join('')}
