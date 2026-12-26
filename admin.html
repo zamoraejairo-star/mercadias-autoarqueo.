@@ -280,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226114007';
+  var V = '20261226114109';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -310,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226114007"></script>
+<script src="recargos.js?v=20261226114109"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1929,7 +1929,7 @@ async function cargarArq() {
   try { arqRows = await rpc('arq_admin', { p_desde: $('qDesde').value, p_hasta: $('qHasta').value }); pintarArq(); }
   catch (e) { $('arqContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
-let arqF = { fecha: '', caja: '', resp: '', res: '' }, arqOrden = { k: 'resultado', dir: 1 };
+let arqF = { fecha: '', caja: '', resp: '', res: [] }, arqOrden = { k: 'resultado', dir: 1 };
 // Rango rápido del histórico de arqueos (Hoy, Ayer, Últimos 7 días, Este mes, Otro rango); se recuerda
 const FQ = leerF('arq', { rango: '7d', desde: '', hasta: '' });
 function aplicarRangoArq(cargar) {
@@ -1941,6 +1941,9 @@ function aplicarRangoArq(cargar) {
 ['qDesde', 'qHasta'].forEach(id => $(id).addEventListener('change', () => { FQ.rango = 'otro'; FQ.desde = $('qDesde').value; FQ.hasta = $('qHasta').value; guardarF('arq', FQ); aplicarRangoArq(false); }));
 const resTipo = r => r.anulado ? 'anulado' : r.sin_venta ? 'sinventa' : difFinal(r) < 0 ? 'faltante' : difFinal(r) > 0 ? 'sobrante' : 'cuadrada';
 const tieneAvisos = r => !r.anulado && !r.sin_venta && (r.venta_registrada === false || r.conteo_registrado === false || r.base_validacion === 'pendiente' || r.mov_manual);
+// Filtro de resultado: se pueden marcar uno, varios o ninguno (= todos)
+const resSel = () => Array.isArray(arqF.res) ? arqF.res : arqF.res ? [arqF.res] : [];
+const RES_OPC = [['faltante', 'Faltantes', 'var(--rojo)'], ['sobrante', 'Sobrantes', '#175cd3'], ['cuadrada', 'Cuadrados', 'var(--verde)'], ['sinventa', 'Sin venta', '#667085'], ['avisos', 'Datos pendientes', '#b54708'], ['anulado', 'Anulados', '#667085']];
 function pintarArq() {
   const base = arqRows.filter(r => !$('qEmpresa').value || r.empresa_id === $('qEmpresa').value);
   const uniq = (arr, key, lab) => [...new Map(arr.map(r => [key(r), lab(r)])).entries()].filter(([k]) => k != null && k !== '');
@@ -1949,21 +1952,25 @@ function pintarArq() {
   const resps = uniq(base, r => r.empleado_id || 'ninguno', r => r.empleado || 'Sin responsable').sort((a, b) => a[1].localeCompare(b[1], 'es'));
   const rows = base.filter(r => (!arqF.fecha || r.fecha === arqF.fecha) && (!arqF.caja || r.empresa_id + '|' + (r.usuario_id || '') === arqF.caja)
     && (!arqF.resp || (r.empleado_id || 'ninguno') === arqF.resp)
-    && (!arqF.res || (arqF.res === 'avisos' ? tieneAvisos(r) : resTipo(r) === arqF.res)));
+    && (!resSel().length || resSel().some(k => k === 'avisos' ? tieneAvisos(r) : resTipo(r) === k)));
   const val = { fecha: r => r.fecha + r.creado, caja: r => r.empresa + ' ' + String(r.caja).padStart(6, '0'), resp: r => r.empleado || '', base: r => Number(r.base_inicial), venta: r => Number(r.venta_total),
     movs: r => Number(r.movimientos_total), esperado: r => Number(r.esperado), contado: r => Number(r.efectivo_contado), resultado: r => r.sin_venta ? 0 : difFinal(r) };
   const fv = val[arqOrden.k] || val.fecha;
   rows.sort((a, b) => { const x = fv(a), y = fv(b); return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * arqOrden.dir; });
   const th = (k, t, n) => `<th class="${n ? 'n' : ''}" data-ord="${k}" style="cursor:pointer;user-select:none" title="Ordenar">${t}${arqOrden.k === k ? (arqOrden.dir === 1 ? ' ▲' : ' ▼') : ' <span style="opacity:.3">↕</span>'}</th>`;
   const sel = (id, todos, opts, cur) => `<select id="${id}"><option value="">${todos}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  const filtros = `<div class="filtros" style="margin-bottom:10px">
+  const baseRes = base.filter(r => (!arqF.fecha || r.fecha === arqF.fecha) && (!arqF.caja || r.empresa_id + '|' + (r.usuario_id || '') === arqF.caja) && (!arqF.resp || (r.empleado_id || 'ninguno') === arqF.resp));
+  const cuenta = k => baseRes.filter(r => k === 'avisos' ? tieneAvisos(r) : resTipo(r) === k).length, rs = resSel();
+  const chipsRes = `<div style="margin-bottom:8px"><label style="margin-bottom:4px">Resultado <span class="muted" style="font-weight:400;font-size:12px">· toca uno o varios</span></label><div class="chips" id="afResChips">
+      <button type="button" class="chip ${rs.length ? '' : 'on'}" data-res="">Todos (${baseRes.length})</button>
+      ${RES_OPC.map(([k, l, c]) => { const n = cuenta(k); return n || rs.includes(k) ? `<button type="button" class="chip ${rs.includes(k) ? 'on' : ''}" data-res="${k}" style="${rs.includes(k) ? '' : 'color:' + c}">${l} (${n})</button>` : ''; }).join('')}</div></div>`;
+  const filtros = chipsRes + `<div class="filtros" style="margin-bottom:10px">
       <div><label for="afFecha">Fecha</label>${sel('afFecha', 'Todas', fechas, arqF.fecha)}</div>
       <div><label for="afCaja">Caja</label>${sel('afCaja', 'Todas', cajasL, arqF.caja)}</div>
       <div><label for="afResp">Responsable</label>${sel('afResp', 'Todos', resps, arqF.resp)}</div>
-      <div><label for="afRes">Resultado</label>${sel('afRes', 'Todos', [['faltante', 'Faltante'], ['sobrante', 'Sobrante'], ['cuadrada', 'Cuadrada'], ['sinventa', 'Sin venta'], ['avisos', 'Con datos pendientes'], ['anulado', 'Anulados']], arqF.res)}</div>
       <div><label for="afOrden">Ordenar por</label><select id="afOrden">${[['fecha|-1', 'Más reciente'], ['fecha|1', 'Más antiguo'], ['resultado|1', 'Mayor faltante'], ['resultado|-1', 'Mayor sobrante'], ['venta|-1', 'Mayor venta'], ['venta|1', 'Menor venta'], ['caja|1', 'Caja'], ['resp|1', 'Responsable']]
         .map(([k, l]) => `<option value="${k}" ${k === arqOrden.k + '|' + arqOrden.dir ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      ${arqF.fecha || arqF.caja || arqF.resp || arqF.res ? '<div><button class="btn sec" id="afLimpiar">Quitar filtros</button></div>' : ''}
+      ${arqF.fecha || arqF.caja || arqF.resp || resSel().length ? '<div><button class="btn sec" id="afLimpiar">Quitar filtros</button></div>' : ''}
     </div>`;
   const v = rows.filter(r => !r.anulado && !r.sin_venta);
   const falt = v.filter(r => difFinal(r) < 0).reduce((s, r) => s + difFinal(r), 0), sobr = v.filter(r => difFinal(r) > 0).reduce((s, r) => s + difFinal(r), 0);
@@ -1978,9 +1985,10 @@ function pintarArq() {
       <td class="n">${COP(r.esperado)}</td><td class="n">${COP(r.efectivo_contado)}</td><td class="n">${difHtml(Number(r.diferencia), r.sin_venta, r.cuadrado_admin, r.ajuste_tolerancia)}${r.editado_en ? '<div class="muted" style="font-size:11px">editado</div>' : ''}${!r.anulado && !r.sin_venta ? [r.venta_registrada === false ? 'Venta vacía' : '', r.conteo_registrado === false ? 'Conteo vacío' : ''].filter(Boolean).map(t => `<div style="font-size:11px;color:var(--ambar);font-weight:600">⚠ ${t}</div>`).join('') : ''}</td>
       <td class="acc" style="white-space:nowrap"><button class="btn peq sec" data-arq="${r.id}">Ver</button></td></tr>`).join('')}</table></div>` : '<p class="muted">No hay arqueos con esos filtros.</p>'}</div>`;
   const on = (id, k) => { if ($(id)) $(id).onchange = () => { arqF[k] = $(id).value; pintarArq(); }; };
-  on('afFecha', 'fecha'); on('afCaja', 'caja'); on('afResp', 'resp'); on('afRes', 'res');
+  on('afFecha', 'fecha'); on('afCaja', 'caja'); on('afResp', 'resp');
+  $('afResChips').querySelectorAll('[data-res]').forEach(b => b.onclick = () => { const k = b.dataset.res, cur = resSel(); arqF.res = !k ? [] : cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]; pintarArq(); });
   $('afOrden').onchange = () => { const [k, d] = $('afOrden').value.split('|'); arqOrden = { k, dir: Number(d) }; pintarArq(); };
-  if ($('afLimpiar')) $('afLimpiar').onclick = () => { arqF = { fecha: '', caja: '', resp: '', res: '' }; pintarArq(); };
+  if ($('afLimpiar')) $('afLimpiar').onclick = () => { arqF = { fecha: '', caja: '', resp: '', res: [] }; pintarArq(); };
   $('arqContenido').querySelectorAll('[data-ord]').forEach(h => h.onclick = () => {
     const k = h.dataset.ord; arqOrden = arqOrden.k === k ? { k, dir: -arqOrden.dir } : { k, dir: ['fecha', 'venta', 'base', 'movs', 'esperado', 'contado'].includes(k) ? -1 : 1 }; pintarArq();
   });
