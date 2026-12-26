@@ -76,6 +76,13 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 .den input{padding:8px;text-align:center}.den .st{text-align:right;color:var(--gris);font-size:13px}
 .neg{color:var(--rojo);font-weight:700}.pos{color:#175cd3;font-weight:700}.cero{color:var(--verde);font-weight:700}
 .ficha-sec{border-top:1px solid var(--borde);margin-top:18px;padding-top:6px}
+
+#rkSnap{background:#fff;border:1px solid var(--borde,#e4e7ec);border-radius:14px;padding:16px;max-width:760px}
+#rkSnap h3{margin:0;font-size:18px}#rkSnap .sub{color:#667085;font-size:13px;margin:2px 0 12px}
+#rkSnap table{width:100%;border-collapse:collapse;font-size:14px}#rkSnap th{font-size:12px;color:#667085;text-align:right;font-weight:600;padding:6px 6px;border-bottom:2px solid #eaecf0}
+#rkSnap th:nth-child(-n+2),#rkSnap td:nth-child(-n+2){text-align:left}#rkSnap td{padding:7px 6px;border-bottom:1px solid #f2f4f7;text-align:right;white-space:nowrap}
+#rkSnap tr.tot td{font-weight:700;border-top:2px solid #eaecf0;border-bottom:0}#rkSnap .f{color:#b42318}#rkSnap .s{color:#175cd3}#rkSnap .pv{font-size:11px;color:#b54708;display:block}
+#rkSnap .bar{height:6px;border-radius:3px;background:#fda29b;margin-top:3px}
 </style>
 </head>
 <body>
@@ -207,6 +214,9 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><button class="btn peq sec" id="bConteoAuto" title="Activar o quitar el conteo automático por caja y rango de días">⚙︎ Conteo automático</button><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
       <p class="muted">Escribe responsable, venta o efectivo contado (o toca la base para ir al conteo de donde sale) y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. En los arqueos hechos por empleados puedes corregir aquí la base y la venta; lo demás, desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
+    <div class="card" id="rkCard"><div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="rkRangos"></div>
+      <span style="display:flex;gap:8px"><select id="rkEmpresa" style="width:auto;padding:6px 10px"></select><button class="btn peq sec" id="rkCopiar">📋 Copiar texto</button></span></div>
+      <div id="rkBox" style="margin-top:10px"></div></div>
     <div class="card"><div class="chips" id="qRangos" style="margin-bottom:8px"></div><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
       <div><label for="qHasta">Hasta</label><input type="date" id="qHasta"></div>
@@ -267,7 +277,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226075550';
+  var V = '20261226080216';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -297,7 +307,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226075550"></script>
+<script src="recargos.js?v=20261226080216"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -423,7 +433,7 @@ function recargarTab() {
   if (n === 'val') cargarVal();
   if (n === 'asis') cargarAsis();
   if (n === 'nom') { const f = $('nomFrame'); if (!f.src) cargarNomFrame(); else try { f.contentWindow.webRecargar && f.contentWindow.webRecargar(); } catch (e) { } }
-  if (n === 'arq') { cargarCajasAdm(); cargarArq(); }
+  if (n === 'arq') { cargarCajasAdm(); cargarArq(); cargarRanking(); }
 }
 document.querySelectorAll('[data-main]').forEach(t => t.onclick = () => irTab(t.dataset.main === 'mov' ? subMov : t.dataset.main));
 document.querySelectorAll('#subMov [data-tab]').forEach(t => t.onclick = () => irTab(t.dataset.tab));
@@ -1820,6 +1830,53 @@ async function arqueoAdmin(c, sinVenta, fechaParam) {
         p_retiro: $('maRetiro').value ? num('maRetiro') : null, p_retiro_comentario: $('maRetiroC').value.trim() || null });
       cerrarModal(); toast(sinVenta ? 'Caja marcada sin venta' : 'Arqueo guardado'); cargarCajasAdm(); cargarArq();
     } catch (e) { const m = e.message || ''; $('maErr').textContent = m.includes('YA_HECHO') ? 'Esa caja ya fue arqueada por ' + m.split('YA_HECHO:')[1] : m; $('maGuardar').disabled = false; }
+  };
+}
+
+// ---- Ranking de descuadres por empleado (para enviar a directivos) ----
+let RK = { r: 'mes', rows: [], desde: '', hasta: '' };
+function rangoRk(k) {
+  const h = E.hoy, ym = h.slice(0, 7);
+  if (k === 'semana') { const d = new Date(h + 'T12:00:00'), dw = (d.getDay() + 6) % 7; return [sumar(h, -dw), h]; }
+  if (k === 'mesant') { const d = new Date(ym + '-01T12:00:00'); d.setDate(0); const f = d.toISOString().slice(0, 10); return [f.slice(0, 8) + '01', f]; }
+  if (k === 'quincena') return +h.slice(8, 10) <= 15 ? [ym + '-01', h] : [ym + '-16', h];
+  return [ym + '-01', h];
+}
+async function cargarRanking() {
+  const R0 = [['semana', 'Esta semana'], ['quincena', 'Esta quincena'], ['mes', 'Este mes'], ['mesant', 'Mes anterior']];
+  $('rkRangos').innerHTML = R0.map(([k, l]) => `<button type="button" class="chip ${RK.r === k ? 'on' : ''}" data-rk="${k}">${l}</button>`).join('');
+  $('rkRangos').querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { RK.r = b.dataset.rk; cargarRanking(); });
+  if (!$('rkEmpresa').options.length) { $('rkEmpresa').innerHTML = '<option value="">Todas las empresas</option>' + (E.empresas || []).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join(''); $('rkEmpresa').onchange = cargarRanking; }
+  [RK.desde, RK.hasta] = rangoRk(RK.r);
+  $('rkBox').innerHTML = '<p class="muted">Cargando…</p>';
+  try { RK.rows = await rpc('arq_admin_ranking', { p_desde: RK.desde, p_hasta: RK.hasta, p_empresa: $('rkEmpresa').value || null }) || []; }
+  catch (e) { $('rkBox').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  pintarRanking();
+}
+function pintarRanking() {
+  const rows = RK.rows.map(r => ({ ...r, tot: +r.faltante + +r.sobrante })).sort((a, b) => a.tot - b.tot || b.cuadrados - a.cuadrados);
+  const f = d => new Date(d + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  const emp = $('rkEmpresa').value ? $('rkEmpresa').selectedOptions[0].text : 'Todas las empresas';
+  const max = Math.max(1, ...rows.map(r => r.tot)), med = ['🥇', '🥈', '🥉'];
+  const T = k => rows.reduce((a, r) => a + (+r[k] || 0), 0);
+  const prov = T('provisional');
+  $('rkBox').innerHTML = !rows.length ? '<p class="muted">No hay arqueos en este periodo.</p>' : `<div id="rkSnap">
+    <h3>🏆 Ranking de arqueos por empleado</h3>
+    <div class="sub">${esc(emp)} · ${f(RK.desde)} al ${f(RK.hasta)} · de menor a mayor descuadre</div>
+    <table><thead><tr><th>#</th><th>Empleado</th><th>Cuadrados</th><th>Faltante</th><th>Sobrante</th><th>Total descuadre</th></tr></thead><tbody>
+    ${rows.map((r, i) => `<tr><td>${i < 3 ? med[i] : i + 1}</td>
+      <td><b>${esc(r.nombre)}</b> <span style="color:#e0a100;font-size:12px">${'★'.repeat(r.estrellas)}</span>${+r.sin_arqueo ? `<span class="pv">${r.sin_arqueo} arqueo${r.sin_arqueo > 1 ? 's' : ''} sin hacer</span>` : ''}</td>
+      <td>${r.cuadrados}/${r.arqueos}</td>
+      <td class="f">${+r.faltante ? COP(r.faltante) : '—'}${+r.provisional ? `<span class="pv">incl. ${COP(r.provisional)} provisional</span>` : ''}</td>
+      <td class="s">${+r.sobrante ? COP(r.sobrante) : '—'}</td>
+      <td><b>${COP(r.tot)}</b><div class="bar" style="width:${Math.max(2, Math.round(r.tot / max * 100))}%;margin-left:auto"></div></td></tr>`).join('')}
+    <tr class="tot"><td></td><td>Total</td><td>${T('cuadrados')}/${T('arqueos')}</td><td class="f">${COP(T('faltante'))}</td><td class="s">${COP(T('sobrante'))}</td><td>${COP(T('faltante') + T('sobrante'))}</td></tr>
+    </tbody></table>
+    <div class="sub" style="margin:10px 0 0">Responsable de cada arqueo: quien lo hizo o el cajero responsable sugerido.${prov ? ' "Provisional": arqueo sin conteo o sin hacer, contado como si la caja tuviera $0 hasta que se resuelva.' : ''} Generado el ${new Date().toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</div></div>`;
+  $('rkCopiar').onclick = () => {
+    const t = `🏆 *Ranking de arqueos* · ${emp}\n${f(RK.desde)} al ${f(RK.hasta)} (de menor a mayor descuadre)\n\n` + rows.map((r, i) => `${i < 3 ? med[i] : (i + 1) + '.'} ${r.nombre}: ${COP(r.tot)} · cuadró ${r.cuadrados}/${r.arqueos}${+r.faltante ? ' · faltante ' + COP(r.faltante) : ''}${+r.sobrante ? ' · sobrante ' + COP(r.sobrante) : ''}${+r.provisional ? ' (incl. ' + COP(r.provisional) + ' provisional)' : ''}`).join('\n')
+      + `\n\n*Total:* ${COP(T('faltante') + T('sobrante'))} · faltante ${COP(T('faltante'))} · sobrante ${COP(T('sobrante'))}`;
+    navigator.clipboard.writeText(t).then(() => toast('Ranking copiado: pégalo en WhatsApp'), () => toast('No se pudo copiar'));
   };
 }
 async function cargarArq() {
