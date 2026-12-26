@@ -321,7 +321,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226080552';
+  var V = '20261226083704';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1326,7 +1326,16 @@ const claveCaja = (empresa_id, usuario_id) => empresa_id + '|' + (usuario_id || 
 function abrirDetalleArq(r) {
   $('diaTitulo').textContent = 'Arqueo · ' + r.caja;
   $('diaVence').textContent = fechaTxt(r.fecha) + ' · ' + hora(r.creado);
-  $('diaResumen').innerHTML = detalleArqueo(r);
+  $('diaResumen').innerHTML = detalleArqueo(r) + compararPos(r.venta_pos, r, r.por_tipo);
+  if (puede('arq') && !r.anulado && !r.sin_venta && r.id && r.fecha >= fechaMenos(7)) {
+    $('diaResumen').insertAdjacentHTML('beforeend', `<details id="dPosBox" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--verde)">${r.venta_pos ? '✏️ Editar' : '＋ Agregar'} detalle de la venta según el POS</summary>
+      ${ventaPosInputs(r.venta_pos)}<div class="error" id="dPosErr"></div><button class="btn" style="margin-top:10px" id="dPosGuardar">Guardar detalle</button></details>`);
+    activarVentaPos($('dPosBox'));
+    $('dPosGuardar').onclick = async () => {
+      try { const x = await rpc('arq_venta_pos', { p_token: token, p_id: r.id, p_detalle: leerVentaPos($('dPosBox')) }); r.venta_pos = x.venta_pos; toast('✓ Detalle del POS guardado'); await cargarMisArqueos(); abrirDetalleArq(misArq.find(y => y.id === r.id) || r); }
+      catch (e) { $('dPosErr').textContent = msgError(e); }
+    };
+  }
   if (puede('arq') && r.edicion_hasta && new Date(r.edicion_hasta) > new Date() && !r.anulado && !r.sin_venta) {
     $('diaResumen').insertAdjacentHTML('beforeend', `<div class="aviso" style="margin-top:14px">El administrador te autorizó a corregir este arqueo hasta las ${hora(r.edicion_hasta)}.</div><button class="btn" style="margin-top:10px" id="bCorregirArq">Corregir arqueo</button>`);
     $('bCorregirArq').onclick = () => corregirArqueo(r);
@@ -1452,6 +1461,9 @@ async function abrirArqueo(c) {
       <label class="foto-box" for="iArqPosA" id="boxArqPosA" style="margin-top:6px"><span>📷 Arqueo hecho en el POS</span></label><input id="iArqPosA" type="file" accept="image/*" class="hidden">
       <label for="arqVenta">Venta total del día (según el sistema)</label>
       <input id="arqVenta" class="valor" inputmode="numeric" placeholder="$ 0">
+      <details id="arqPosBox" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--verde)">Detalle de la venta según el POS (opcional)</summary>
+        <div class="muted" style="font-size:13px;margin:6px 0">Copia del reporte del POS cuánto fue por cada medio de pago. Es una guía para comparar con lo reportado en el aplicativo, aunque no coincida.</div>
+        ${ventaPosInputs(null)}<div class="muted" id="arqPosSuma" style="font-size:13px;margin-top:6px"></div></details>
     </div>
     <div class="card">
       <h2>Movimientos reportados hoy en esta caja</h2>
@@ -1478,7 +1490,10 @@ async function abrirArqueo(c) {
     try { arqPos[k] = await reducir(f, 1400, 0.72); const u = URL.createObjectURL(arqPos[k]); $(box).innerHTML = `<img src="${u}" alt="${n}"><span>${n} · cambiar</span>`; $('arqErr').textContent = ''; }
     catch { toast('No se pudo leer la foto. Intenta con otra.'); }
   }));
-  $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
+  $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; sumaPos(); });
+  const sumaPos = () => { const d = leerVentaPos($('arqPosBox')), t = Object.values(d).reduce((a, v) => a + v, 0), vt = Number($('arqVenta').value.replace(/\D/g, '')) || 0;
+    $('arqPosSuma').innerHTML = t ? `Suma de medios: <b>${COP(t)}</b>${vt ? (t === vt ? ' · ✓ coincide con la venta total' : ` · diferencia con la venta total: <b>${COP(t - vt)}</b>`) : ''}` : ''; };
+  activarVentaPos($('arqPosBox'), sumaPos);
   $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
   $('arqRevisar').onclick = revisarArqueo;
 }
@@ -1521,6 +1536,8 @@ async function guardarArqueo(venta) {
     const r = await rpc('arq_guardar', { p_token: token, p_empresa: arq.caja.empresa_id, p_usuario: arq.caja.usuario_id, p_venta: venta, p_conteo: conteo().c,
       p_base_sugerida: arq.datos.sin_base ? Number($('arqBase').value.replace(/\D/g, '')) : null });
     let r2 = r, sal = null; cargarMisPend();
+    const vp = leerVentaPos($('arqPosBox'));
+    if (Object.keys(vp).length) { try { const x = await rpc('arq_venta_pos', { p_token: token, p_id: r.id, p_detalle: vp }); r.venta_pos = x.venta_pos; } catch (e4) { toast('El arqueo se guardó, pero el detalle del POS no: ' + msgError(e4)); } }
     try { sal = await rpc('arq_fotos_pos', { p_token: token, p_id: r.id, p_foto_venta: fv, p_foto_arqueo: fa }); } catch (e3) { toast('El arqueo se guardó, pero las fotos del POS no: ' + msgError(e3)); }
     if (!arq.datos.sin_base && bc !== null && bc !== Number(r.base_inicial)) {
       try { r2 = await rpc('arq_sugerir_base', { p_token: token, p_id: r.id, p_base: bc, p_motivo: bm }); }
@@ -1528,7 +1545,7 @@ async function guardarArqueo(venta) {
     }
     $('arqForm').innerHTML = `<div class="card"><h2>Arqueo guardado ✓</h2><div class="muted">${esc(arq.caja.nombre)} · ${hora(r.creado)}</div>
       ${sal && sal.salida && sal.salida_arqueo ? `<div class="aviso" style="margin-top:10px">🕘 Tu salida quedó marcada a las <b>${hora(sal.salida)}</b>, la hora del arqueo. Si sigues trabajando, en Asistencia puedes eliminar esa salida.</div>` : ''}
-      ${detalleArqueo(r2)}
+      ${detalleArqueo(r2)}${compararPos(r.venta_pos, r2, arq.datos.movimientos && arq.datos.movimientos.por_tipo)}
       <button class="btn sec" style="margin-top:14px" id="arqVolver">Volver a las cajas</button></div>`;
     $('arqVolver').onclick = cargarCajas;
   } catch (e) {
@@ -1589,6 +1606,32 @@ document.addEventListener('click', e => {
   e.preventDefault(); elegirFoto(inp);
 }, true);
 
+
+// ---- Detalle de la venta según el POS, por medio de pago (guía para comparar con lo reportado) ----
+const MEDIOS_POS = ['Efectivo', 'Bancolombia', 'Nequi', 'DaviPlata', 'Redeban', 'Bold', 'Otros'];
+function ventaPosInputs(vp) {
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px">${MEDIOS_POS.map(m => `<div><label style="margin:4px 0 2px;font-size:13px">${m}</label>
+    <input data-vpos="${m}" inputmode="numeric" placeholder="$ 0" value="${vp && vp[m] ? COP(vp[m]) : ''}" style="padding:10px 12px"></div>`).join('')}</div>`;
+}
+function activarVentaPos(box, cb) { box.querySelectorAll('[data-vpos]').forEach(i => i.oninput = () => { const v = i.value.replace(/\D/g, '').slice(0, 12); i.value = v ? COP(v) : ''; cb && cb(); }); }
+function leerVentaPos(box) { const o = {}; box.querySelectorAll('[data-vpos]').forEach(i => { const v = Number(i.value.replace(/\D/g, '')); if (v > 0) o[i.dataset.vpos] = v; }); return o; }
+// Compara lo que dice el POS con lo reportado en el aplicativo
+function compararPos(vp, r, porTipo) {
+  if (!vp || !Object.keys(vp).length) return '';
+  const rep = {}; (porTipo || []).forEach(t => { rep[t.tipo.toLowerCase()] = (rep[t.tipo.toLowerCase()] || 0) + Number(t.valor); });
+  const bill = MEDIOS_POS.filter(m => m !== 'Efectivo' && m !== 'Otros'), movTot = (porTipo || []).reduce((a, t) => a + Number(t.valor), 0);
+  const salidas = movTot - bill.reduce((a, m) => a + (rep[m.toLowerCase()] || 0), 0);
+  const efApp = r && r.efectivo_contado != null && r.conteo_registrado !== false ? Number(r.efectivo_contado) - Number(r.base_inicial || 0) + salidas : null;
+  const filas = MEDIOS_POS.filter(m => vp[m] || (bill.includes(m) && rep[m.toLowerCase()])).map(m => {
+    const app = m === 'Efectivo' ? efApp : m === 'Otros' ? null : (rep[m.toLowerCase()] || 0), d = app == null ? null : app - (vp[m] || 0);
+    return `<tr><td>${m}</td><td style="text-align:right">${COP(vp[m] || 0)}</td><td style="text-align:right">${app == null ? '—' : COP(app)}</td>
+      <td style="text-align:right;font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>`; }).join('');
+  const tPos = Object.values(vp).reduce((a, v) => a + v, 0);
+  return `<div style="margin-top:12px"><b>Venta según el POS vs. aplicativo</b>
+    <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px"><tr class="muted" style="font-size:12px"><td>Medio</td><td style="text-align:right">POS</td><td style="text-align:right">Aplicativo</td><td style="text-align:right">Dif.</td></tr>${filas}
+    <tr style="border-top:1px solid var(--borde)"><td><b>Total POS</b></td><td style="text-align:right"><b>${COP(tPos)}</b></td><td colspan="2" class="muted" style="text-align:right;font-size:12px">${r && r.venta_total ? (tPos === Number(r.venta_total) ? 'igual a la venta total' : 'venta total ' + COP(r.venta_total)) : ''}</td></tr></table>
+    <div class="muted" style="font-size:12px;margin-top:4px">Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…).</div></div>`;
+}
 // ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
 const NIVELES = [
   ['Sin tolerancia de descuadre'],

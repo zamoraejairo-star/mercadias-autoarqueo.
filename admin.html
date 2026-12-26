@@ -280,7 +280,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226080552';
+  var V = '20261226083704';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -310,7 +310,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226080552"></script>
+<script src="recargos.js?v=20261226083704"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -691,6 +691,29 @@ async function irOrigenBase(c, fecha) {
   await cargarCajasAdm();
   abrirArqRapido({ fecha: d, empresa_id: c.empresa_id, usuario_id: c.usuario_id });
 }
+
+// ---- Detalle de la venta según el POS, por medio de pago (guía para comparar con lo reportado) ----
+const MEDIOS_POS = ['Efectivo', 'Bancolombia', 'Nequi', 'DaviPlata', 'Redeban', 'Bold', 'Otros'];
+function ventaPosInputs(vp) {
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px 10px">${MEDIOS_POS.map(m => `<div><label style="margin:2px 0;font-size:12px">${m}</label>
+    <input data-vpos="${m}" inputmode="numeric" placeholder="$ 0" value="${vp && vp[m] ? COP(vp[m]) : ''}"></div>`).join('')}</div>`;
+}
+function activarVentaPos(box, cb) { box.querySelectorAll('[data-vpos]').forEach(i => i.oninput = () => { const v = i.value.replace(/\D/g, '').slice(0, 12); i.value = v ? COP(v) : ''; cb && cb(); }); }
+function leerVentaPos(box) { const o = {}; box.querySelectorAll('[data-vpos]').forEach(i => { const v = Number(i.value.replace(/\D/g, '')); if (v > 0) o[i.dataset.vpos] = v; }); return o; }
+function compararPos(vp, r, porTipo) {
+  if (!vp || !Object.keys(vp).length) return '';
+  const rep = {}; (porTipo || []).forEach(t => { rep[t.tipo.toLowerCase()] = (rep[t.tipo.toLowerCase()] || 0) + Number(t.valor); });
+  const bill = MEDIOS_POS.filter(m => m !== 'Efectivo' && m !== 'Otros'), movTot = (porTipo || []).reduce((a, t) => a + Number(t.valor), 0);
+  const salidas = movTot - bill.reduce((a, m) => a + (rep[m.toLowerCase()] || 0), 0);
+  const efApp = r && r.efectivo_contado != null && r.conteo_registrado !== false ? Number(r.efectivo_contado) - Number(r.base_inicial || 0) + salidas : null;
+  const filas = MEDIOS_POS.filter(m => vp[m] || (bill.includes(m) && rep[m.toLowerCase()])).map(m => {
+    const app = m === 'Efectivo' ? efApp : m === 'Otros' ? null : (rep[m.toLowerCase()] || 0), d = app == null ? null : app - (vp[m] || 0);
+    return `<tr><td>${m}</td><td class="n">${COP(vp[m] || 0)}</td><td class="n">${app == null ? '—' : COP(app)}</td><td class="n" style="font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>`; }).join('');
+  const tPos = Object.values(vp).reduce((a, v) => a + v, 0);
+  return `<h3>Venta según el POS vs. aplicativo</h3><table><tr class="muted"><td>Medio</td><td class="n">POS</td><td class="n">Aplicativo</td><td class="n">Diferencia</td></tr>${filas}
+    <tr><td><b>Total POS</b></td><td class="n"><b>${COP(tPos)}</b></td><td colspan="2" class="n muted">${r && r.venta_total != null ? (tPos === Number(r.venta_total) ? 'igual a la venta total' : 'venta total ' + COP(r.venta_total)) : ''}</td></tr></table>
+    <p class="muted" style="font-size:12px;margin:4px 0 0">Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…). Diferencia = aplicativo − POS.</p>`;
+}
 async function abrirArqRapido(ref) {
   let cajas; try { cajas = await rpc('arq_admin_cajas', { p_fecha: ref.fecha }); } catch (e) { toast(e.message); return; }
   const c = cajas.find(x => x.empresa_id === ref.empresa_id && (x.usuario_id || null) === (ref.usuario_id || null)); if (!c) { toast('No encontré esa caja.'); return; }
@@ -706,6 +729,8 @@ async function abrirArqRapido(ref) {
     </div>
  ${!movs && !(a && a.sin_venta) ? `<div class="alerta" style="margin-top:10px"><span>Esta caja no tiene movimientos registrados este día.<br><span style="font-weight:400;font-size:13px">Si los tienes en texto, impórtalos antes de cerrar el arqueo.</span></span><button class="btn peq" id="arImportar">📝 Pegar movimientos</button></div>` : ''}
     <label for="arVenta">Venta del día</label><input id="arVenta" inputmode="numeric" placeholder="$ 0" value="${a && a.venta_registrada !== false && !a.sin_venta ? COP(a.venta_total) : ''}">
+    <details id="arPosBox" style="margin-top:8px" ${a && a.venta_pos ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;color:var(--verde)">Detalle de la venta según el POS (opcional)</summary>
+      <p class="muted" style="font-size:12px;margin:4px 0">Cuánto fue por cada medio según el reporte del POS. Guía para comparar con lo reportado en el aplicativo.</p>${ventaPosInputs(a && a.venta_pos)}<div class="muted" id="arPosSuma" style="font-size:12px;margin-top:4px"></div></details>
     <div class="chips" id="arModo" style="margin-top:12px"><button type="button" class="chip" data-modo="den">Conteo por billetes y monedas</button><button type="button" class="chip" data-modo="total">Solo el total contado</button></div>
     <div id="arGDen">${filasConteoHTML(a ? a.conteo || {} : {}, a ? a.conteo_retiro || {} : {})}</div>
     <div id="arGTot" class="hidden">
@@ -717,6 +742,9 @@ async function abrirArqRapido(ref) {
     <div class="error" id="arErr"></div>
     <div class="fila" style="flex-wrap:wrap"><button class="btn sec" id="arSinVenta">Sin venta</button>${a && a.conteo_auto ? '<button class="btn sec" id="arAutoOff" title="El efectivo queda fijo en el valor actual">Quitar conteo automático</button>' : '<button class="btn sec" id="arAuto" title="Sin conteo: el efectivo se ajusta solo para que el arqueo cuadre en $0, también si luego cambian los movimientos">Conteo automático</button>'}<span style="flex:1"></span><button class="btn sec" id="arCancelar">Cancelar</button><button class="btn" id="arGuardar" data-enter-guardar>Guardar${cola ? ' y seguir' : ''}</button></div>`, true);
   const m = $('modal');
+  const sumaPos = () => { const d = leerVentaPos(m), t = Object.values(d).reduce((x, v) => x + v, 0), vt = num('arVenta') || 0;
+    $('arPosSuma').innerHTML = t ? `Suma de medios: <b>${COP(t)}</b>${vt ? (t === vt ? ' · ✓ coincide con la venta' : ' · diferencia con la venta: <b>' + COP(t - vt) + '</b>') : ''}` : ''; };
+  activarVentaPos(m, sumaPos); sumaPos();
   const tieneDen = a && (Object.keys(a.conteo || {}).length || Object.keys(a.conteo_retiro || {}).length);
   let modo = tieneDen ? 'den' : (a && $('arTotal').value ? 'total' : (localStorage.getItem('adm-modo-conteo') || 'den'));
   const pintarModo = () => { m.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('on', b.dataset.modo === modo)); $('arGDen').classList.toggle('hidden', modo !== 'den'); $('arGTot').classList.toggle('hidden', modo !== 'total'); };
@@ -746,6 +774,8 @@ async function abrirArqRapido(ref) {
     try {
       const id = await asegurar();
       await rpc('arq_admin_editar', { p_id: id, p, p_comentario: comentario });
+      const vp = leerVentaPos(m), antes = JSON.stringify((a && a.venta_pos) || {});
+      if (JSON.stringify(vp) !== antes) await rpc('arq_admin_venta_pos', { p_id: id, p_detalle: vp });
       toast('Arqueo guardado');
       if (cola) siguienteCola(true); else if (colaD && $('rdNav')) { colaD.i++; abrirDesc(); cargarArq(); } else { cerrarModal(); if (tabActual === 'arq') { cargarCajasAdm(); cargarArq(); } if (tabActual === 'inicio') cargarInicio(); }
     } catch (e) { $('arErr').textContent = e.message; b.disabled = false; }
@@ -1981,6 +2011,8 @@ function verArqueo(r) {
     ${r.cuadrado_admin ? `<tr><td colspan="2" class="muted">Diferencia original: ${difHtml(Number(r.diferencia), false, false)} · 💬 ${esc(r.ajuste_comentario || '')}</td></tr>` : ''}</table>
     ${r.totales_manuales ? '<p class="muted">Arqueo con totales ingresados directamente por el administrador.</p>' : ''}
     ${dens.length ? `<h3>Conteo</h3><table>${dens.map(d => `<tr><td>${r.conteo[d]} × ${COP(d)}</td><td class="n">${COP(r.conteo[d] * d)}</td></tr>`).join('')}</table>` : ''}
+    ${compararPos(r.venta_pos, r, r.movimientos.por_tipo)}
+    ${!r.anulado && !r.sin_venta ? `<details id="vPosBox" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--verde)">${r.venta_pos ? '✏️ Editar' : '＋ Agregar'} detalle de la venta según el POS</summary>${ventaPosInputs(r.venta_pos)}<button class="btn peq" id="vPosGuardar" style="margin-top:8px">Guardar detalle</button></details>` : ''}
     ${r.movimientos.por_tipo.length ? `<h3>Movimientos de la caja ese día (actual)</h3><table>${r.movimientos.por_tipo.map(t => `<tr><td>${esc(t.tipo)} (${t.n})</td><td class="n">${COP(t.valor)}</td></tr>`).join('')}</table>` : ''}
     ${r.base_validacion === 'pendiente' && !r.anulado ? `<h3>${r.creado_por_admin ? 'Confirmar base inicial' : r.base_original != null ? 'Validar corrección de base' : 'Validar base sugerida'}</h3>${r.base_original != null ? `<p class="muted" style="margin:0 0 6px">${esc(r.responsable || r.empleado || 'El cajero')} propone ${COP(r.base_inicial)} en lugar de ${COP(r.base_original)}${r.base_motivo ? ' · 💬 ' + esc(r.base_motivo) : ''}. Si la rechazas, vuelve a ${COP(r.base_original)}.</p>` : ''}<input id="vbBase" inputmode="numeric" value="${r.creado_por_admin && Number(r.base_inicial) === 0 ? '' : COP(r.base_inicial)}" placeholder="$ 0"><div class="fila"><button class="btn rojo" id="vbNo">Rechazar</button><button class="btn" id="vbSi">Validar con este valor</button></div>` : ''}
     ${!r.anulado ? `<h3>Responsable</h3><select id="vrResp"><option value="">Nadie</option>${E.empleados.map(e => `<option value="${e.id}" ${e.nombre === r.empleado ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select>` : ''}
@@ -2004,6 +2036,7 @@ function verArqueo(r) {
     try { await rpc('arq_admin_cuadrar', { p_id: r.id, p_cuadrar: !r.cuadrado_admin, p_comentario: c }); listo(r.cuadrado_admin ? 'Cuadre eliminado' : 'Arqueo cuadrado en $0'); } catch (e) { $('vErr').textContent = e.message; }
   };
   if ($('vEditar')) $('vEditar').onclick = () => editarArqueo(r, listo);
+  if ($('vPosBox')) { activarVentaPos($('vPosBox')); $('vPosGuardar').onclick = async () => { try { await rpc('arq_admin_venta_pos', { p_id: r.id, p_detalle: leerVentaPos($('vPosBox')) }); listo('Detalle del POS guardado'); } catch (e) { $('vErr').textContent = e.message; } }; }
   if ($('vAutorizar')) $('vAutorizar').onclick = async () => {
     const h = prompt(`¿Por cuántas horas autorizas a ${r.empleado} a corregir este arqueo? (1 a 48; 0 para quitar la autorización)`, '2');
     if (h === null) return; const n = Number(h);
