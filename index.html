@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226121707';
+  var V = '20261226123954';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -394,6 +394,8 @@ const ERRORES = {
   YA_HECHO: 'Esta caja ya fue arqueada hoy.',
   EVENTO_INVALIDO: 'Ese registro no corresponde ahora. Actualiza la pantalla.',
   HORA_FUTURA: 'La hora no puede ser posterior a la actual.',
+  FALTA_CAJA_BASE: 'Antes de reportar movimientos confirma tu caja y la base de hoy (en Asistencia).',
+  ARQUEO_ANTES_DE_SALIDA: 'Antes de marcar la salida haz el arqueo de tu caja en Autoarqueo. Al guardar el arqueo tu salida queda marcada.',
   FUERA_DE_JORNADA: 'Solo puedes reportar movimientos dentro de tu jornada: después de marcar entrada, y no durante el receso ni después de la salida.',
   ARQUEO_PENDIENTE_ANTERIOR: 'No puedes marcar entrada: en tu último día de trabajo te correspondía el arqueo de una caja y no se hizo. Avísale al administrador para que lo resuelva.',
   HORA_ANTIGUA: 'Esa hora es demasiado antigua.',
@@ -1238,6 +1240,11 @@ async function marcar(ev, b) {
   const pendHoy = ev === 'salida' ? misPend.filter(x => x.hoy) : [];
   if (pendHoy.length && !confirm(`Tienes pendiente el arqueo de: ${pendHoy.map(x => x.caja).join(', ')}.\n\nEres el responsable de esa caja hoy: si no haces el arqueo, el descuadre queda a tu cargo.\n\n¿Marcar la salida de todas formas?\n(Cancelar para ir a hacer el arqueo)`)) { irArqueoCaja(pendHoy[0].empresa_id + '|' + (pendHoy[0].usuario_id || '')); return; }
   const conFoto = fotoAsis(), pidePos = conFoto && ev === 'salida' && requierePos();
+  if (ev === 'salida' && cfg.req_arqueo && misPend.some(x => x.hoy)) {
+    const h = misPend.filter(x => x.hoy);
+    alert('Antes de marcar la salida haz el arqueo de: ' + h.map(x => x.caja).join(', ') + '. Al guardar el arqueo tu salida queda marcada.');
+    const b = document.querySelector('#nav button[data-p="pArq"]'); if (b) b.click(); return;
+  }
   if (ev === 'salida' && !confirm(!conFoto ? '¿Registrar tu salida definitiva?' : pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
   marcaPend = { ev, b, horaManual, nombre, empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null };
   if (!conFoto) { const m = marcaPend; marcaPend = null; return enviarMarca(m, null); }
@@ -1307,13 +1314,13 @@ async function pedirCajaBase(forzar) {
         ${otro ? `<button class="btn" id="obOk" style="margin-top:10px">Reportar este valor</button><button class="btn sec" id="obVolver" style="margin-top:8px">Cancelar, sí hay ${COP(c0.base_sistema)}</button>`
           : `<button class="btn" id="obSi" style="margin-top:6px">✅ Sí, hay ${COP(c0.base_sistema)}</button><button class="btn sec" id="obOtro" style="margin-top:8px">Hay otro valor (reportar novedad)</button>`}`
       : '<p class="muted" style="margin-top:10px">Elige la caja para ver su base.</p><div class="error" id="obErr"></div>'}
-      <button class="link" id="obNo" style="width:100%;margin-top:12px;text-align:center">Hoy no voy a usar caja</button>`;
+      ${cfg.req_caja ? '<p class="muted" style="font-size:13px;margin-top:10px;text-align:center">Es obligatorio confirmar la caja y la base para empezar a trabajar.</p>' : '<button class="link" id="obNo" style="width:100%;margin-top:12px;text-align:center">Hoy no voy a usar caja</button>'}`;
     $('obCajas').querySelectorAll('[data-obc]').forEach(b => b.onclick = () => { selC = b.dataset.obc; otro = false; pintar(); });
     if ($('obBase')) { $('obBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; }; $('obBase').focus(); }
     if ($('obOtro')) $('obOtro').onclick = () => { otro = true; pintar(); };
     if ($('obVolver')) $('obVolver').onclick = () => { otro = false; pintar(); };
     if ($('obSi')) $('obSi').onclick = () => declarar(c0, Number(c0.base_sistema));
-    $('obNo').onclick = () => { $('ovBase').classList.add('hidden'); try { sessionStorage.setItem('sinCaja_' + cfg.hoy, '1'); } catch (e) { } pintarAvisoBase(); };
+    if ($('obNo')) $('obNo').onclick = () => { $('ovBase').classList.add('hidden'); try { sessionStorage.setItem('sinCaja_' + cfg.hoy, '1'); } catch (e) { } pintarAvisoBase(); };
     if ($('obOk')) $('obOk').onclick = () => {
       const v = $('obBase').value.replace(/\D/g, '');
       if (v === '') { $('obErr').textContent = 'Escribe cuánto hay en la caja (si no hay dinero, escribe 0).'; return; }
@@ -1337,6 +1344,7 @@ function pintarAvisoBase() {
   const box = $('avisoBase'); if (!box) return;
   const j = asis && asis.jornada, falta = CB && CB.cajas.length && !CB.declarada && j && j.entrada && !j.salida && !(() => { try { return sessionStorage.getItem('sinCaja_' + cfg.hoy); } catch (e) { return null; } })();
   box.classList.toggle('hidden', !falta && !(CB && CB.declarada));
+  if (falta && cfg.req_caja && $('ovBase').classList.contains('hidden') && !pintarAvisoBase.abierto) { pintarAvisoBase.abierto = true; setTimeout(() => pedirCajaBase(true), 300); }
   if (falta) { box.innerHTML = `💵 Aún no confirmas la caja y la base de inicio de hoy. <button class="btn peq" id="abConf" style="margin-top:8px">Confirmar ahora</button>`; $('abConf').onclick = () => pedirCajaBase(true); }
   else if (CB && CB.declarada) { const c = CB.cajas.find(x => x.usuario_id === CB.declarada.usuario_id); box.innerHTML = `💵 Caja de hoy: <b>${esc(c ? c.caja : '')}</b> · base declarada <b>${COP(CB.declarada.base)}</b> ${CB.declarada.coincide ? '✅' : '⚠️ no coincide con el último conteo'}`; }
 }

@@ -255,6 +255,10 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
       <p class="muted">Si está apagada, los empleados marcan entrada, receso, regreso y salida solo con el botón: queda la hora del registro. Las fotos anteriores se conservan.</p>
       <div class="chips" id="ajFotoAsis" style="margin-top:6px"><button class="chip" data-fa="si">📷 Pedir foto a todos</button><button class="chip" data-fa="estrellas">⭐ Foto solo a quienes tengan menos de 3 estrellas</button><button class="chip" data-fa="no">Solo botón, sin foto</button></div>
     </div>
+    <div class="card"><h2>Requisitos por empleado</h2>
+      <p class="muted">Elige a quién se le exige cada cosa. <b>Caja y base al iniciar:</b> al marcar entrada debe confirmar su caja y la base antes de poder reportar movimientos. <b>Arqueo para la salida:</b> no puede marcar salida si tiene pendiente el arqueo de la caja que le corresponde hoy.</p>
+      <div id="reqTabla"><p class="muted">Cargando…</p></div>
+    </div>
     <div class="card"><h2>Desprendibles de nómina</h2>
       <p class="muted">Revisa el desprendible de cada empleado y publícalo mes por mes. El empleado solo ve lo que publiques (y solo si tiene el módulo "Desprendible de nómina" en su ficha). Si después cambia la nómina, sigue viendo lo publicado hasta que toques "Publicar cambios".</p>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0"><button class="btn peq sec" id="despAct">↻ Recalcular desde la nómina</button><span class="muted" id="despMsg" style="font-size:13px"></span></div>
@@ -282,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226121707';
+  var V = '20261226123954';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -312,7 +316,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226121707"></script>
+<script src="recargos.js?v=20261226123954"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2403,6 +2407,20 @@ function pintarAjustes() {
   $('ajMovs').innerHTML = E.empresas.map(e => `<div><label for="ajMov_${e.id}">Grupo de WhatsApp de movimientos · ${esc(e.nombre)}</label><input id="ajMov_${e.id}" data-ajmov="${e.id}" placeholder="https://chat.whatsapp.com/..." value="${esc(a['wa_grupo_mov:' + e.id] || (E.empresas.length === 1 ? a.wa_grupo_mov || '' : ''))}"></div>`).join('');
   $('ajRec').innerHTML = E.empresas.map(e => `<div><label for="ajRec_${e.id}">Quién recibe las recogidas importadas sin receptor · ${esc(e.nombre)}</label><select id="ajRec_${e.id}" data-ajrec="${e.id}"><option value="">— Nadie por defecto —</option>${E.empleados.filter(x => x.activo !== false).map(x => `<option value="${x.id}" ${a['rec_def:' + e.id] === x.id ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`).join('');
   $('ajWa').value = a.wa_admin || ''; $('ajAsis').value = a.tg_grupo_asis || ''; $('ajArq').value = a.tg_grupo_arq || '';
+  pintarRequisitos();
+}
+async function pintarRequisitos() {
+  let l; try { l = await rpc('adm_requisitos'); } catch (e) { $('reqTabla').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  l = l.filter(x => x.marca || x.req_caja || x.req_arqueo);
+  const col = k => l.length && l.every(x => x[k]);
+  $('reqTabla').innerHTML = l.length ? `<table><tr><th>Empleado</th><th class="n"><label style="display:inline-flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" data-reqall="req_caja" ${col('req_caja') ? 'checked' : ''}> Caja y base al iniciar</label></th><th class="n"><label style="display:inline-flex;gap:6px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" data-reqall="req_arqueo" ${col('req_arqueo') ? 'checked' : ''}> Arqueo para la salida</label></th></tr>
+    ${l.map(x => `<tr><td>${esc(x.nombre)}${x.marca ? '' : ' <span class="muted" style="font-size:12px">(no marca asistencia)</span>'}</td>
+      <td class="n"><input type="checkbox" data-req="${x.id}" data-k="req_caja" ${x.req_caja ? 'checked' : ''} style="width:20px;height:20px"></td>
+      <td class="n"><input type="checkbox" data-req="${x.id}" data-k="req_arqueo" ${x.req_arqueo ? 'checked' : ''} style="width:20px;height:20px"></td></tr>`).join('')}</table>`
+    : '<p class="muted">No hay empleados que marquen asistencia.</p>';
+  const guardar = async (ids, k, v) => { try { for (const id of ids) await rpc('adm_requisitos_guardar', { p_emp: id, p_campo: k, p_valor: v }); toast('Requisito ' + (v ? 'activado' : 'quitado') + (ids.length > 1 ? ' para todos' : '')); } catch (e) { toast(e.message); } pintarRequisitos(); };
+  $('reqTabla').querySelectorAll('[data-req]').forEach(c => c.onchange = () => guardar([c.dataset.req], c.dataset.k, c.checked));
+  $('reqTabla').querySelectorAll('[data-reqall]').forEach(c => c.onchange = () => guardar(l.map(x => x.id), c.dataset.reqall, c.checked));
 }
 $('ajGuardar').onclick = async () => {
   const wa = $('ajWa').value.replace(/\D/g, ''), url = v => v.trim();
