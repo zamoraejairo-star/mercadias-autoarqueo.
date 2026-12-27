@@ -86,9 +86,34 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 
 #rkSnap{padding:14px 12px}#rkSnap table{font-size:13.5px}#rkSnap th,#rkSnap td{padding:7px 4px}#rkSnap th{white-space:nowrap}
 #rkSnap td:nth-child(1){font-size:11px;white-space:nowrap}#rkSnap td:nth-child(3){white-space:normal}#rkSnap .pv{white-space:normal}
+
+/* Menú lateral izquierdo (se abre y se cierra con ☰) */
+#side{position:fixed;top:0;left:0;bottom:0;width:230px;background:var(--verde);color:#e4f2e9;padding:16px 10px;display:none;flex-direction:column;gap:3px;z-index:40;overflow:auto;transition:transform .18s}
+body.enPanel #side{display:flex}
+#side .mk{font-weight:800;font-size:17px;padding:2px 12px 14px;color:#fff;line-height:1.25}
+#side .tab{border:0;background:none;color:inherit;text-align:left;border-radius:9px;padding:11px 12px;font:inherit;font-weight:600;width:100%;cursor:pointer;white-space:nowrap}
+#side .tab:hover{background:#ffffff1f}
+#side .tab.on{background:#fff;color:var(--verde);font-weight:800}
+#side .tab .num{background:var(--rojo);color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
+#side .fin{margin-top:auto;padding-top:14px;border-top:1px solid #ffffff2b}
+#sideVelo{display:none}
+@media (min-width:901px){ body.enPanel.menuOn .app{margin-left:240px;margin-right:auto} body.enPanel:not(.menuOn) #side{transform:translateX(-102%)} }
+@media (max-width:900px){ #side{transform:translateX(-102%);box-shadow:none} body.menuOn #side{transform:none} body.enPanel.menuOn #sideVelo{display:block;position:fixed;inset:0;background:#0c1f1488;z-index:39} }
 </style>
 </head>
 <body>
+<nav id="side" aria-label="Menú">
+  <div class="mk">MERCADÍAS<br><span style="font-weight:500;font-size:12px;opacity:.8">Panel administrativo</span></div>
+    <button class="tab on" data-main="inicio">🏠 Inicio <span class="num hidden" id="numIni"></span></button>
+    <button class="tab" data-main="mov">⇄ Movimientos <span class="num hidden" id="numMov"></span></button>
+    <button class="tab" data-main="asis">🕘 Asistencias <span class="num hidden" id="numAsis"></span></button>
+    <button class="tab" data-main="arq">🧮 Arqueos <span class="num hidden" id="numArq"></span></button>
+    <button class="tab" data-main="nom">💵 Nómina</button>
+    <button class="tab" data-main="emp">👥 Empleados</button>
+    <button class="tab" data-main="conf">⚙️ Configuración</button>
+  <div class="fin"><button class="tab" id="bSalirSide">↩ Salir</button></div>
+</nav>
+<div id="sideVelo"></div>
 <div class="app">
 
 <!-- LOGIN -->
@@ -119,17 +144,8 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <!-- PANEL -->
 <section id="vPanel" class="hidden">
   <div class="top">
-    <div><h1>Movimientos</h1><div class="muted" id="adminEmail"></div></div>
+    <div style="display:flex;align-items:center;gap:12px"><button class="btn sec" id="bMenu" title="Abrir o cerrar el menú" aria-label="Menú" style="padding:8px 12px;font-size:18px;line-height:1">☰</button><div><h1 id="tituloTab">Inicio</h1><div class="muted" id="adminEmail"></div></div></div>
     <div style="display:flex;gap:8px"><button class="btn sec" id="bRefrescar">↻ Actualizar</button><button class="btn sec" id="bSalir">Salir</button></div>
-  </div>
-  <div class="tabs">
-    <button class="tab on" data-main="inicio">Inicio <span class="num hidden" id="numIni"></span></button>
-    <button class="tab" data-main="mov">Movimientos <span class="num hidden" id="numMov"></span></button>
-    <button class="tab" data-main="asis">Asistencias <span class="num hidden" id="numAsis"></span></button>
-    <button class="tab" data-main="arq">Arqueos <span class="num hidden" id="numArq"></span></button>
-    <button class="tab" data-main="nom">Nómina</button>
-    <button class="tab" data-main="emp">Empleados</button>
-    <button class="tab" data-main="conf">Configuración</button>
   </div>
   <div id="tInicio">
     <div id="alertas"></div>
@@ -286,7 +302,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227085937';
+  var V = '20261227090144';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -316,7 +332,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227085937"></script>
+<script src="recargos.js?v=20261227090144"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -380,7 +396,13 @@ $('fClave').addEventListener('submit', async ev => {
   toast('Contraseña actualizada'); entrar();
 });
 let enRecuperacion = /type=recovery/.test(location.hash);
-function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); }
+function mostrar(v) { ['vLogin', 'vPanel', 'vClave'].forEach(x => $(x).classList.toggle('hidden', x !== v)); document.body.classList.toggle('enPanel', v === 'vPanel'); }
+// Menú lateral: en computador queda abierto o cerrado como lo dejes; en celular se abre encima y se cierra al elegir
+const esMovil = () => window.matchMedia('(max-width:900px)').matches;
+document.body.classList.toggle('menuOn', !esMovil() && (() => { try { return localStorage.getItem('adm_menu') !== '0'; } catch (e) { return true; } })());
+$('bMenu').onclick = () => { const on = !document.body.classList.contains('menuOn'); document.body.classList.toggle('menuOn', on); if (!esMovil()) try { localStorage.setItem('adm_menu', on ? '1' : '0'); } catch (e) { } };
+$('sideVelo').onclick = () => document.body.classList.remove('menuOn');
+$('bSalirSide').onclick = () => $('bSalir').click();
 
 async function cargarEstado() { E = await rpc('mov_admin_estado'); E.bases = await rpc('arq_admin_bases_pendientes').catch(() => 0); E.asisPend = await rpc('asis_admin_pendientes').catch(() => 0); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); cargarEstrellasAdm().then(() => { try { pintarEmpleados(); } catch (e) { } }); }
 async function entrar() {
@@ -394,8 +416,8 @@ async function entrar() {
   aplicarUIMov(); aplicarUIAsis();
   if (!$('qFecha').value) { aplicarRangoArq(false); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
   cargarNomFrame();
-  // Al recargar se queda en la pestaña donde estaba; Inicio solo al abrir la sesión del navegador
-  irTab((() => { try { const t = sessionStorage.getItem('adm_tab'); return t && $('t' + t[0].toUpperCase() + t.slice(1)) ? t : 'inicio'; } catch (e) { return 'inicio'; } })());
+  // Al recargar o volver a entrar se queda en la pestaña donde estaba
+  irTab((() => { try { const t = localStorage.getItem('adm_tab'); return t && $('t' + t[0].toUpperCase() + t.slice(1)) ? t : 'inicio'; } catch (e) { return 'inicio'; } })());
   limpiarFotos();
   clearInterval(timer);
   timer = setInterval(async () => {
@@ -426,10 +448,12 @@ let tabActual = 'inicio', subMov = 'hist';
 function irTab(nombre) {
   if (nombre === 'hoy') nombre = 'hist';
   tabActual = nombre;
-  try { sessionStorage.setItem('adm_tab', nombre); } catch (e) { }
+  try { localStorage.setItem('adm_tab', nombre); } catch (e) { }
   if (SUBMOV.includes(nombre)) subMov = nombre;
   const main = SUBMOV.includes(nombre) ? 'mov' : nombre;
   document.querySelectorAll('[data-main]').forEach(x => x.classList.toggle('on', x.dataset.main === main));
+  const bt = document.querySelector(`#side [data-main="${main}"]`); if (bt && $('tituloTab')) $('tituloTab').textContent = bt.firstChild.textContent.replace(/^\S+\s/, '').trim();
+  if (esMovil()) document.body.classList.remove('menuOn');
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
   ['inicio', 'hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));

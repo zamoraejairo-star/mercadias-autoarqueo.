@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227085937';
+  var V = '20261227090144';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -481,7 +481,7 @@ async function iniciar() {
     if (mod('asis') === 'editar' && esEmp()) asis = await rpc('asis_estado', { p_token: token }).catch(() => null);
     vista('vInicio'); aplicarModulos();
     // Al recargar se queda en el módulo donde estaba (dentro de la misma sesión del navegador)
-    try { const sp = sessionStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
+    try { const sp = localStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
     try { if (!sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 900); } } catch (e) { }
@@ -967,7 +967,7 @@ $('bEnviarSol').onclick = async () => {
 let panel = 'pMov';
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => {
   panel = b.dataset.p;
-  try { sessionStorage.setItem('emp_panel', panel); } catch (e) { }
+  try { localStorage.setItem('emp_panel', panel); } catch (e) { }
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x === b));
   ['pMov', 'pAsis', 'pArq', 'pDesp'].forEach(x => $(x).classList.toggle('hidden', x !== panel));
   window.scrollTo(0, 0);
