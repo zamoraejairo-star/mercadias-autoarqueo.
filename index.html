@@ -297,6 +297,14 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 </div>
 
 <!-- VER DÍA AUTORIZADO -->
+<div class="overlay hidden" id="ovManana">
+  <div class="sheet"><h1 style="margin:0 0 4px" id="omTitulo">¿Mañana trabajas?</h1>
+    <p class="muted" style="margin:0 0 12px" id="omTxt"></p>
+    <button class="btn grande" id="omSi">✅ Sí, mañana trabajo</button>
+    <button class="btn grande sec" id="omNo" style="margin-top:10px">😴 Mañana descanso</button>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Si eliges descanso, queda registrado y mañana no tienes que entrar a la app. Si al final sí vas a trabajar, solo marca tu entrada normal.</p>
+  </div>
+</div>
 <div class="overlay hidden" id="ovBase">
   <div class="sheet"><h1 style="margin:0 0 4px">Caja y base de hoy</h1>
     <p class="muted" style="margin:0 0 8px">Confirma qué caja vas a usar hoy y si está la base con la que quedó en el último conteo.</p>
@@ -333,7 +341,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227122727';
+  var V = '20261227133304';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1332,9 +1340,28 @@ async function enviarMarca(mp, f) {
     $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
     if (ev === 'entrada') pedirCajaBase();
+    if (ev === 'salida') preguntarManana();
   } catch (e) { if (token) { $('asisErr').textContent = msgError(e); b.disabled = false; b.textContent = txt; cargarAsis(); } }
 }
 
+
+// ---- Al marcar salida: ¿mañana trabajas? Si descansa, queda registrado y no tiene que entrar a la app ----
+async function preguntarManana() {
+  let st; try { st = await rpc('asis_manana', { p_token: token }); } catch (e) { return; }
+  const f = new Date(st.fecha + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('omTitulo').textContent = `¿Mañana ${f.split(',')[0]} trabajas?`;
+  $('omTxt').innerHTML = `Mañana es <b>${esc(f)}</b>.${st.ficha_descanso ? ' Según tu horario, ese es tu día de descanso.' : ''}${st.respuesta ? ` Ya habías dicho que <b>${st.respuesta === 'descansa' ? 'descansas' : 'trabajas'}</b>; puedes cambiarlo.` : ''}`;
+  $('omSi').classList.toggle('sec', !!st.ficha_descanso); $('omNo').classList.toggle('sec', !st.ficha_descanso);
+  const resp = async trabaja => {
+    $('omSi').disabled = $('omNo').disabled = true;
+    try { await rpc('asis_manana', { p_token: token, p_trabaja: trabaja }); $('ovManana').classList.add('hidden');
+      toast(trabaja ? '✓ Listo: mañana te esperamos' : '✓ Descanso de mañana registrado. ¡Que descanses!'); cargarAsis(); }
+    catch (e) { if (token) toast(msgError(e)); }
+    $('omSi').disabled = $('omNo').disabled = false;
+  };
+  $('omSi').onclick = () => resp(true); $('omNo').onclick = () => resp(false);
+  $('ovManana').classList.remove('hidden');
+}
 
 // ---- Al marcar entrada: confirmar la caja que usará hoy y declarar la base de inicio ----
 let CB = null;
