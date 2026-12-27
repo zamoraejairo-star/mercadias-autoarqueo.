@@ -322,7 +322,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227103748';
+  var V = '20261227104408';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -352,7 +352,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227103748"></script>
+<script src="recargos.js?v=20261227104408"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1323,6 +1323,14 @@ function leerLineaMov(linea, defs) {
   // nota
   r.nota = corta(/(?:nota|comentario|obs(?:ervaci[oó]n)?)\s*[:\-]?\s*(.+)$/i);
   const sinNota = r.nota ? L.slice(0, L.search(/(?:nota|comentario|obs(?:ervaci[oó]n)?)\s*[:\-]?\s*/i)) : L;
+  // hora del texto (10:30, 3:15 p. m., 9am, a las 4 pm): el movimiento queda a esa hora, no a la hora en que se importa
+  const mh = L.match(/\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\.?(?![a-z]))?|\b(\d{1,2})\s*([ap])\.?\s*m\.?(?![a-z])/i);
+  if (mh) {
+    let h = Number(mh[1] || mh[4]); const mi = Number(mh[2] || 0), ap = (mh[3] || mh[5] || '').toLowerCase();
+    if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+    if (h < 24 && mi < 60) r.hora = String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+    if (r.nota) r.nota = r.nota.replace(mh[0], ' ').replace(/\ba las\s*$/i, '');
+  }
   // fecha
   const mf = L.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -1407,7 +1415,7 @@ function textoMov(defs) {
     <div id="tmPrev"></div>`, true);
   let filas = [];
   $('tmRevisar').onclick = () => {
-    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).filter(l => !(/\bfecha\b/i.test(l) && /\b(caja|valor|empleado|billetera)\b/i.test(l) && !/\d/.test(l))).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
+    filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).filter(l => !(/\bfecha\b/i.test(l) && /\b(caja|valor|empleado|billetera)\b/i.test(l) && !/\d/.test(l))).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora || r.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
     // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
     const aj = E.ajustes || {};
