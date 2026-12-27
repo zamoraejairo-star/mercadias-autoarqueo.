@@ -325,7 +325,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227120427';
+  var V = '20261227120758';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -355,7 +355,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227120427"></script>
+<script src="recargos.js?v=20261227120758"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -590,23 +590,25 @@ async function cargarInicio() {
 async function pintarIniRecog() {
   let l = []; try { l = await rpc('recog_faltantes'); } catch (e) { }
   const box = $('iniRecog'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
-  box.innerHTML = `<h2>💰 Días con descuadre y sin recogida <span class="muted">${l.length}</span></h2>
-    <p class="muted" style="margin:4px 0 8px">Días con ventas y descuadre que no tienen ninguna recogida: puede ser una recogida que no se reportó. Regístrala si falta, o confirma que ese día no hubo.</p>
-    <div class="scroll"><table><tr><th><input type="checkbox" data-rgall style="width:18px;height:18px"></th><th>Fecha</th><th>Usuario</th><th>Responsable</th><th class="n">Descuadre</th><th class="n">Venta del día</th><th></th></tr>
-    ${l.map((r, i) => { const cs = (r.cajas && r.cajas.length) ? r.cajas : [{}], n = cs.length, bd = 'style="border-top:2px solid var(--borde)"';
-      return cs.map((c, k) => `<tr ${k === 0 ? bd : ''}>${k === 0 ? `<td rowspan="${n}"><input type="checkbox" data-rgsel="${i}" style="width:18px;height:18px"></td><td rowspan="${n}">${fechaCorta(r.fecha)}<div class="muted" style="font-size:12px">${esc(r.empresa)}</div></td>` : ''}
-        <td>${esc(c.usuario || '—')}</td><td>${c.responsable ? esc(c.responsable) : '<span class="muted">Sin responsable</span>'}</td>
-        <td class="n" style="font-weight:700;color:${Number(c.diferencia) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(c.diferencia || 0)}${c.sin_conteo ? '<div class="muted" style="font-weight:400;font-size:12px">sin conteo</div>' : ''}</td>
-        ${k === 0 ? `<td rowspan="${n}" class="n">${COP(r.venta)}</td><td rowspan="${n}" style="white-space:nowrap"><button class="btn peq" data-rgtxt="${i}">＋ Registrar recogida</button> <button class="btn peq sec" data-rgno="${i}">No hubo</button></td>` : ''}</tr>`).join(''); }).join('')}</table></div>
-    <div class="fila" style="justify-content:flex-start"><button class="btn peq sec" id="rgNoSel" disabled>No hubo recogidas en los seleccionados</button></div>`;
-  const sel = () => [...box.querySelectorAll('[data-rgsel]:checked')].map(c => l[Number(c.dataset.rgsel)]);
-  const upd = () => { const n = sel().length; $('rgNoSel').disabled = !n; $('rgNoSel').textContent = n ? `No hubo recogidas en los ${n} seleccionados` : 'No hubo recogidas en los seleccionados'; };
+  const F = []; l.forEach(r => (r.cajas || []).forEach(c => F.push({ ...c, fecha: r.fecha, empresa: r.empresa, empresa_id: r.empresa_id })));
+  const resumen = [...new Set(F.map(f => f.empresa))].map(e => `${esc(e)}: ${F.filter(f => f.empresa === e).length}`).join(' · ');
+  box.innerHTML = `<h2>💰 Cajas con descuadre y sin recogida <span class="muted">${F.length} · ${resumen}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Cajas con venta y descuadre que ese día no tienen ninguna recogida: puede ser una recogida que no se reportó. Regístrala si falta, o confirma que no hubo.</p>
+    <div class="scroll"><table><tr><th><input type="checkbox" data-rgall style="width:18px;height:18px"></th><th>Fecha</th><th>Empresa</th><th>Usuario</th><th>Responsable</th><th class="n">Descuadre</th><th class="n">Venta</th><th></th></tr>
+    ${F.map((c, i) => `<tr><td><input type="checkbox" data-rgsel="${i}" style="width:18px;height:18px"></td><td>${fechaCorta(c.fecha)}</td><td>${esc(c.empresa)}</td><td><b>${esc(c.usuario || '—')}</b></td>
+      <td>${c.responsable ? esc(c.responsable) : '<span class="muted">Sin responsable</span>'}</td>
+      <td class="n" style="font-weight:700;color:${Number(c.diferencia) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(c.diferencia || 0)}${c.sin_conteo ? '<div class="muted" style="font-weight:400;font-size:12px">sin conteo</div>' : ''}</td>
+      <td class="n">${COP(c.venta || 0)}</td>
+      <td style="white-space:nowrap"><button class="btn peq" data-rgtxt="${i}">＋ Registrar recogida</button> <button class="btn peq sec" data-rgno="${i}">No hubo</button></td></tr>`).join('')}</table></div>
+    <div class="fila" style="justify-content:flex-start"><button class="btn peq sec" id="rgNoSel" disabled>No hubo recogidas en las seleccionadas</button></div>`;
+  const sel = () => [...box.querySelectorAll('[data-rgsel]:checked')].map(c => F[Number(c.dataset.rgsel)]);
+  const upd = () => { const n = sel().length; $('rgNoSel').disabled = !n; $('rgNoSel').textContent = n ? `No hubo recogidas en las ${n} seleccionadas` : 'No hubo recogidas en las seleccionadas'; };
   box.querySelectorAll('[data-rgsel]').forEach(c => c.onchange = upd);
   box.querySelector('[data-rgall]').onchange = e => { box.querySelectorAll('[data-rgsel]').forEach(c => c.checked = e.target.checked); upd(); };
-  const confirmar = async lista => { try { for (const r of lista) await rpc('recog_confirmar_sin', { p_empresa: r.empresa_id, p_fecha: r.fecha, p_nota: null }); toast(lista.length === 1 ? 'Confirmado: ese día no hubo recogidas' : `Confirmados ${lista.length} días sin recogidas`); pintarIniRecog(); } catch (e) { toast(e.message); } };
-  box.querySelectorAll('[data-rgno]').forEach(b => b.onclick = () => { const r = l[Number(b.dataset.rgno)]; if (confirm(`¿Confirmas que el ${fechaCorta(r.fecha)} no hubo recogidas en ${r.empresa}?`)) confirmar([r]); });
-  $('rgNoSel').onclick = () => { const s2 = sel(); if (s2.length && confirm(`¿Confirmas que no hubo recogidas en esos ${s2.length} días?`)) confirmar(s2); };
-  box.querySelectorAll('[data-rgtxt]').forEach(b => b.onclick = () => { const r = l[Number(b.dataset.rgtxt)]; textoMov({ fecha: r.fecha, alTerminar: () => { cargarInicio(); } }); });
+  const confirmar = async lista => { try { for (const c of lista) await rpc('recog_confirmar_sin', { p_empresa: c.empresa_id, p_fecha: c.fecha, p_nota: null, p_usuario: c.usuario_pos_id || null }); toast(lista.length === 1 ? 'Confirmado: no hubo recogidas' : `Confirmadas ${lista.length} cajas sin recogidas`); pintarIniRecog(); } catch (e) { toast(e.message); } };
+  box.querySelectorAll('[data-rgno]').forEach(b => b.onclick = () => { const c = F[Number(b.dataset.rgno)]; if (confirm(`¿Confirmas que el ${fechaCorta(c.fecha)} no hubo recogidas en la caja ${c.usuario || ''} de ${c.empresa}?`)) confirmar([c]); });
+  $('rgNoSel').onclick = () => { const s2 = sel(); if (s2.length && confirm(`¿Confirmas que no hubo recogidas en esas ${s2.length} cajas?`)) confirmar(s2); };
+  box.querySelectorAll('[data-rgtxt]').forEach(b => b.onclick = () => { const c = F[Number(b.dataset.rgtxt)]; textoMov({ fecha: c.fecha, usuario_id: c.usuario_pos_id, alTerminar: () => { cargarInicio(); } }); });
 }
 async function pintarIniKanti() {
   let l = []; try { l = await rpc('kanti_por_asignar'); } catch (e) { }
