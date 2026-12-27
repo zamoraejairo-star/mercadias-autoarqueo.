@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226175939';
+  var V = '20261226211056';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1238,7 +1238,8 @@ async function marcar(ev, b) {
     let d = new Date(`${hoyB}T${v}:00-05:00`); if (d.getTime() > Date.now() + 120000) d = new Date(d.getTime() - 86400e3);
     horaManual = d.toISOString();
   }
-  const pendHoy = ev === 'salida' ? misPend.filter(x => x.hoy) : [];
+  // Solo se le recuerda el arqueo al salir a quien el administrador le exige "Arqueo para la salida"
+  const pendHoy = ev === 'salida' && cfg.req_arqueo ? misPend.filter(x => x.hoy) : [];
   if (pendHoy.length && !confirm(`Tienes pendiente el arqueo de: ${pendHoy.map(x => x.caja).join(', ')}.\n\nEres el responsable de esa caja hoy: si no haces el arqueo, el descuadre queda a tu cargo.\n\n¿Marcar la salida de todas formas?\n(Cancelar para ir a hacer el arqueo)`)) { irArqueoCaja(pendHoy[0].empresa_id + '|' + (pendHoy[0].usuario_id || '')); return; }
   const conFoto = fotoAsis(), pidePos = conFoto && ev === 'salida' && requierePos();
   if (ev === 'salida' && cfg.req_arqueo && misPend.some(x => x.hoy)) {
@@ -1754,7 +1755,7 @@ const TOUR = [
   { p: 'pMov', sel: '#bSolicitar', t: '📅 Días anteriores', d: 'Si olvidaste reportar algo de otro día, solicita aquí que te habiliten ese día.' },
   { p: 'pAsis', sel: '#asisPropio', t: '🕘 Asistencia', d: 'Marca entrada, salidas y regresos de descanso y salida, a la hora real. Si no trabajas, toca "Hoy descanso": también cuenta para tus estrellas.' },
   { p: 'pAsis', sel: '#asisDir', t: '🕘 Asistencia del equipo', d: 'Como directivo, aquí ves la asistencia de tu equipo.' },
-  { p: 'pArq', sel: '#arqLista', t: '🧮 Autoarqueo', d: 'Al cerrar tu caja, y antes de marcar salida, haz aquí el arqueo: base, venta del POS y efectivo contado. Si la base del día está mal, sugiere la corrección.' },
+  { p: 'pArq', sel: '#arqLista', t: '🧮 Autoarqueo', d: 'Al cerrar tu caja, y antes de marcar salida, haz aquí el arqueo: base, venta del POS y efectivo contado. La base viene del conteo del día anterior.' },
   { p: 'pDesp', sel: '#despAdel', t: '💵 Adelantos', d: 'Ves cuánto tienes disponible y puedes pedir un adelanto del mes. El administrador lo autoriza y te avisa cuando lo entrega.' },
   { p: 'pDesp', sel: '#despLista', t: '🧾 Desprendibles', d: 'Aquí quedan tus desprendibles de pago, con el detalle de lo devengado y lo descontado.' },
   { sel: '#bTour', t: '🧭 Ver el tour otra vez', d: '¡Listo! Si quieres repasar, toca "Tour" cuando quieras.' }
