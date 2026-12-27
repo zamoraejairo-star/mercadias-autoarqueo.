@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226211056';
+  var V = '20261226211105';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1239,7 +1239,7 @@ async function marcar(ev, b) {
     horaManual = d.toISOString();
   }
   // Solo se le recuerda el arqueo al salir a quien el administrador le exige "Arqueo para la salida"
-  const pendHoy = ev === 'salida' && cfg.req_arqueo ? misPend.filter(x => x.hoy) : [];
+  const pendHoy = []; // a quien lo tiene exigido se le bloquea más abajo; a los demás ya no se les pregunta
   if (pendHoy.length && !confirm(`Tienes pendiente el arqueo de: ${pendHoy.map(x => x.caja).join(', ')}.\n\nEres el responsable de esa caja hoy: si no haces el arqueo, el descuadre queda a tu cargo.\n\n¿Marcar la salida de todas formas?\n(Cancelar para ir a hacer el arqueo)`)) { irArqueoCaja(pendHoy[0].empresa_id + '|' + (pendHoy[0].usuario_id || '')); return; }
   const conFoto = fotoAsis(), pidePos = conFoto && ev === 'salida' && requierePos();
   if (ev === 'salida' && cfg.req_arqueo && misPend.some(x => x.hoy)) {
