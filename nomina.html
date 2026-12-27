@@ -548,15 +548,15 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226211105"></script>
-<script src="nomina-web.js?v=20261226211105"></script>
+<script src="recargos.js?v=20261227085937"></script>
+<script src="nomina-web.js?v=20261227085937"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
 const S = { employees: [], pays: [], liqs: [], adjs: [], days: [], cuadres: [], alerts: [], settings: [], provs: [], ventas: [] };
 const loaded = {};
 let DB = null, dbState = "loading";
-let tab = "panel";
+let tab = (() => { try { return sessionStorage.getItem("nom_tab") || "panel"; } catch (e) { return "panel"; } })(); // al recargar sigue en la misma pestaña
 const F = { vco: "", vm: "", q: "", chip: "all", co: "", sort: "name", month: "", nco: "", pchip: "all", pco: "", pemp: "", pmonth: "", pvMonth: "", pfrom: "", pto: "" };
 
 /* ---------- utilidades ---------- */
@@ -2868,6 +2868,7 @@ function setView(v) { viewPref = v; try { localStorage.setItem("nom-view", v); }
 if (mqDesk.addEventListener) mqDesk.addEventListener("change", () => { applyView(); render(); });
 let TASKN = 0;
 function render() {
+  try { sessionStorage.setItem("nom_tab", tab); } catch (e) { }
   applyView();
   { const vb = $("#viewBtn"); if (vb) vb.textContent = isDesk() ? "Vista celular" : "Vista PC"; }
   if (ready()) { try { TASKN = buildTasks().count; } catch (e) { TASKN = 0; } }

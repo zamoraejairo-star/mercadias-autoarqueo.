@@ -286,7 +286,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261226211105';
+  var V = '20261227085937';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -316,7 +316,7 @@ tr.anulado td.acc{text-decoration:none;opacity:1}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261226211105"></script>
+<script src="recargos.js?v=20261227085937"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -394,7 +394,8 @@ async function entrar() {
   aplicarUIMov(); aplicarUIAsis();
   if (!$('qFecha').value) { aplicarRangoArq(false); $('qFecha').value = E.hoy; $('qFecha').max = E.hoy; $('qNext').disabled = true; }
   cargarNomFrame();
-  irTab('inicio');
+  // Al recargar se queda en la pestaña donde estaba; Inicio solo al abrir la sesión del navegador
+  irTab((() => { try { const t = sessionStorage.getItem('adm_tab'); return t && $('t' + t[0].toUpperCase() + t.slice(1)) ? t : 'inicio'; } catch (e) { return 'inicio'; } })());
   limpiarFotos();
   clearInterval(timer);
   timer = setInterval(async () => {
@@ -425,6 +426,7 @@ let tabActual = 'inicio', subMov = 'hist';
 function irTab(nombre) {
   if (nombre === 'hoy') nombre = 'hist';
   tabActual = nombre;
+  try { sessionStorage.setItem('adm_tab', nombre); } catch (e) { }
   if (SUBMOV.includes(nombre)) subMov = nombre;
   const main = SUBMOV.includes(nombre) ? 'mov' : nombre;
   document.querySelectorAll('[data-main]').forEach(x => x.classList.toggle('on', x.dataset.main === main));
