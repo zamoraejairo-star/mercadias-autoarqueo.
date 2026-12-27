@@ -472,7 +472,7 @@ body.desk .cog-b{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
 .ec-m dt{white-space:nowrap;font-size:12px}.ec-m dd{font-size:15px}
 .ec-m>div:last-child{text-align:right}
 .ec-h .chip{white-space:nowrap;flex:none}
-.pv3g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.pv3{background:var(--surface2);border-radius:12px;padding:10px 8px;text-align:center}.pv3 small{display:block;font-size:12px;color:var(--muted);font-weight:700}.pv3 b{display:block;font:700 clamp(18px,4.6vw,24px)/1.15 var(--f-display);margin-top:2px;white-space:nowrap}.pv3 b.neg{color:var(--bad)}.pv3 b.pos{color:var(--ok)}
+.pvx{border:0;cursor:pointer;font:inherit;color:inherit;width:100%}.pvx:hover{outline:2px solid var(--accent,#1f6f43)}.pv3g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}.pv3{background:var(--surface2);border-radius:12px;padding:10px 8px;text-align:center}.pv3 small{display:block;font-size:12px;color:var(--muted);font-weight:700}.pv3 b{display:block;font:700 clamp(18px,4.6vw,24px)/1.15 var(--f-display);margin-top:2px;white-space:nowrap}.pv3 b.neg{color:var(--bad)}.pv3 b.pos{color:var(--ok)}
 #v-pagos .selrow{grid-template-columns:repeat(3,minmax(0,1fr))}
 #pRange{display:flex!important;flex-wrap:wrap;gap:10px;align-items:flex-end}
 #pRange .fld{flex:0 0 190px}
@@ -550,8 +550,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227110705"></script>
-<script src="nomina-web.js?v=20261227110705"></script>
+<script src="recargos.js?v=20261227112020"></script>
+<script src="nomina-web.js?v=20261227112020"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2659,10 +2659,10 @@ function provCalc(asOf) {
   const hist = asOf < today(), upTo = d => !hist || (d || "") <= asOf;
   const c = cfg(), ym = asOf.slice(0, 7), m0 = maxd((c.ctrlFrom || "0000-00").slice(0, 7), addMonthYM(ym, -3)), out = {};
   provCos().forEach(co => {
-    const r = { n: 0, nom: 0, ces: 0, int: 0, pri: 0, vac: 0, fin: 0, daily: 0, ces31: 0, int31: 0, pri31: 0, vac31: 0, dec: asOf.slice(5, 7) === "12" };
+    const r = { n: 0, nom: 0, ces: 0, int: 0, pri: 0, vac: 0, fin: 0, daily: 0, ces31: 0, int31: 0, pri31: 0, vac31: 0, dec: asOf.slice(5, 7) === "12", det: [], asOf };
     S.employees.filter(e => e.company === co).forEach(e => {
       if (!e.hire || (hist ? (e.hire > asOf || (e.retiredOn && e.retiredOn < asOf)) : e.retiredOn)) return;
-      r.n++;
+      r.n++; const d0 = { nom: r.nom, ces: r.ces, ces31: r.ces31 };
       for (let m = maxd(m0, e.hire.slice(0, 7)); m <= ym; m = addMonthYM(m, 1)) { if (!activeIn(e, m)) continue; const row = monthRow(e, m), pd = hist ? sum(S.pays.filter(p => p.empId === e.id && p.kind !== "adelanto" && upTo(p.date) && (row.liq ? p.liqId === row.liq.id : (p.kind === "nomina" && p.period === m && !p.liqId))), "amount") : row.paid; r.nom += row.neto + (row.liq ? cuOfLines(row.liq.lines) : cuOfLines(monthCalc(e, m).lines)) - pd; }
       if (true) { /* liquidación pendiente a la fecha, igual que en la pestaña Liquidaciones */
         const lq = sum(liqPend(e, asOf), "neto"); r.ces += lq;
@@ -2672,8 +2672,10 @@ function provCalc(asOf) {
         if (false) { const z = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += Math.max(0, z.ces - ad("cesantias")); r.int31 += Math.max(0, z.int - ad("intereses")); r.pri31 += Math.max(0, z.pri - ad("prima")); r.vac31 += Math.max(0, z.vac - ad("vacaciones")); }
       }
       const base = e.salary + (hasAux(e) ? c.aux : 0);
-      r.daily += (base - (hasDed(e) ? dedBase(e, e.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30;
+      const dE = (base - (hasDed(e) ? dedBase(e, e.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30; r.daily += dE;
+      r.det.push({ e, nom: r.nom - d0.nom, lq: r.ces - d0.ces, ex31: (r.ces31 - d0.ces31) - (r.ces - d0.ces), dia: dE });
     });
+    r.diaBase = r.daily;
     r.nom = Math.max(0, r.nom); /* los pagos de más reducen lo que falta, sin pasar de cero */
     r.pres = r.ces + r.int + r.pri + r.vac;
     /* Enero–noviembre solo se aprovisiona el salario del mes; en diciembre se suman las prestaciones */
@@ -2706,7 +2708,46 @@ function srcField(e, id) {
 }
 const srcPart = (b, id, e) => isProvCo(e) ? { src: $("#" + id, b).value } : {};
 const provSlug = s => String(s).normalize("NFD").replace(/[^A-Za-z0-9]/g, "");
-function provPending() {
+/* Ya no se exige el reporte diario: los días pasados sin registro quedan solos en $0 (ver autoProvCero) */
+function provPending() { return []; }
+/* Explica de dónde sale "Debes tener" y "Tienes" del aprovisionamiento */
+function provExplicar(co, q, asOf) {
+  const r = provCalc(asOf || today())[co]; if (!r) return;
+  const li = (k, v, b) => `<div class="li"${b ? ' style="border-top:2px solid var(--line);font-weight:700"' : ""}><span>${k}</span><b>${v}</b></div>`;
+  const dd = +asOf.slice(8, 10), hist = asOf < today(), upTo = d => !hist || (d || "") <= asOf;
+  if (q === "tiene") {
+    const provs = S.provs.filter(p => p.company === co && upTo(p.date) && (+p.amount || 0) !== 0).sort((a, b) => a.date.localeCompare(b.date));
+    const pays = S.pays.filter(p => p.src === "prov" && upTo(p.date) && (empById(p.empId) || {}).company === co).sort((a, b) => a.date.localeCompare(b.date));
+    const ceros = S.provs.filter(p => p.company === co && upTo(p.date) && !(+p.amount)).length;
+    openSheet("¿Cómo se calcula «Tienes»?", `<p class="hint">Es el dinero que has separado para ${esc(co)}: <b>aportes − retiros − pagos hechos desde el aprovisionamiento</b>.</p>
+      <div class="row-list">${li("Aportes registrados", money(sum(provs.filter(p => p.type !== "retiro"), p => +p.amount)))}${li("Retiros", "−" + money(sum(provs.filter(p => p.type === "retiro"), p => +p.amount)))}${li("Pagos de nómina y adelantos desde el aprovisionamiento", "−" + money(r.paidProv))}${li("Tienes", money(r.bal), 1)}</div>
+      <h3 style="margin-top:16px">Movimientos que suman o restan</h3><div class="row-list">${provs.map(p => li(`${fmtD(p.date)} · ${p.type === "retiro" ? "Retiro" : "Aporte"}${p.note ? `<small>${esc(p.note)}</small>` : ""}`, (p.type === "retiro" ? "−" : "+") + money(p.amount))).join("")}
+      ${pays.map(p => li(`${fmtD(p.date)} · ${p.kind === "adelanto" ? "Adelanto" : "Pago de nómina"}<small>${esc(fullName(empById(p.empId) || {}))}</small>`, "−" + money(p.amount))).join("")}</div>
+      ${ceros ? `<p class="hint">${ceros} día${ceros === 1 ? "" : "s"} con aporte en $0 (sin reporte) no se muestran.</p>` : ""}`);
+    return;
+  }
+  const filas = r.det.map(x => `<div class="li" style="display:block"><b>${esc(fullName(x.e))}</b><div class="hint" style="margin:2px 0 0">Nómina pendiente ${money(x.nom)} · Liquidación causada ${money(x.lq)}${r.dec ? ` · Falta causar al 31: ${money(x.ex31)} · Salario neto diario ${money(Math.round(x.dia))}` : ""}</div></div>`).join("");
+  const html = r.dec ? `<p class="hint">En diciembre se calcula una <b>meta al 31</b> (todo lo que habrá que tener ese día) y hoy se exige la parte proporcional al día del mes.</p>
+      <div class="row-list">${li("Saldo de nómina pendiente de pago", money(r.nom))}${li(`Salario que falta causar hasta el 31 (${money(r.diaBase)} diarios × ${Math.max(0, r.left - 1)} días)`, money(r.sal31))}${li("Prestaciones al 31: liquidación causada a hoy + lo que falta causar (cesantías, intereses, prima, vacaciones)", money(r.pres31))}${r.fin ? li("Liquidaciones finales por pagar", money(r.fin)) : ""}${li("Meta al 31 de diciembre", money(r.target), 1)}
+      ${li(`Proporción a hoy: ${money(r.target)} × ${dd} / 31`, money(r.total), 1)}</div>
+      <p class="hint">Separar hoy (sugerido) = lo que falta para la meta (${money(r.falta31)}) ÷ ${r.left} día${r.left === 1 ? "" : "s"} que quedan = <b>${money(r.daily)}</b>.</p>`
+    : `<p class="hint">Es lo que deberías tener separado a la fecha: el saldo de nómina por pagar más la liquidación de prestaciones causada.</p>
+      <div class="row-list">${li("Saldo de nómina pendiente de pago", money(r.nom))}${li("Liquidación de prestaciones causada", money(r.ces))}${r.fin ? li("Liquidaciones finales por pagar", money(r.fin)) : ""}${li("Debes tener", money(r.total), 1)}</div>`;
+  openSheet("¿Cómo se calcula «Debes tener»?", html + `<h3 style="margin-top:16px">Por empleado (${r.det.length})</h3><div class="row-list">${filas}</div>`);
+}
+function autoProvCero() {
+  if (typeof DB === "undefined" || !DB || !S.provs) return;
+  const c = cfg(), y = addDays(today(), -1);
+  provCos().forEach(co => {
+    const emps = S.employees.filter(e => e.company === co && e.hire && !e.retiredOn); if (!emps.length) return;
+    const first = emps.map(e => e.hire).sort()[0], reg = S.provs.filter(p => p.company === co).map(p => p.date).sort()[0];
+    const desde = c.provFrom || reg; if (!desde) return;
+    for (let d = maxd(maxd(desde, first), addDays(y, -60)); d <= y; d = addDays(d, 1))
+      if (!S.provs.some(p => p.company === co && p.date === d && p.type !== "retiro"))
+        persist("provs", { id: "auto0_" + provSlug(co) + "_" + d, date: d, company: co, type: "aporte", amount: 0, note: "Automático: ese día no se reportó aprovisionamiento", auto: true, at: new Date().toISOString() }, true);
+  });
+}
+function provPendingAnterior() {
   const c = cfg(), t = today(), out = [];
   provCos().forEach(co => {
     const emps = S.employees.filter(e => e.company === co && e.hire && !e.retiredOn); if (!emps.length) return;
@@ -2729,7 +2770,7 @@ function drawProv() {
     : '<div class="card empty"><h3>Elige las empresas a aprovisionar</h3><p>Marca abajo las empresas cuyo dinero tú separas.</p></div>';
   const cards = cos.map(k => { const r = P[k], s2 = provSt(r.dif), pct = r.total > 0 ? Math.max(0, Math.min(100, Math.round(r.bal / r.total * 100))) : (r.bal > 0 ? 100 : 0);
     return `<div class="card"><div class="sechead" style="margin:0"><h3 style="margin:0">${esc(k)}</h3><span class="chip ${s2[1]}">${s2[0]}</span></div><p class="cap">${r.n} empleado${r.n === 1 ? "" : "s"} · ${isCur ? "a hoy" : "al cierre de " + monthLabel(pm)}</p>
-    <div class="pv3g">${big("Debes tener", money(r.total))}${big("Tienes", money(r.bal))}${big(r.dif < -0.5 ? "Falta" : "Sobra", money(Math.abs(r.dif)), r.dif < -0.5 ? "neg" : "pos")}</div>
+    <div class="pv3g"><button type="button" class="pv3 pvx" data-act="prov-exp" data-co="${esc(k)}" data-q="debe" data-asof="${asOf}"><small>Debes tener ⓘ</small><b>${money(r.total)}</b></button><button type="button" class="pv3 pvx" data-act="prov-exp" data-co="${esc(k)}" data-q="tiene" data-asof="${asOf}"><small>Tienes ⓘ</small><b>${money(r.bal)}</b></button>${big(r.dif < -0.5 ? "Falta" : "Sobra", money(Math.abs(r.dif)), r.dif < -0.5 ? "neg" : "pos")}</div>
     <div class="pbar ${pct < 100 ? "bad" : ""}" role="img" aria-label="Aprovisionado ${pct}%"><i style="width:${pct}%"></i></div>
     ${isCur ? `<div class="payrow" style="margin-top:8px"><span>Separar hoy (sugerido)</span><b>${money(r.daily)}</b></div>` : ""}
     ${r.dec && isCur ? `<p class="hint" style="margin:8px 0 0">Meta al 31 de diciembre: <b>${money(r.target)}</b> (nómina), repartida en los ${r.left} día${r.left === 1 ? "" : "s"} que quedan.</p>` : ""}
@@ -2739,7 +2780,7 @@ function drawProv() {
   const logs = [...S.provs.filter(p => provCos().includes(p.company)).map(p => ({ ...p, k: "prov" })), ...S.pays.filter(p => p.src === "prov" && provCos().includes((empById(p.empId) || {}).company)).map(p => ({ ...p, k: "pay", company: empById(p.empId).company }))].filter(p => p.date.slice(0, 7) === pm).sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || "")).slice(0, 120);
   const log = cos.length ? `<div class="card"><h3>Registro diario · ${monthLabel(pm)}</h3><p class="cap">Aportes (dinero que separas), retiros y pagos hechos desde el aprovisionamiento.</p>${logs.length ? `<div class="row-list">${logs.map(p => p.k === "pay" ? `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.kind === "adelanto" ? "Adelanto" : "Pago de nómina"} · ${esc(fullName(empById(p.empId)))} (desde aprovisionamiento)</small></span><b>-${money(p.amount)}</b></div><span style="width:44px"></span></div>` : `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.dest === "admin" ? "Pago a Administración" : p.type === "retiro" ? "Retiro" : "Aporte"}${p.note ? " · " + esc(p.note) : ""}</small></span><b>${p.type === "retiro" ? "-" : "+"}${money(p.amount)}</b></div><span style="display:flex;gap:4px"><button class="btn sm ghost" data-act="prov-edit" data-id="${p.id}" aria-label="Editar registro">Editar</button><button class="btn sm ghost" data-act="prov-del" data-id="${p.id}" aria-label="Eliminar registro">✕</button></span></div>`).join("")}</div>` : '<p class="hint">Aún no has registrado aportes.</p>'}</div>` : "";
   const sel2 = `<div class="card"><h3>Registro diario</h3><p class="cap">Aprovisionamiento solo para VET MI REBAÑO: lo que deberías tener separado es el saldo de nómina por pagar más la liquidación (cesantías, intereses, prima y vacaciones) causada a la fecha.</p>
-    <label class="fld" style="margin-top:14px"><span>Exigir el aporte diario desde</span><input type="date" id="sProvFrom" value="${cfg().provFrom || ""}"></label><p class="hint" style="margin-top:-6px">Desde esa fecha la app te pide registrar lo aprovisionado cada día, por empresa (escribe $0 si ese día no separaste). Vacío: solo pide el de hoy.</p>
+    <label class="fld" style="margin-top:14px"><span>Registrar $0 automático desde</span><input type="date" id="sProvFrom" value="${cfg().provFrom || ""}"></label><p class="hint" style="margin-top:-6px">Ya no es obligatorio reportar cada día. Si un día termina sin registro, queda solo en $0. Vacío: se completa desde tu primer registro.</p>
     <div class="btns" style="margin-top:0"><button class="btn" data-act="save-provfrom">Guardar fecha</button></div></div>`;
   $("#provv").innerHTML = msel + hero + `<div class="pgrid">${cards}</div>` + log + sel2;
 }
@@ -3007,6 +3048,7 @@ document.addEventListener("click", ev => {
     case "vta-png": vtaPng(); break;
     case "vta-share": sheetVtaShare(); break;
     case "prov-new": sheetProv(el.dataset.co, el.dataset.date); break;
+    case "prov-exp": provExplicar(el.dataset.co, el.dataset.q, el.dataset.asof); break;
     case "save-provfrom": persist("settings", { ...cfg(), id: "main", provFrom: $("#sProvFrom").value || "" }); toast("Fecha guardada"); break;
     case "prov-edit": { const q = S.provs.find(x => x.id === id); if (q && q.dest === "admin") sheetAdm(id); else sheetProv(null, null, id); break; }
     case "prov-del": confirmSheet("¿Eliminar este registro?", "Se quita del registro diario y cambia el total aprovisionado.", "Eliminar", () => { remove("provs", id); closeSheet(); }); break;
