@@ -99,6 +99,10 @@ body.enPanel #side{display:flex}
 #sideVelo{display:none}
 @media (min-width:901px){ body.enPanel.menuOn .app{margin-left:240px;margin-right:auto} body.enPanel:not(.menuOn) #side{transform:translateX(-102%)} }
 @media (max-width:900px){ #side{transform:translateX(-102%);box-shadow:none} body.menuOn #side{transform:none} body.enPanel.menuOn #sideVelo{display:block;position:fixed;inset:0;background:#0c1f1488;z-index:39} }
+
+#side .subside{display:flex;flex-direction:column;gap:1px;margin:0 0 4px 14px;padding-left:10px;border-left:2px solid #ffffff33}
+#side .subside .tab{padding:7px 10px;font-size:14px;font-weight:500;opacity:.9}
+#side .subside .tab.on{background:#ffffff26;color:#fff;font-weight:700;opacity:1}
 </style>
 </head>
 <body>
@@ -109,6 +113,16 @@ body.enPanel #side{display:flex}
     <button class="tab" data-main="asis">🕘 Asistencias <span class="num hidden" id="numAsis"></span></button>
     <button class="tab" data-main="arq">🧮 Arqueos <span class="num hidden" id="numArq"></span></button>
     <button class="tab" data-main="nom">💵 Nómina</button>
+    <div id="sideNom" class="subside">
+      <button class="tab" data-ntab="panel">Resumen</button>
+      <button class="tab" data-ntab="empleados">Fichas y contratos</button>
+      <button class="tab" data-ntab="nomina">Liquidar mes</button>
+      <button class="tab" data-ntab="liquid">Liquidaciones</button>
+      <button class="tab" data-ntab="pagos">Novedades</button>
+      <button class="tab" data-ntab="ventas">Ventas</button>
+      <button class="tab" data-ntab="prov">Aprovisionamiento</button>
+      <button class="tab" data-ntab="ajustes">Ajustes de nómina</button>
+    </div>
     <button class="tab" data-main="emp">👥 Empleados</button>
     <button class="tab" data-main="conf">⚙️ Configuración</button>
   <div class="fin"><button class="tab" id="bSalirSide">↩ Salir</button></div>
@@ -227,7 +241,7 @@ body.enPanel #side{display:flex}
 
   <!-- NÓMINA -->
   <div id="tNom" class="hidden">
-    <iframe id="nomFrame" title="Nómina" style="width:100%;height:calc(100vh - 130px);min-height:560px;border:0;background:transparent;display:block"></iframe>
+    <iframe id="nomFrame" title="Nómina" style="width:100%;height:calc(100vh - 90px);min-height:560px;border:0;background:transparent;display:block"></iframe>
   </div>
 
   <!-- ARQUEOS -->
@@ -302,7 +316,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227090647';
+  var V = '20261227091647';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -332,7 +346,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227090647"></script>
+<script src="recargos.js?v=20261227091647"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -403,6 +417,15 @@ document.body.classList.toggle('menuOn', !esMovil() && (() => { try { return loc
 $('bMenu').onclick = () => { const on = !document.body.classList.contains('menuOn'); document.body.classList.toggle('menuOn', on); if (!esMovil()) try { localStorage.setItem('adm_menu', on ? '1' : '0'); } catch (e) { } };
 $('sideVelo').onclick = () => document.body.classList.remove('menuOn');
 $('bSalirSide').onclick = () => $('bSalir').click();
+// Secciones de la nómina en el mismo menú (todo un solo aplicativo)
+let NOM_TAB = (() => { try { return localStorage.getItem('nom_tab') || 'panel'; } catch (e) { return 'panel'; } })();
+window.nomTabCambio = (k, l) => { NOM_TAB = k; document.querySelectorAll('#sideNom [data-ntab]').forEach(b => b.classList.toggle('on', b.dataset.ntab === k && tabActual === 'nom')); if (tabActual === 'nom' && $('tituloTab')) $('tituloTab').textContent = 'Nómina · ' + (l || ''); };
+document.querySelectorAll('#sideNom [data-ntab]').forEach(b => b.onclick = () => {
+  const k = b.dataset.ntab; NOM_TAB = k; try { localStorage.setItem('nom_tab', k); } catch (e) { }
+  irTab('nom');
+  const ir = (n = 0) => { try { const w = $('nomFrame').contentWindow; if (w && w.nomIrTab) { w.nomIrTab(k); return; } } catch (e) { } if (n < 40) setTimeout(() => ir(n + 1), 150); };
+  ir();
+});
 
 async function cargarEstado() { E = await rpc('mov_admin_estado'); E.bases = await rpc('arq_admin_bases_pendientes').catch(() => 0); E.asisPend = await rpc('asis_admin_pendientes').catch(() => 0); pintarAlertas(); pintarConfig(); pintarEmpleados(); pintarFiltrosHist(); cargarEstrellasAdm().then(() => { try { pintarEmpleados(); } catch (e) { } }); }
 async function entrar() {
@@ -454,6 +477,8 @@ function irTab(nombre) {
   document.querySelectorAll('[data-main]').forEach(x => x.classList.toggle('on', x.dataset.main === main));
   const bt = document.querySelector(`#side [data-main="${main}"]`); if (bt && $('tituloTab')) $('tituloTab').textContent = bt.firstChild.textContent.replace(/^\S+\s/, '').trim();
   if (esMovil()) document.body.classList.remove('menuOn');
+  document.querySelectorAll('#sideNom [data-ntab]').forEach(b => b.classList.toggle('on', main === 'nom' && b.dataset.ntab === NOM_TAB));
+  if (main === 'nom' && $('tituloTab')) { const bn = document.querySelector(`#sideNom [data-ntab="${NOM_TAB}"]`); $('tituloTab').textContent = 'Nómina · ' + (bn ? bn.textContent : ''); }
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
   ['inicio', 'hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));

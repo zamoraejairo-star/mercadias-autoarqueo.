@@ -514,6 +514,8 @@ html.emb body.desk{padding-left:0}
 html.emb .tabs,html.emb body.desk .tabs{order:-1;position:sticky;top:0;left:auto;right:auto;bottom:auto;width:auto;border:0;border-bottom:1px solid var(--line);background:var(--bg);padding:10px 0;z-index:20;overflow:visible}
 html.emb .tabs .inner,html.emb body.desk .tabs .inner{display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;padding:0 16px;max-width:none;margin:0}
 html.emb body.desk .tabs .inner::before{display:none}
+/* Un solo aplicativo: las secciones de nómina están en el menú lateral del panel */
+html.emb .tabs,html.emb body.desk .tabs{display:none!important}
 html.emb .tab,html.emb body.desk .tab{flex-direction:row;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;color:var(--ink)}
 html.emb .tab .pill,html.emb body.desk .tab .pill{width:auto;height:auto;background:none!important;border-radius:0}
 html.emb .tab .pill svg{width:16px;height:16px}
@@ -548,8 +550,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227090647"></script>
-<script src="nomina-web.js?v=20261227090647"></script>
+<script src="recargos.js?v=20261227091647"></script>
+<script src="nomina-web.js?v=20261227091647"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1503,6 +1505,7 @@ function sheetEmp(id) {
       };
       { const sc = readSched(b); if (Object.keys(sc).length) o.sched = sc; else delete o.sched; }
       if (!e) o.createdAt = new Date().toISOString();
+      delete o.pendDatos; // ya se completó la ficha
       window.__nextEmpId = null; persist("employees", o); closeSheet(); toast(e ? "Ficha actualizada" : "Empleado creado"); if (!e) nomPost();
     };
     const del = $("#eDel", b);
@@ -2857,6 +2860,7 @@ function clearDemo() {
 }
 
 /* ---------- render principal ---------- */
+window.nomIrTab = k => { if (TABS.some(t => t[0] === k)) { tab = k; render(); window.scrollTo(0, 0); } };
 const TABS = [["panel", "Resumen", "home"], ["empleados", "Empleados", "people"], ["nomina", "Liquidar mes", "liq"], ["liquid", "Liquidaciones", "file"], ["pagos", "Novedades", "pay"], ["ventas", "Ventas", "chart"], ["prov", "Aprovisionamiento", "safe"], ["ajustes", "Ajustes", "cog"]];
 /* ---------- vista: automática, celular o computador ---------- */
 let viewPref = "auto";
@@ -2869,6 +2873,7 @@ if (mqDesk.addEventListener) mqDesk.addEventListener("change", () => { applyView
 let TASKN = 0;
 function render() {
   try { localStorage.setItem("nom_tab", tab); } catch (e) { }
+  try { if (window.parent !== window && window.parent.nomTabCambio) window.parent.nomTabCambio(tab, (TABS.find(t => t[0] === tab) || [])[1]); } catch (e) { }
   applyView();
   { const vb = $("#viewBtn"); if (vb) vb.textContent = isDesk() ? "Vista celular" : "Vista PC"; }
   if (ready()) { try { TASKN = buildTasks().count; } catch (e) { TASKN = 0; } }

@@ -49,7 +49,24 @@ async function webRecargar() {
 
 /* ---- marcas → días y horas ---- */
 const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7, dayHrs2026: e.dayHrs2026 || 9 });
+// Un solo aplicativo: todo empleado activo del aplicativo tiene su ficha de nómina. Si falta, se crea sola con sus datos
+// (salario en $0 y "datos por completar" hasta que se llenen salario, contrato y fecha de ingreso).
+let autoPerfHecho = false;
+function autoPerfiles() {
+  if (autoPerfHecho || typeof persist !== "function") return; autoPerfHecho = true;
+  const hoyS = today();
+  sinPerfil().forEach(w => {
+    const [nom, ...ape] = String(w.nombre || "").trim().split(/\s+/), prim = (WEB.marcas || []).filter(m => m.empleado_id === w.id).map(m => m.fecha).sort()[0] || hoyS;
+    const dir = w.perfil === "directivo" || w.perfil === "ambos";
+    persist("employees", { id: w.id, nombre: nom || w.nombre, apellido: ape.join(" "), doc: w.cedula || "", phone: cleanPhone(w.whatsapp || ""), waUser: "", tg: "",
+      company: (w.empresas && w.empresas[0]) || (S.companies && S.companies[0]) || "", cargo: dir ? "Directivo" : "Cajero", ctype: "fijo", salary: 0, hire: prim, cStart: prim, cEnd: "",
+      restDow: [], restAllow: 0, weekHrs: 42, dayHrs: 7, dayHrs2026: 9, cuadre: !dir, noAux: false, aportes: false, pensionado: false, vacTaken: 0,
+      bank: "", account: "", eps: "", pension: "", caja: "", fces: "", email: "", rh: "", photo: "", pendDatos: true,
+      notes: "Ficha creada automáticamente desde el aplicativo: completa salario, tipo de contrato y fecha de ingreso.", createdAt: new Date().toISOString() }, true);
+  });
+}
 function nomPost() {
+  autoPerfiles();
   S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
   // Descuadres de los arqueos del aplicativo: suma de valores absolutos por empleado y mes (1.ª y 2.ª quincena).
   // Si registras a mano los descuadres de un mes en la nómina, ese valor manda.
@@ -208,6 +225,7 @@ function drawWebBar() {
   const n = porAprobar().length, sp = sinPerfil();
   bar.innerHTML = `${n ? `<button class="btn sm" data-act="web-aprobar" type="button" style="border-color:var(--warn);color:var(--warn)">⏱ ${n} día${n > 1 ? "s" : ""} con horas por aprobar</button>` : ""}
     ${sp.map(w => `<button class="btn sm" data-act="web-perfil" data-id="${w.id}" type="button">👤 Crear perfil de nómina: ${esc(w.nombre)}</button>`).join("")}
+    ${S.employees.filter(e => e.pendDatos && !e.retiredOn).map(e => `<button class="btn sm" data-act="web-completar" data-id="${e.id}" type="button" style="border-color:var(--warn);color:var(--warn)">⚠️ Completar ficha: ${esc(((e.nombre || "") + " " + (e.apellido || "")).trim())}</button>`).join("")}
     <button class="btn sm" data-act="web-recargar" type="button">↻ Actualizar</button>`;
 }
 document.addEventListener("click", ev => {
@@ -216,6 +234,7 @@ document.addEventListener("click", ev => {
   if (a === "web-aprobar") sheetAprobar();
   else if (a === "web-dia") sheetWebDia(b.dataset.id);
   else if (a === "web-perfil") crearPerfilWeb(b.dataset.id);
+  else if (a === "web-completar") { const e = S.employees.find(x => x.id === b.dataset.id); if (e) sheetEmp(e.id); }
   else if (a === "web-recargar") webRecargar();
   else if (a === "web-aprobar-todo") { porAprobar().forEach(d => guardarAprob(d, d._calc, true)); toast("Horas aprobadas"); closeSheet(); render(); }
 });
