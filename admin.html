@@ -322,7 +322,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227104408';
+  var V = '20261227104637';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -352,7 +352,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227104408"></script>
+<script src="recargos.js?v=20261227104637"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -991,7 +991,7 @@ function tablaDetalle(rows, conFecha) {
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>${r.verificacion === 'rechazado' && !r.anulado ? `<div style="font-size:11px;color:var(--rojo)">No suma hasta que el cajero corrija${r.verificacion_nota ? ' · 💬 ' + esc(r.verificacion_nota) : ''}</div>` : ''}` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : r.motivo_validacion === 'sin_foto' ? 'Sin foto · no suma hasta validar' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
-      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> ${!r.anulado && !r.creado_por_admin ? (r.controvertido ? `<button class="btn peq sec" data-contro="${r.id}" data-on="0" title="Quitar la controversia: vuelve a contar">Quitar controversia</button> ` : `<button class="btn peq sec" data-contro="${r.id}" data-on="1" title="Marcar una irregularidad y pedir al cajero que corrija">⚠️ Controvertir</button> `) : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
+      <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> ${!r.anulado && !r.creado_por_admin ? (r.controvertido ? `<button class="btn peq sec" data-contro="${r.id}" data-on="0" title="Quitar la controversia: vuelve a contar">Quitar controversia</button> ` : `<button class="btn peq sec" data-contro="${r.id}" data-on="1" title="Marcar una irregularidad y pedir al cajero que corrija">⚠️ Controvertir</button> `) : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}" data-admin="${r.creado_por_admin ? 1 : ''}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
   </table></div></div>`;
 }
 function kpis(rows) {
@@ -1011,7 +1011,8 @@ function enlazarAcciones(cont, recargar, filas) {
   });
   cont.querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
     const anular = b.dataset.estado === '0'; let motivo = null;
-    if (anular) { motivo = prompt('Motivo de la anulación (opcional):'); if (motivo === null) return; }
+    if (anular && b.dataset.admin) { if (!confirm('¿Anular este movimiento que creaste tú?')) return; }
+    else if (anular) { motivo = prompt('Motivo de la anulación (lo creó un empleado):'); if (motivo === null) return; }
     try { await rpc('mov_admin_anular', { p_id: Number(b.dataset.anular), p_anular: anular, p_motivo: motivo }); toast(anular ? 'Movimiento anulado' : 'Movimiento restaurado'); recargar(); }
     catch (e) { toast(e.message); }
   });
