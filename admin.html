@@ -164,6 +164,7 @@ body.enPanel #side{display:flex}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniKanti" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
     <div class="card hidden" id="iniVentas"></div>
@@ -321,7 +322,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227101442';
+  var V = '20261227103748';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -351,7 +352,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227101442"></script>
+<script src="recargos.js?v=20261227103748"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -578,10 +579,22 @@ function pintarKanti() {
 }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf(); pintarIniKanti();
 }
 
 // Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
+async function pintarIniKanti() {
+  let l = []; try { l = await rpc('kanti_por_asignar'); } catch (e) { }
+  const box = $('iniKanti'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
+  const tot = l.reduce((a, r) => a + Number(r.valor), 0);
+  box.innerHTML = `<h2>🏦 Movimientos de Kanti sin asignar <span class="muted">${l.length} · ${COP(tot)}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Los creaste en la conciliación Bancolombia vs Kanti y les falta caja o cajero. No suman en ningún arqueo hasta que los asignes.</p>
+    <div class="scroll"><table><tr><th>Fecha</th><th class="n">Valor</th><th>Falta</th><th></th></tr>
+    ${l.map(r => `<tr><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div>${r.nota ? `<div class="muted">💬 ${esc(r.nota)}</div>` : ''}</td><td class="n"><b>${COP(r.valor)}</b></td>
+      <td>${[r.falta_usuario ? 'caja' : '', r.falta_reportante ? 'cajero' : ''].filter(Boolean).join(' y ') || 'asignar'}</td>
+      <td><button class="btn peq" data-kir="${r.fecha}">Asignar</button></td></tr>`).join('')}</table></div>`;
+  box.querySelectorAll('[data-kir]').forEach(b => b.onclick = () => { KF = b.dataset.kir; irTab('kanti'); });
+}
 async function pintarIniConf() {
   let l = []; try { l = await rpc('mov_admin_por_confirmar'); } catch (e) { }
   const box = $('iniConf'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
