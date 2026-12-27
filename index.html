@@ -328,7 +328,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227091647';
+  var V = '20261227093623';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1199,7 +1199,7 @@ function pintarAsis() {
   // Declaración expresa de descanso (solo si hoy no ha marcado nada)
   if (!j && puede('asis')) {
     const tarde = (asis.hora_local || '00:00') >= '12:00';
-    if (asis.descanso) $('asisAcciones').insertAdjacentHTML('afterbegin', `<div class="resumen" style="text-align:center;margin-bottom:6px"><b>Hoy descansas ✓</b><div class="muted" style="font-size:13px">Lo declaraste a las ${hora(asis.descanso)} · Si vienes a trabajar, marca tu entrada y se quita.</div><button class="link" id="bDescNo" style="margin-top:4px">Deshacer</button></div>`);
+    if (asis.descanso) $('asisAcciones').insertAdjacentHTML('afterbegin', `<div class="resumen" style="text-align:center;margin-bottom:6px"><b>Hoy descansas ✓</b><div class="muted" style="font-size:13px">${asis.descanso_auto ? 'Es tu día de descanso según tu horario. Si esta semana cambiaste el día y vienes a trabajar, marca tu entrada y se quita.' : 'Lo declaraste a las ' + hora(asis.descanso) + ' · Si vienes a trabajar, marca tu entrada y se quita.'}</div><button class="link" id="bDescNo" style="margin-top:4px">${asis.descanso_auto ? 'No descanso hoy' : 'Deshacer'}</button></div>`);
     else $('asisAcciones').insertAdjacentHTML('beforeend', `<button class="btn sec" style="margin-top:14px" id="bDesc">${tarde ? '😴 Hoy descansé' : '😴 Hoy descanso'}</button>`);
   }
   if (!puede('asis')) { $('asisAcciones').innerHTML = ''; $('asisEmpresa').classList.add('hidden'); }
