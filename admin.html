@@ -318,11 +318,13 @@ body.enPanel #side{display:flex}
 
 <div class="overlay hidden" id="ovModal"><div class="modal" id="modal"></div></div>
 <div class="toast hidden" id="toast"></div>
+<div id="barSel" class="hidden" style="position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;background:#14532d;color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 24px)">
+  <b id="barSelN"></b><button class="btn peq" data-masivo="fecha">📅 Cambiar fecha</button><button class="btn peq" data-masivo="tipo">🏷️ Cambiar tipo</button><button class="btn peq" data-masivo="rep">👤 Cambiar reportante</button><button class="btn peq sec" id="barSelX">Quitar selección</button></div>
 
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227105126';
+  var V = '20261227105512';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -352,7 +354,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227105126"></script>
+<script src="recargos.js?v=20261227105512"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -475,6 +477,7 @@ async function limpiarFotos() {
 const SUBMOV = ['hoy', 'hist', 'val', 'sol', 'kanti'];
 let tabActual = 'inicio', subMov = 'hist';
 function irTab(nombre) {
+  if (SEL) { SEL.clear(); pintarBarSel(); }
   if (nombre === 'hoy') nombre = 'hist';
   tabActual = nombre;
   try { localStorage.setItem('adm_tab', nombre); } catch (e) { }
@@ -984,9 +987,9 @@ function tablaGrupo(titulo, grupos) {
 function tablaDetalle(rows, conFecha) {
   if (!rows.length) return '<div class="card"><p class="muted">No hay movimientos.</p></div>';
   return `<div class="card"><h2>Detalle (${rows.length})</h2><div class="scroll"><table>
-    <tr><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
+    <tr><th><input type="checkbox" data-selall title="Seleccionar todos" style="width:18px;height:18px"></th><th>${conFecha ? 'Fecha' : 'Hora'}</th><th>Empresa</th><th>Usuario</th><th>Tipo</th><th class="n">Valor</th><th>Recibió / Cobra</th><th>Reportante</th><th>Soporte</th><th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}" title="${r.anulado ? 'Anulado' + (r.anulado_motivo ? ': ' + esc(r.anulado_motivo) : '') : ''}">
-      <td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}${r.controvertido && !r.anulado ? `<div style="font-size:12px;color:var(--rojo);max-width:240px;margin-top:2px">⚠️ <b>Controvertido:</b> ${esc(r.verificacion_nota || '')} · no suma hasta que el cajero corrija</div>` : ''}</td>
+      <td><input type="checkbox" data-sel="${r.id}" style="width:18px;height:18px"></td><td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}${r.controvertido && !r.anulado ? `<div style="font-size:12px;color:var(--rojo);max-width:240px;margin-top:2px">⚠️ <b>Controvertido:</b> ${esc(r.verificacion_nota || '')} · no suma hasta que el cajero corrija</div>` : ''}</td>
       <td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>${r.verificacion === 'rechazado' && !r.anulado ? `<div style="font-size:11px;color:var(--rojo)">No suma hasta que el cajero corrija${r.verificacion_nota ? ' · 💬 ' + esc(r.verificacion_nota) : ''}</div>` : ''}` : esc(r.proveedor || '')}</td>
       <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : r.motivo_validacion === 'sin_foto' ? 'Sin foto · no suma hasta validar' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
@@ -1003,7 +1006,39 @@ function kpis(rows) {
     ${agrupar(v, 'tipo').slice(0, 3).map(([k, g]) => `<div class="kpi"><div class="muted">${esc(k)} (${g.n})</div><div class="n">${COP(g.v)}</div></div>`).join('')}
     ${porVer ? `<div class="kpi"><div class="muted">Recibidos por verificar</div><div class="n" style="color:var(--ambar)">${porVer}</div></div>` : ''}</div>`;
 }
+// ---- Selección de varios movimientos y edición masiva (fecha, tipo, reportante) ----
+var SEL = new Set(), selRecargar = null, selFilas = [];
+function pintarBarSel() { $('barSel').classList.toggle('hidden', !SEL.size); $('barSelN').textContent = `${SEL.size} seleccionado${SEL.size === 1 ? '' : 's'}`; }
+function enlazarSel(cont, recargar, filas) {
+  SEL.clear(); selRecargar = recargar; selFilas = filas || []; pintarBarSel();
+  const cbs = [...cont.querySelectorAll('[data-sel]')];
+  cbs.forEach(c => c.onchange = () => { c.checked ? SEL.add(Number(c.dataset.sel)) : SEL.delete(Number(c.dataset.sel)); c.closest('tr').style.background = c.checked ? '#eef7f1' : ''; pintarBarSel(); });
+  cont.querySelectorAll('[data-selall]').forEach(a => a.onchange = () => { cbs.forEach(c => { if (c.checked !== a.checked) { c.checked = a.checked; c.onchange(); } }); });
+}
+$('barSelX').onclick = () => { document.querySelectorAll('[data-sel]:checked,[data-selall]:checked').forEach(c => { c.checked = false; const tr = c.closest('tr'); if (tr) tr.style.background = ''; }); SEL.clear(); pintarBarSel(); };
+document.querySelectorAll('[data-masivo]').forEach(b => b.onclick = () => {
+  const k = b.dataset.masivo, ids = [...SEL], filas = [...selFilas, ...hoyRows, ...histRows].filter((r, i, a) => ids.includes(r.id) && a.findIndex(x => x.id === r.id) === i);
+  const tot = filas.reduce((a, r) => a + Number(r.valor || 0), 0);
+  const campo = k === 'fecha' ? `<label for="maV">Nueva fecha</label><input type="date" id="maV" max="${E.hoy}"><p class="muted" style="font-size:13px">Cada movimiento conserva su hora; solo cambia el día. Se recalculan los arqueos de ambos días.</p>`
+    : k === 'tipo' ? `<label for="maV">Nuevo tipo</label><select id="maV"><option value="">— Elige el tipo —</option>${E.tipos.filter(t => t.activo !== false).map(t => `<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}</select><p class="muted" style="font-size:13px">Si el tipo nuevo necesita quién recibió y el movimiento no lo tiene, ese no se cambia y te lo indico.</p>`
+    : `<label for="maV">Nuevo reportante</label><select id="maV"><option value="">— Elige el empleado —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>`;
+  abrirModal(`<h2>${k === 'fecha' ? 'Cambiar fecha' : k === 'tipo' ? 'Cambiar tipo' : 'Cambiar reportante'} · ${ids.length} movimiento${ids.length === 1 ? '' : 's'}</h2>
+    <p class="muted">Total seleccionado: <b>${COP(tot)}</b>. El cambio queda en el historial de cada movimiento.</p>${campo}
+    <p class="error" id="maErr"></p><div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="maOk">Aplicar a ${ids.length}</button></div>`);
+  $('maOk').onclick = async () => {
+    const v = $('maV').value; if (!v) { $('maErr').textContent = 'Elige el nuevo valor.'; return; }
+    $('maOk').disabled = true;
+    try {
+      const res = await rpc('mov_admin_masivo', { p_ids: ids, p: k === 'fecha' ? { fecha: v } : k === 'tipo' ? { tipo_id: v } : { reportante_id: v } });
+      toast(`${res.ok} movimiento${res.ok === 1 ? '' : 's'} actualizado${res.ok === 1 ? '' : 's'}`);
+      if (res.errores && res.errores.length) { $('maErr').innerHTML = `No se cambiaron ${res.errores.length}:<br>` + res.errores.map(e => { const r = filas.find(x => x.id === e.id); return esc((r ? `${fechaCorta(r.fecha)} ${hora(r.creado)} · ${r.tipo} ${COP(r.valor)}` : '#' + e.id) + ' → ' + e.error); }).join('<br>'); $('maOk').classList.add('hidden'); }
+      else cerrarModal();
+      await cargarEstado(); if (selRecargar) selRecargar();
+    } catch (e) { $('maErr').textContent = e.message; $('maOk').disabled = false; }
+  };
+});
 function enlazarAcciones(cont, recargar, filas) {
+  enlazarSel(cont, recargar, filas);
   cont.querySelectorAll('[data-editmov]').forEach(b => b.onclick = () => {
     const id = Number(b.dataset.editmov);
     const r = [...(filas || []), ...hoyRows, ...histRows].find(x => x.id === id);
