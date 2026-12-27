@@ -324,7 +324,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227105512';
+  var V = '20261227110155';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -354,7 +354,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227105512"></script>
+<script src="recargos.js?v=20261227110155"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -590,13 +590,20 @@ async function pintarIniKanti() {
   let l = []; try { l = await rpc('kanti_por_asignar'); } catch (e) { }
   const box = $('iniKanti'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
   const tot = l.reduce((a, r) => a + Number(r.valor), 0);
-  box.innerHTML = `<h2>🏦 Movimientos de Kanti sin asignar <span class="muted">${l.length} · ${COP(tot)}</span></h2>
-    <p class="muted" style="margin:4px 0 8px">Los creaste en la conciliación Bancolombia vs Kanti y les falta caja o cajero. No suman en ningún arqueo hasta que los asignes.</p>
-    <div class="scroll"><table><tr><th>Fecha</th><th class="n">Valor</th><th>Falta</th><th></th></tr>
-    ${l.map(r => `<tr><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div>${r.nota ? `<div class="muted">💬 ${esc(r.nota)}</div>` : ''}</td><td class="n"><b>${COP(r.valor)}</b></td>
-      <td>${[r.falta_usuario ? 'caja' : '', r.falta_reportante ? 'cajero' : ''].filter(Boolean).join(' y ') || 'asignar'}</td>
-      <td><button class="btn peq" data-kir="${r.fecha}">Asignar</button></td></tr>`).join('')}</table></div>`;
-  box.querySelectorAll('[data-kir]').forEach(b => b.onclick = () => { KF = b.dataset.kir; irTab('kanti'); });
+  box.innerHTML = `<h2>⏳ Movimientos por asignar <span class="muted">${l.length} · ${COP(tot)}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Les falta el cajero (caja) y/o el reportante. Sin caja no suman en ningún arqueo.</p>
+    <div class="scroll"><table><tr><th>Fecha</th><th>Movimiento</th><th class="n">Valor</th><th>Caja</th><th>Reportante</th><th></th></tr>
+    ${l.map(r => { const cajas = E.usuarios_pos.filter(u => u.empresa_id === r.empresa_id && u.activo !== false), caja = E.usuarios_pos.find(u => u.id === r.usuario_pos_id), rep = E.empleados.find(e => e.id === r.reportante_id);
+      return `<tr><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td>${esc(r.tipo)}<div class="muted">${esc(r.empresa || '')}${r.kanti ? ' · desde Kanti' : ''}</div>${r.nota ? `<div class="muted">💬 ${esc(r.nota)}</div>` : ''}</td><td class="n"><b>${COP(r.valor)}</b></td>
+      <td>${r.falta_usuario ? `<select data-pacaja="${r.id}" style="width:auto;padding:4px 6px"><option value="">⏳ Caja…</option>${cajas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>` : esc(caja ? caja.nombre : '—')}</td>
+      <td>${r.falta_reportante ? `<select data-parep="${r.id}" style="width:auto;padding:4px 6px"><option value="">⏳ Reportante…</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>` : esc(rep ? rep.nombre : '—')}</td>
+      <td><button class="btn peq" data-pa="${r.id}">Asignar</button></td></tr>`; }).join('')}</table></div>`;
+  box.querySelectorAll('[data-pa]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.pa, c = box.querySelector(`[data-pacaja="${id}"]`), p = box.querySelector(`[data-parep="${id}"]`);
+    const u = c ? c.value : '', rp = p ? p.value : '';
+    if (!u && !rp) { toast('Elige la caja y/o el reportante.'); return; }
+    try { await rpc('kanti_asignar', { p_id: Number(id), p_usuario: u || null, p_reportante: rp || null }); toast((c && !u) || (p && !rp) ? 'Guardado: aún le falta un dato' : 'Asignado'); pintarIniKanti(); cargarEstado(); } catch (e) { toast(e.message); }
+  });
 }
 async function pintarIniConf() {
   let l = []; try { l = await rpc('mov_admin_por_confirmar'); } catch (e) { }
@@ -992,7 +999,7 @@ function tablaDetalle(rows, conFecha) {
       <td><input type="checkbox" data-sel="${r.id}" style="width:18px;height:18px"></td><td>${conFecha ? fechaCorta(r.fecha) + '<br>' : ''}${hora(r.creado)}</td><td>${esc(r.empresa)}</td><td>${esc(r.usuario || '—')}</td><td>${esc(r.tipo)}${r.nota ? `<div class="muted" style="max-width:220px">💬 ${esc(r.nota)}</div>` : ''}${r.controvertido && !r.anulado ? `<div style="font-size:12px;color:var(--rojo);max-width:240px;margin-top:2px">⚠️ <b>Controvertido:</b> ${esc(r.verificacion_nota || '')} · no suma hasta que el cajero corrija</div>` : ''}</td>
       <td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
       <td>${r.receptor ? esc(r.receptor) + `<br><span class="badge ${r.verificacion}" ${r.verificacion_nota ? `title="${esc(r.verificacion_nota)}"` : ''}>${VERIF[r.verificacion] || ''}</span>${r.verificacion === 'rechazado' && !r.anulado ? `<div style="font-size:11px;color:var(--rojo)">No suma hasta que el cajero corrija${r.verificacion_nota ? ' · 💬 ' + esc(r.verificacion_nota) : ''}</div>` : ''}` : esc(r.proveedor || '')}</td>
-      <td>${esc(r.reportante)}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : r.motivo_validacion === 'sin_foto' ? 'Sin foto · no suma hasta validar' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
+      <td>${r.reportante ? esc(r.reportante) : '<span class="badge pendiente">⏳ por asignar</span>'}${r.creado_por_admin ? '<br><span class="badge" title="Registrado por ' + esc(r.creado_por_admin) + '">por admin</span>' : ''}${r.validacion ? `<br><span class="badge ${r.validacion === 'pendiente' ? 'pendiente' : r.validacion === 'aprobada' ? 'aprobada' : 'rechazada'}">${r.motivo_validacion === 'post_arqueo' ? 'Después del arqueo' : r.motivo_validacion === 'sin_foto' ? 'Sin foto · no suma hasta validar' : 'Fecha atrasada'} · ${r.validacion === 'pendiente' ? 'por validar' : r.validacion === 'aprobada' ? 'validado' : 'rechazado'}</span>` : ''}</td>
       <td>${r.foto ? `<button class="btn peq sec" data-foto="${esc(r.foto)}">📷 Ver</button>` : r.foto_borrada_en ? '<span class="muted" title="Las fotos se eliminan a los 30 días">Foto eliminada</span>' : ''}</td>
       <td class="acc" style="white-space:nowrap">${r.validacion === 'pendiente' && !r.anulado ? `<button class="btn peq" data-validar="${r.id}" data-ok="1">Validar</button> <button class="btn peq rojo" data-validar="${r.id}" data-ok="0">Rechazar</button> ` : ''}${r.receptor && r.verificacion !== 'confirmado' && !r.anulado ? `<button class="btn peq sec" data-verif="${r.id}" title="Marcar como recibido">✓</button> ` : ''}<button class="btn peq sec" data-editmov="${r.id}">Editar</button> ${!r.anulado && !r.creado_por_admin ? (r.controvertido ? `<button class="btn peq sec" data-contro="${r.id}" data-on="0" title="Quitar la controversia: vuelve a contar">Quitar controversia</button> ` : `<button class="btn peq sec" data-contro="${r.id}" data-on="1" title="Marcar una irregularidad y pedir al cajero que corrija">⚠️ Controvertir</button> `) : ''}<button class="btn peq ${r.anulado ? 'sec' : 'rojo'}" data-anular="${r.id}" data-estado="${r.anulado ? 1 : 0}" data-admin="${r.creado_por_admin ? 1 : ''}">${r.anulado ? 'Restaurar' : 'Anular'}</button>${r.editado_en ? '<div class="muted" style="font-size:11px;margin-top:3px">editado</div>' : ''}</td></tr>`).join('')}
   </table></div></div>`;
@@ -1461,7 +1468,8 @@ function textoMov(defs) {
     filas.forEach(f => { if (!f.recFalta || f.rec) return; const def = f.empresa && E.empleados.find(e => e.id === aj['rec_def:' + f.empresa] && e.activo !== false); if (def) ponerRec(f, def, true); });
     pintarPrev();
   };
-  let FTX = null;
+  let FTX = null, PA = false, PAEMP = '';
+  const ASIG = m => /^(No reconocí el empleado|Empleado: elige|Falta el usuario \(caja\)|No encontré el usuario)/.test(m);
   const ponerFechaTexto = () => filas.forEach(f => {
     f.err = f.err.filter(m => m !== 'Falta la fecha' && m !== 'La fecha no puede ser futura');
     if (f.sinFecha) f.fecha = FTX;
@@ -1484,7 +1492,9 @@ function textoMov(defs) {
     return `<select data-prov="${k}" style="padding:4px 6px;font-size:13px;max-width:170px"><option value="">— Empresa que cobra —</option>${pvs.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`;
   };
   const pintarPrev = () => {
-    const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta), nSin = filas.filter(f => f.sinFecha).length, nOtra = filas.filter(f => !f.sinFecha && FTX && f.fecha !== FTX).length;
+    const asign = filas.filter(f => f.err.length && f.err.every(ASIG)), sinEmpresa = asign.filter(f => !f.empresa);
+    filas.forEach(f => f.porAsig = PA && asign.includes(f) && !!(f.empresa || PAEMP));
+    const ok = filas.filter(f => !f.err.length || f.porAsig), faltanRec = filas.filter(f => f.recFalta), nSin = filas.filter(f => f.sinFecha).length, nOtra = filas.filter(f => !f.sinFecha && FTX && f.fecha !== FTX).length;
     // Reportantes que no existen o no coinciden: se definen una sola vez por nombre
     const sinEmp = {}; filas.forEach(f => { if (!f.emp && f.empTxt) { const k = normT(f.empTxt); (sinEmp[k] = sinEmp[k] || { txt: f.empTxt, filas: [] }).filas.push(f); } });
     const nombresSin = Object.values(sinEmp);
@@ -1496,13 +1506,19 @@ function textoMov(defs) {
         <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
       ${defs ? '' : `<div class="alerta" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Fecha del texto:</b></span><input type="date" id="tmFechaTx" value="${FTX || ''}" max="${E.hoy}" style="width:auto;padding:6px 8px">
         <span style="font-weight:400;font-size:13px">${FTX ? (nSin ? `${nSin} línea${nSin > 1 ? 's' : ''} sin fecha toma${nSin > 1 ? 'n' : ''} esta fecha.` : 'Todas las líneas traen su fecha.') : 'Ninguna línea dice la fecha: elígela.'}${nOtra ? ` <b style="color:var(--rojo)">${nOtra} línea${nOtra > 1 ? 's' : ''} con otra fecha</b> (revísalas abajo).` : ''}</span></div>`}
+      ${asign.length ? `<div class="alerta" style="margin-top:10px;display:block"><label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="tmPA" ${PA ? 'checked' : ''} style="width:20px;height:20px">
+        <span>Crear ${asign.length === 1 ? 'la línea' : `las ${asign.length} líneas`} sin empleado o sin caja como <b>⏳ por asignar</b></span></label>
+        <span style="font-weight:400;font-size:13px">Quedan en alerta en Inicio hasta que les pongas el cajero y/o el reportante.</span>
+        ${PA && sinEmpresa.length ? `<div style="margin-top:8px"><span style="font-size:13px">${sinEmpresa.length} no dice${sinEmpresa.length > 1 ? 'n' : ''} la empresa: </span><select id="tmPAEmp" style="width:auto;padding:6px 8px"><option value="">— Empresa —</option>${E.empresas.map(e => `<option value="${e.id}" ${PAEMP === e.id ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}</div>` : ''}
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
-      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td style="${!defs && FTX && f.fecha !== FTX ? 'color:var(--rojo);font-weight:700' : ''}">${f.fecha ? fechaCorta(f.fecha) : '<span class="error">sin fecha</span>'}${!defs && f.sinFecha && f.fecha ? '<br><span class="muted" style="font-size:12px">fecha del texto</span>' : ''}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
+      ${filas.map(f => `<tr><td>${f.porAsig ? '⏳' : f.err.length ? '⚠️' : '✅'}</td><td style="${!defs && FTX && f.fecha !== FTX ? 'color:var(--rojo);font-weight:700' : ''}">${f.fecha ? fechaCorta(f.fecha) : '<span class="error">sin fecha</span>'}${!defs && f.sinFecha && f.fecha ? '<br><span class="muted" style="font-size:12px">fecha del texto</span>' : ''}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
         <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : f.tipo && f.tipo.pide === 'proveedor' && !f.prov && !f.provNuevo ? selProv(f, filas.indexOf(f)) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + (f.provDef ? '' : ' (nuevo)') : '')}${f.provDef ? '<br><span class="muted" style="font-size:12px">el texto no dice el proveedor</span>' : ''}</td>
         <td>${f.tipo && f.tipo.comentario === 'obligatorio' && (!f.nota || f.notaEdit) ? `<input data-nota="${filas.indexOf(f)}" value="${esc(f.nota || '')}"  placeholder="Comentario" style="padding:4px 6px;font-size:13px;max-width:170px">` : esc(f.nota || '')}</td></tr>
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
       ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    if ($('tmPA')) $('tmPA').onchange = () => { PA = $('tmPA').checked; pintarPrev(); };
+    if ($('tmPAEmp')) $('tmPAEmp').onchange = () => { PAEMP = $('tmPAEmp').value; pintarPrev(); };
     if ($('tmFechaTx')) $('tmFechaTx').onchange = () => { FTX = $('tmFechaTx').value || null; ponerFechaTexto(); pintarPrev(); };
     $('tmPrev').querySelectorAll('[data-sinemp]').forEach(sel => sel.onchange = () => {
       const x = nombresSin[Number(sel.dataset.sinemp)], e = E.empleados.find(y => y.id === sel.value); if (!e) return;
@@ -1537,7 +1553,7 @@ function textoMov(defs) {
       $('tmCrear').disabled = true; let hechos = 0; const fallos = [];
       for (const f of ok) {
         try {
-          await rpc('mov_admin_crear', { p_empleado: f.emp.id, p_empresa: f.empresa, p_usuario_pos: f.usuario ? f.usuario.id : null, p_tipo: f.tipo.id,
+          await rpc('mov_admin_crear', { p_empleado: f.emp ? f.emp.id : null, p_empresa: f.empresa || PAEMP, p_usuario_pos: f.usuario ? f.usuario.id : null, p_tipo: f.tipo.id,
             p_valor: f.tipo.pide_valor === false ? null : f.valor, p_receptor: f.rec ? f.rec.id : null, p_proveedor: f.prov ? f.prov.id : null, p_foto: null,
             p_fecha: f.fecha, p_nota: f.nota || null, p_proveedor_nuevo: f.provNuevo || null, p_hora: f.hora || null });
           hechos++;
@@ -1623,8 +1639,8 @@ let fotoAdm = null;
 $('bCrearMov').onclick = () => {
   const emps = E.empleados.filter(e => e.registrado || true);
   fotoAdm = null;
-  abrirModal(`<h2>Registrar a nombre de un empleado</h2><p class="muted">Quedará registrado que lo creaste tú como administrador. Queda válido de una vez. Todo es obligatorio excepto la foto; el valor mínimo es $1.000.</p>
-    <label for="cmEmp">Empleado (reportante)</label><select id="cmEmp"><option value="">Selecciona…</option>${emps.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+  abrirModal(`<h2>Registrar a nombre de un empleado</h2><p class="muted">Quedará registrado que lo creaste tú como administrador. Queda válido de una vez. Todo es obligatorio excepto la foto; el valor mínimo es $1.000. Si no sabes el empleado o la caja, elige <b>⏳ Por asignar</b>: queda en alerta en Inicio hasta que lo completes.</p>
+    <label for="cmEmp">Empleado (reportante)</label><select id="cmEmp"><option value="">Selecciona…</option><option value="-">⏳ Por asignar</option>${emps.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
     <label for="cmFecha">Fecha</label><input type="date" id="cmFecha" value="${E.hoy}" max="${E.hoy}">
     <label for="cmEmpresa">Empresa</label><select id="cmEmpresa">${E.empresas.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
     <div id="cmGUsu"><label for="cmUsu">Usuario (caja)</label><select id="cmUsu"></select></div>
@@ -1640,20 +1656,20 @@ $('bCrearMov').onclick = () => {
   const tSel = () => E.tipos.find(x => x.id === $('cmTipo').value) || {};
   const usu = () => {
     const us = E.usuarios_pos.filter(u => u.empresa_id === $('cmEmpresa').value && u.activo);
-    $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = '<option value="">Selecciona…</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
+    $('cmGUsu').classList.toggle('hidden', !us.length || tSel().pide_usuario === false); $('cmUsu').innerHTML = '<option value="">Selecciona…</option><option value="-">⏳ Por asignar</option>' + us.map(u => `<option value="${u.id}">${esc(u.nombre)}</option>`).join('');
     $('cmProv').innerHTML = '<option value="">Selecciona…</option>' + E.proveedores.filter(p => p.activo && (!p.empresa_id || p.empresa_id === $('cmEmpresa').value)).map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('');
   };
   const tip = () => { const t = tSel(); if ($('cmLNota')) $('cmLNota').textContent = 'Comentario' + (t.comentario === 'obligatorio' ? ' (obligatorio)' : ' (opcional)'); $('cmGRec').classList.toggle('hidden', !esRec(t)); if (esRec(t)) $('cmRec').innerHTML = recOpts(t, $('cmRec').value); $('cmGProv').classList.toggle('hidden', t.pide !== 'proveedor'); $('cmGFoto').classList.toggle('hidden', t.foto === 'no'); $('cmValor').parentElement && ($('cmValor').disabled = t.pide_valor === false, $('cmValor').placeholder = t.pide_valor === false ? 'No aplica' : '$ 0'); usu(); };
   $('cmEmpresa').onchange = usu; $('cmTipo').onchange = tip; usu(); tip();
   ['cmEmp', 'cmEmpresa', 'cmUsu', 'cmTipo', 'cmRec', 'cmProv'].forEach(chipsDeSelect);
-  $('cmEmp').onchange = () => { const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; $('cmEmpresa').dispatchEvent(new Event('change')); } };
+  $('cmEmp').onchange = () => { if ($('cmEmp').value === '-') return; const e = E.empleados.find(x => x.id === $('cmEmp').value); if (e && e.empresas[0] && !e.empresas.includes($('cmEmpresa').value)) { $('cmEmpresa').value = e.empresas[0]; $('cmEmpresa').dispatchEvent(new Event('change')); } };
   $('cmValor').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; };
   $('cmGuardar').onclick = async () => {
     const t = E.tipos.find(x => x.id === $('cmTipo').value) || null; const valor = Number($('cmValor').value.replace(/\D/g, ''));
     let err = '';
-    if (!$('cmEmp').value) err = 'Selecciona el empleado.';
+    if (!$('cmEmp').value) err = 'Selecciona el empleado (o ⏳ Por asignar).';
     else if (!t) err = 'Selecciona el tipo de movimiento.';
-    else if (!$('cmGUsu').classList.contains('hidden') && !$('cmUsu').value) err = 'Selecciona el usuario (caja).';
+    else if (!$('cmGUsu').classList.contains('hidden') && !$('cmUsu').value) err = 'Selecciona el usuario (caja) (o ⏳ Por asignar).';
     else if (t.pide_valor !== false && !valor) err = 'Escribe el valor.';
     else if (t.pide_valor !== false && valor < 1000) err = 'El valor mínimo es $1.000.';
     else if (esRec(t) && !$('cmRec').value) err = t.pide === 'empleado' ? 'Selecciona a quién se le entregó.' : 'Selecciona quién recibió.';
@@ -1667,10 +1683,11 @@ $('bCrearMov').onclick = () => {
         const blob = await reducirFoto(f); foto = `${$('cmFecha').value.replace(/-/g, '/')}/admin-${crypto.randomUUID()}.jpg`;
         const { error } = await sb.storage.from('movimientos').upload(foto, blob, { contentType: 'image/jpeg' }); if (error) throw new Error('No se pudo subir la foto.');
       }
-      await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') ? null : $('cmUsu').value,
+      const pa = $('cmEmp').value === '-' || (!$('cmGUsu').classList.contains('hidden') && $('cmUsu').value === '-');
+      await rpc('mov_admin_crear', { p_empleado: $('cmEmp').value === '-' ? null : $('cmEmp').value, p_empresa: $('cmEmpresa').value, p_usuario_pos: $('cmGUsu').classList.contains('hidden') || $('cmUsu').value === '-' ? null : $('cmUsu').value,
         p_tipo: t.id, p_valor: t.pide_valor === false ? null : valor, p_receptor: esRec(t) ? $('cmRec').value : null,
         p_proveedor: t.pide === 'proveedor' ? ($('cmProv').value || null) : null, p_proveedor_nuevo: t.pide === 'proveedor' && !$('cmProv').value ? $('cmProvNuevo').value.trim() : null, p_foto: foto, p_fecha: $('cmFecha').value, p_nota: $('cmNota').value.trim() || null });
-      cerrarModal(); toast('Movimiento registrado'); recargarTab();
+      cerrarModal(); toast(pa ? 'Registrado: queda en Inicio por asignar' : 'Movimiento registrado'); recargarTab();
     } catch (e) { $('cmErr').textContent = e.message; $('cmGuardar').disabled = false; }
   };
 };
