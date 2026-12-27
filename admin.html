@@ -175,6 +175,7 @@ body.enPanel #side{display:flex}
     <button class="chip on" data-tab="hist">Movimientos</button>
     <button class="chip" data-tab="val">Por validar <span class="num hidden" id="numVal"></span></button>
     <button class="chip" data-tab="sol">Solicitudes <span class="num hidden" id="numSol"></span></button>
+    <button class="chip" data-tab="kanti">🏦 Bancolombia vs Kanti</button>
     <button class="btn peq sec" id="bExportTexto" style="margin-left:auto">📋 Exportar a texto</button>
     <button class="btn peq sec" id="bTextoMov">📝 Registrar por texto</button>
     <button class="btn peq" id="bCrearMov">＋ Registrar a nombre de empleado</button>
@@ -213,6 +214,10 @@ body.enPanel #side{display:flex}
   </div>
 
   <!-- SOLICITUDES -->
+  <div id="tKanti" class="hidden"><div class="card">
+    <div class="top"><h2>Bancolombia vs Kanti · MERCADÍAS</h2><span style="display:flex;gap:6px;align-items:center"><button class="btn peq sec" id="kAnt">‹</button><input type="date" id="kFecha" style="width:auto"><button class="btn peq sec" id="kSig">›</button></span></div>
+    <p class="muted" style="margin:4px 0 0">Escribe el total que muestra Kanti en el día, valida cada Bancolombia que aparece en Kanti y crea los que falten (quedan por asignar caja y reportante).</p>
+    <div id="kCont"><p class="muted">Cargando…</p></div></div></div>
   <div id="tSol" class="hidden"><div class="card"><h2>Solicitudes para ver otros días</h2><div id="lSol"></div></div></div>
 
   <!-- POR VALIDAR -->
@@ -316,7 +321,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227093623';
+  var V = '20261227101442';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -346,7 +351,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227093623"></script>
+<script src="recargos.js?v=20261227101442"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -466,7 +471,7 @@ async function limpiarFotos() {
 }
 
 // ---- Tabs ----
-const SUBMOV = ['hoy', 'hist', 'val', 'sol'];
+const SUBMOV = ['hoy', 'hist', 'val', 'sol', 'kanti'];
 let tabActual = 'inicio', subMov = 'hist';
 function irTab(nombre) {
   if (nombre === 'hoy') nombre = 'hist';
@@ -481,13 +486,14 @@ function irTab(nombre) {
   if (main === 'nom' && $('tituloTab')) { const bn = document.querySelector(`#sideNom [data-ntab="${NOM_TAB}"]`); $('tituloTab').textContent = 'Nómina · ' + (bn ? bn.textContent : ''); }
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
-  ['inicio', 'hoy', 'hist', 'val', 'sol', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  ['inicio', 'hoy', 'hist', 'val', 'sol', 'kanti', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
   recargarTab();
 }
 function recargarTab() {
   const n = tabActual;
   if (n === 'hist') cargarHist();
   if (n === 'sol') cargarSol();
+  if (n === 'kanti') cargarKanti();
   if (n === 'hoy') cargarHoy();
   if (n === 'inicio') cargarInicio();
   if (n === 'val') cargarVal();
@@ -520,6 +526,56 @@ const DESDE_ARQ = '2026-12-01';
 let pendArq = [], cola = null;
 const EST_ARQ = { sin_arqueo: 'Sin arqueo', sin_conteo: 'Falta conteo', sin_venta_reg: 'Falta venta' };
 function cargarNomFrame() { const f = $('nomFrame'); if (!f.src) f.src = 'nomina.html?v=' + (window.APP_VERSION || Date.now()); }
+
+// ---- Conciliación Bancolombia (MERCADÍAS) contra Kanti ----
+let KF = null, KD = null;
+async function cargarKanti() {
+  KF = KF || E.hoy; $('kFecha').value = KF; $('kFecha').max = E.hoy; $('kSig').disabled = KF >= E.hoy;
+  try { KD = await rpc('kanti_dia', { p_fecha: KF }); } catch (e) { $('kCont').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  pintarKanti();
+}
+$('kFecha').onchange = () => { KF = $('kFecha').value || E.hoy; cargarKanti(); };
+$('kAnt').onclick = () => { KF = sumar(KF || E.hoy, -1); cargarKanti(); };
+$('kSig').onclick = () => { if (KF < E.hoy) { KF = sumar(KF, 1); cargarKanti(); } };
+function pintarKanti() {
+  const d = KD, movs = d.movs, app = movs.reduce((a, m) => a + Number(m.valor), 0), ok = movs.filter(m => m.kanti_ok), okT = ok.reduce((a, m) => a + Number(m.valor), 0);
+  const k = d.kanti == null ? null : Number(d.kanti), dif = k == null ? null : app - k;
+  const cajas = E.usuarios_pos.filter(u => u.empresa_id === d.empresa_id && u.activo !== false);
+  const emps = E.empleados.filter(e => e.activo !== false && (!e.empresas || e.empresas.includes(d.empresa_id)));
+  $('kCont').innerHTML = `<div class="kpis">
+      <div class="kpi"><div class="muted">Total Kanti</div><div style="display:flex;gap:6px;margin-top:4px"><input id="kTotal" inputmode="numeric" placeholder="$ 0" value="${k == null ? '' : COP(k)}"><button class="btn peq" id="kTotOk">Guardar</button></div></div>
+      <div class="kpi"><div class="muted">Reportado en el aplicativo (${movs.length})</div><div class="n">${COP(app)}</div></div>
+      <div class="kpi"><div class="muted">Diferencia (aplicativo − Kanti)</div><div class="n" style="color:${dif == null ? 'inherit' : dif === 0 ? 'var(--verde)' : 'var(--rojo)'}">${dif == null ? '—' : dif === 0 ? '✓ $ 0' : COP(dif)}</div><div class="muted">${dif == null ? 'Escribe el total de Kanti' : dif > 0 ? 'Hay más reportado que en Kanti' : dif < 0 ? 'Faltan movimientos por reportar' : 'Cuadra'}</div></div>
+      <div class="kpi"><div class="muted">Validados con Kanti</div><div class="n">${ok.length} de ${movs.length}</div><div class="muted">${COP(okT)}${k != null ? ' · por validar en Kanti: ' + COP(k - okT) : ''}</div></div></div>
+    <div class="scroll" style="margin-top:12px"><table><tr><th>Hora</th><th class="n">Valor</th><th>Caja</th><th>Reportó</th><th>Soporte</th><th>Kanti</th></tr>
+    ${movs.map(m => `<tr style="${m.kanti_ok ? 'background:#f6fef9' : ''}"><td>${hora(m.creado)}${m.creado_por_admin === 'Kanti' ? '<div class="muted" style="font-size:11px">creado desde Kanti</div>' : ''}</td><td class="n"><b>${COP(m.valor)}</b></td>
+      ${m.por_asignar ? `<td colspan="2"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="badge pendiente">Por asignar</span>
+        <select data-kcaja="${m.id}" style="width:auto"><option value="">Caja…</option>${cajas.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('')}</select>
+        <select data-krep="${m.id}" style="width:auto"><option value="">Cajero que lo recibió…</option>${emps.map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select>
+        <button class="btn peq" data-kasig="${m.id}">Asignar</button></div></td>` : `<td>${esc(m.usuario || '—')}</td><td>${esc(m.reportante || '—')}${m.validacion === 'pendiente' ? `<div><span class="badge pendiente">${m.motivo_validacion === 'sin_foto' ? 'sin foto' : 'por validar'}</span></div>` : ''}</td>`}
+      <td>${m.foto ? `<button class="btn peq sec" data-kfoto="${esc(m.foto)}">📷 Ver</button>` : '<span class="muted">—</span>'}</td>
+      <td><label style="display:flex;gap:6px;align-items:center;margin:0;cursor:pointer;font-weight:700;color:${m.kanti_ok ? 'var(--verde)' : 'var(--gris)'}"><input type="checkbox" data-kok="${m.id}" ${m.kanti_ok ? 'checked' : ''} style="width:20px;height:20px"> ${m.kanti_ok ? 'Está en Kanti' : 'Validar'}</label></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No hay Bancolombia reportados este día.</td></tr>'}
+    </table></div>
+    <div class="card" style="background:#f6f8f7;margin-top:12px"><h2 style="font-size:15px">＋ Agregar un Bancolombia que está en Kanti y no se reportó</h2>
+      <div class="filtros"><div><label for="kVal">Valor</label><input id="kVal" inputmode="numeric" placeholder="$ 0"></div><div><label for="kHora">Hora (según Kanti)</label><input id="kHora" type="time"></div>
+        <div><label for="kNota">Nota (opcional)</label><input id="kNota" maxlength="200" placeholder="Ej.: nombre que muestra Kanti"></div><div><button class="btn" id="kAdd">Agregar</button></div></div>
+      <div class="muted" style="font-size:12px">Queda validado con Kanti y <b>por asignar</b>: no suma en ningún arqueo hasta que le pongas la caja y quién lo recibió.</div></div>
+    <h3>Últimos 14 días</h3><div class="scroll"><table><tr><th>Día</th><th class="n">Kanti</th><th class="n">Aplicativo</th><th class="n">Diferencia</th><th class="n">Validados</th><th></th></tr>
+    ${d.dias.map(x => { const df = x.kanti == null ? null : Number(x.app) - Number(x.kanti); return `<tr><td>${fechaCorta(x.fecha)}</td><td class="n">${x.kanti == null ? '<span class="muted">—</span>' : COP(x.kanti)}</td><td class="n">${COP(x.app)}</td>
+      <td class="n" style="font-weight:700;color:${df == null ? 'inherit' : df === 0 ? 'var(--verde)' : 'var(--rojo)'}">${df == null ? '' : df === 0 ? '✓' : COP(df)}</td><td class="n">${x.ok}/${x.n}${+x.asignar ? ` · <span style="color:var(--ambar)">${x.asignar} por asignar</span>` : ''}</td>
+      <td><button class="link" data-kdia="${x.fecha}">Ver</button></td></tr>`; }).join('')}</table></div>`;
+  const C = $('kCont');
+  ['kTotal', 'kVal'].forEach(id => $(id).oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
+  $('kTotOk').onclick = async () => { const v = $('kTotal').value.replace(/\D/g, ''); try { await rpc('kanti_total', { p_fecha: KF, p_total: v === '' ? null : Number(v) }); toast('Total de Kanti guardado'); cargarKanti(); } catch (e) { toast(e.message); } };
+  C.querySelectorAll('[data-kok]').forEach(c => c.onchange = async () => { try { await rpc('kanti_marcar', { p_id: Number(c.dataset.kok), p_ok: c.checked }); cargarKanti(); } catch (e) { toast(e.message); } });
+  C.querySelectorAll('[data-kfoto]').forEach(b => b.onclick = () => verFoto(b.dataset.kfoto));
+  C.querySelectorAll('[data-kdia]').forEach(b => b.onclick = () => { KF = b.dataset.kdia; cargarKanti(); window.scrollTo(0, 0); });
+  C.querySelectorAll('[data-kasig]').forEach(b => b.onclick = async () => { const id = b.dataset.kasig, u = C.querySelector(`[data-kcaja="${id}"]`).value, r = C.querySelector(`[data-krep="${id}"]`).value;
+    if (!u || !r) { toast('Elige la caja y quién lo recibió.'); return; }
+    try { await rpc('kanti_asignar', { p_id: Number(id), p_usuario: u, p_reportante: r }); toast('Asignado: ya suma en el arqueo de esa caja'); cargarKanti(); } catch (e) { toast(e.message); } });
+  $('kAdd').onclick = async () => { const v = Number($('kVal').value.replace(/\D/g, '')); if (!v) { toast('Escribe el valor.'); return; }
+    try { await rpc('kanti_crear', { p_fecha: KF, p_valor: v, p_hora: $('kHora').value || null, p_nota: $('kNota').value }); toast('Agregado desde Kanti: queda por asignar'); cargarKanti(); } catch (e) { toast(e.message); } };
+}
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
   pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf();
