@@ -325,7 +325,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227120758';
+  var V = '20261227122727';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -355,7 +355,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227120758"></script>
+<script src="recargos.js?v=20261227122727"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -889,13 +889,18 @@ function compararPos(vp, r, porTipo) {
   const bill = MEDIOS_POS.filter(m => m !== 'Efectivo' && m !== 'Otros'), movTot = (porTipo || []).reduce((a, t) => a + Number(t.valor), 0);
   const salidas = movTot - bill.reduce((a, m) => a + (rep[m.toLowerCase()] || 0), 0);
   const efApp = r && r.efectivo_contado != null && r.conteo_registrado !== false ? Number(r.efectivo_contado) - Number(r.base_inicial || 0) + salidas : null;
+  // Desglose del efectivo según el aplicativo: lo contado − la base con la que empezó + lo que salió de la caja en efectivo
+  const salT = {}; (porTipo || []).forEach(t => { if (!bill.some(m => m.toLowerCase() === t.tipo.toLowerCase())) salT[t.tipo] = (salT[t.tipo] || 0) + Number(t.valor); });
+  const sub = (k, v) => `<tr class="muted" style="font-size:12px"><td style="padding-left:16px">${k}</td><td></td><td style="text-align:right">${v}</td><td></td></tr>`;
+  const efDet = efApp == null ? '' : sub('Efectivo contado al cierre', COP(r.efectivo_contado)) + sub('− Base con la que empezó', '−' + COP(r.base_inicial || 0))
+    + Object.entries(salT).map(([k, v]) => sub(`+ ${esc(k)} (salió en efectivo)`, '+' + COP(v))).join('') + sub('<b>= Efectivo que entró por ventas</b>', '<b>' + COP(efApp) + '</b>');
   const filas = MEDIOS_POS.filter(m => vp[m] || (bill.includes(m) && rep[m.toLowerCase()])).map(m => {
     const app = m === 'Efectivo' ? efApp : m === 'Otros' ? null : (rep[m.toLowerCase()] || 0), d = app == null ? null : app - (vp[m] || 0);
-    return `<tr><td>${m}</td><td class="n">${COP(vp[m] || 0)}</td><td class="n">${app == null ? '—' : COP(app)}</td><td class="n" style="font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>`; }).join('');
+    return `<tr><td>${m}</td><td class="n">${COP(vp[m] || 0)}</td><td class="n">${app == null ? '—' : COP(app)}</td><td class="n" style="font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>` + (m === 'Efectivo' ? efDet : ''); }).join('');
   const tPos = Object.values(vp).reduce((a, v) => a + v, 0);
   return `<h3>Venta según el POS vs. aplicativo</h3><table><tr class="muted"><td>Medio</td><td class="n">POS</td><td class="n">Aplicativo</td><td class="n">Diferencia</td></tr>${filas}
     <tr><td><b>Total POS</b></td><td class="n"><b>${COP(tPos)}</b></td><td colspan="2" class="n muted">${r && r.venta_total != null ? (tPos === Number(r.venta_total) ? 'igual a la venta total' : 'venta total ' + COP(r.venta_total)) : ''}</td></tr></table>
-    <p class="muted" style="font-size:12px;margin:4px 0 0">POS: efectivo = venta total − otros medios. Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…). Diferencia = aplicativo − POS.</p>`;
+    <p class="muted" style="font-size:12px;margin:4px 0 0">POS: efectivo = venta total − otros medios. Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = lo contado al cierre − la base inicial + todo lo que salió en efectivo (recogidas, gastos, facturas…), como se ve en el desglose. Si el efectivo no coincide, esa diferencia es la parte del descuadre que viene del efectivo. Diferencia = aplicativo − POS.</p>`;
 }
 async function abrirArqRapido(ref) {
   let cajas; try { cajas = await rpc('arq_admin_cajas', { p_fecha: ref.fecha }); } catch (e) { toast(e.message); return; }

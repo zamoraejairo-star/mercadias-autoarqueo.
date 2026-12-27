@@ -333,7 +333,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227120758';
+  var V = '20261227122727';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1742,15 +1742,20 @@ function compararPos(vp, r, porTipo) {
   const bill = MEDIOS_POS.filter(m => m !== 'Efectivo' && m !== 'Otros'), movTot = (porTipo || []).reduce((a, t) => a + Number(t.valor), 0);
   const salidas = movTot - bill.reduce((a, m) => a + (rep[m.toLowerCase()] || 0), 0);
   const efApp = r && r.efectivo_contado != null && r.conteo_registrado !== false ? Number(r.efectivo_contado) - Number(r.base_inicial || 0) + salidas : null;
+  // Desglose del efectivo según el aplicativo: lo contado − la base con la que empezó + lo que salió de la caja en efectivo
+  const salT = {}; (porTipo || []).forEach(t => { if (!bill.some(m => m.toLowerCase() === t.tipo.toLowerCase())) salT[t.tipo] = (salT[t.tipo] || 0) + Number(t.valor); });
+  const sub = (k, v) => `<tr class="muted" style="font-size:12px"><td style="padding-left:16px">${k}</td><td></td><td style="text-align:right">${v}</td><td></td></tr>`;
+  const efDet = efApp == null ? '' : sub('Efectivo contado al cierre', COP(r.efectivo_contado)) + sub('− Base con la que empezó', '−' + COP(r.base_inicial || 0))
+    + Object.entries(salT).map(([k, v]) => sub(`+ ${esc(k)} (salió en efectivo)`, '+' + COP(v))).join('') + sub('<b>= Efectivo que entró por ventas</b>', '<b>' + COP(efApp) + '</b>');
   const filas = MEDIOS_POS.filter(m => vp[m] || (bill.includes(m) && rep[m.toLowerCase()])).map(m => {
     const app = m === 'Efectivo' ? efApp : m === 'Otros' ? null : (rep[m.toLowerCase()] || 0), d = app == null ? null : app - (vp[m] || 0);
     return `<tr><td>${m}</td><td style="text-align:right">${COP(vp[m] || 0)}</td><td style="text-align:right">${app == null ? '—' : COP(app)}</td>
-      <td style="text-align:right;font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>`; }).join('');
+      <td style="text-align:right;font-weight:700;color:${d == null ? 'inherit' : d === 0 ? 'var(--verde)' : 'var(--rojo)'}">${d == null ? '' : d === 0 ? '✓' : COP(d)}</td></tr>` + (m === 'Efectivo' ? efDet : ''); }).join('');
   const tPos = Object.values(vp).reduce((a, v) => a + v, 0);
   return `<div style="margin-top:12px"><b>Venta según el POS vs. aplicativo</b>
     <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:6px"><tr class="muted" style="font-size:12px"><td>Medio</td><td style="text-align:right">POS</td><td style="text-align:right">Aplicativo</td><td style="text-align:right">Dif.</td></tr>${filas}
     <tr style="border-top:1px solid var(--borde)"><td><b>Total POS</b></td><td style="text-align:right"><b>${COP(tPos)}</b></td><td colspan="2" class="muted" style="text-align:right;font-size:12px">${r && r.venta_total ? (tPos === Number(r.venta_total) ? 'igual a la venta total' : 'venta total ' + COP(r.venta_total)) : ''}</td></tr></table>
-    <div class="muted" style="font-size:12px;margin-top:4px">POS: efectivo = venta total − otros medios. Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = conteo − base + salidas de caja (recogidas, gastos, facturas…).</div></div>`;
+    <div class="muted" style="font-size:12px;margin-top:4px">POS: efectivo = venta total − otros medios. Aplicativo: billeteras = movimientos reportados de ese tipo; efectivo = lo contado al cierre − la base inicial + todo lo que salió en efectivo (recogidas, gastos, facturas…), como se ve en el desglose. Si el efectivo no coincide, esa diferencia es la parte del descuadre que viene del efectivo.</div></div>`;
 }
 // ---- Estrellas: reconocen el buen uso del aplicativo (últimos 30 días) ----
 const NIVELES = [
