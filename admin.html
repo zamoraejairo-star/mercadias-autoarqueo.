@@ -164,6 +164,7 @@ body.enPanel #side{display:flex}
   <div id="tInicio">
     <div id="alertas"></div>
     <div class="card" id="iniArq"><h2>Arqueos por completar</h2><p class="muted">Cargando…</p></div>
+    <div class="card hidden" id="iniRecog" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniKanti" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
@@ -324,7 +325,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227112020';
+  var V = '20261227115854';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -354,7 +355,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227112020"></script>
+<script src="recargos.js?v=20261227115854"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -582,10 +583,28 @@ function pintarKanti() {
 }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf(); pintarIniKanti();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
 }
 
 // Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
+async function pintarIniRecog() {
+  let l = []; try { l = await rpc('recog_faltantes'); } catch (e) { }
+  const box = $('iniRecog'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
+  box.innerHTML = `<h2>💰 Días con venta y sin recogida <span class="muted">${l.length}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">No es lo normal que un día con ventas no tenga ninguna recogida. Regístrala si falta, o confirma que ese día no hubo.</p>
+    <div class="scroll"><table><tr><th><input type="checkbox" data-rgall style="width:18px;height:18px"></th><th>Fecha</th><th>Empresa</th><th class="n">Venta del día</th><th></th></tr>
+    ${l.map((r, i) => `<tr><td><input type="checkbox" data-rgsel="${i}" style="width:18px;height:18px"></td><td>${fechaCorta(r.fecha)}</td><td>${esc(r.empresa)}</td><td class="n">${COP(r.venta)}</td>
+      <td style="white-space:nowrap"><button class="btn peq" data-rgtxt="${i}">＋ Registrar recogida</button> <button class="btn peq sec" data-rgno="${i}">No hubo</button></td></tr>`).join('')}</table></div>
+    <div class="fila" style="justify-content:flex-start"><button class="btn peq sec" id="rgNoSel" disabled>No hubo recogidas en los seleccionados</button></div>`;
+  const sel = () => [...box.querySelectorAll('[data-rgsel]:checked')].map(c => l[Number(c.dataset.rgsel)]);
+  const upd = () => { const n = sel().length; $('rgNoSel').disabled = !n; $('rgNoSel').textContent = n ? `No hubo recogidas en los ${n} seleccionados` : 'No hubo recogidas en los seleccionados'; };
+  box.querySelectorAll('[data-rgsel]').forEach(c => c.onchange = upd);
+  box.querySelector('[data-rgall]').onchange = e => { box.querySelectorAll('[data-rgsel]').forEach(c => c.checked = e.target.checked); upd(); };
+  const confirmar = async lista => { try { for (const r of lista) await rpc('recog_confirmar_sin', { p_empresa: r.empresa_id, p_fecha: r.fecha, p_nota: null }); toast(lista.length === 1 ? 'Confirmado: ese día no hubo recogidas' : `Confirmados ${lista.length} días sin recogidas`); pintarIniRecog(); } catch (e) { toast(e.message); } };
+  box.querySelectorAll('[data-rgno]').forEach(b => b.onclick = () => { const r = l[Number(b.dataset.rgno)]; if (confirm(`¿Confirmas que el ${fechaCorta(r.fecha)} no hubo recogidas en ${r.empresa}?`)) confirmar([r]); });
+  $('rgNoSel').onclick = () => { const s2 = sel(); if (s2.length && confirm(`¿Confirmas que no hubo recogidas en esos ${s2.length} días?`)) confirmar(s2); };
+  box.querySelectorAll('[data-rgtxt]').forEach(b => b.onclick = () => { const r = l[Number(b.dataset.rgtxt)]; textoMov({ fecha: r.fecha, alTerminar: () => { cargarInicio(); } }); });
+}
 async function pintarIniKanti() {
   let l = []; try { l = await rpc('kanti_por_asignar'); } catch (e) { }
   const box = $('iniKanti'); box.classList.toggle('hidden', !l.length); if (!l.length) return;
