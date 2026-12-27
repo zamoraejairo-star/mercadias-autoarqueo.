@@ -302,7 +302,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227090144';
+  var V = '20261227090647';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -332,7 +332,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227090144"></script>
+<script src="recargos.js?v=20261227090647"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1658,7 +1658,10 @@ async function cargarAsis(silencioso) {
 function pintarAsis() {
   const empNom = nomDe(E.empresas, FA.empresa);
   const extrasDe = r => { const x = recargosDe(r.empleado_id, r.fecha); return x && !x.sinPerfil ? x : null; };
-  const rows = asisRows.filter(r => (!FA.emp || r.empleado_id === FA.emp) && (!FA.empresa || r.empresa_id === FA.empresa || r.empresa === empNom)
+  const [fd0, fh0] = rangoFechas(FA);
+  // Solo los días del rango elegido; los de otros días con marcas por validar se avisan aparte
+  const fuera = asisRows.filter(r => (r.fecha < fd0 || r.fecha > fh0) && r.pendientes && Object.keys(r.pendientes).length);
+  const rows = asisRows.filter(r => ((r.fecha >= fd0 && r.fecha <= fh0) || FA.estado === 'pend') && (!FA.emp || r.empleado_id === FA.emp) && (!FA.empresa || r.empresa_id === FA.empresa || r.empresa === empNom)
     && (!FA.estado || (FA.estado === 'pend' && r.pendientes && Object.keys(r.pendientes).length) || (FA.estado === 'sinsal' && !r.salida)
       || (FA.estado === 'auto' && r.salida_auto) || (FA.estado === 'extras' && (x => x && (x.x26 ? extra26(x) : x.rn + x.hed + x.hen + x.hd) > 0)(extrasDe(r))) || (FA.estado === 'porapr' && (x => x && (x.rn + x.hed + x.hen + x.hd) > 0 && x.estado !== 'aprobado' && x.estado !== 'no_aprobado')(extrasDe(r)))))
     .sort(FA.orden === 'antiguo' ? (a, b) => (a.fecha + (a.entrada || '')).localeCompare(b.fecha + (b.entrada || '')) : FA.orden === 'empleado' ? (a, b) => (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha)
@@ -1670,7 +1673,7 @@ function pintarAsis() {
   const verRegistros = FA.estado !== 'descanso' && FA.estado !== 'descpend';
   const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) { if (x.x26) t.hed += extra26(x); else ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); } });
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
-  $('asisContenido').innerHTML = (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
+  $('asisContenido').innerHTML = (fuera.length && FA.estado !== 'pend' ? `<div class="alerta" style="margin-top:14px"><span>⏳ ${fuera.length} registro${fuera.length > 1 ? 's' : ''} de otros días con marcaciones por validar (${[...new Set(fuera.map(r => fechaCorta(r.fecha)))].join(', ')}).</span> <button class="btn peq sec" id="aVerFuera">Ver</button></div>` : '') + (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${[...(verRegistros ? rows : []), ...filasDesc.map(x => ({ ...x, _desc: true }))].sort((a, b) => FA.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : FA.orden === 'empleado' ? (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha) : FA.orden === 'horas' ? (b._desc ? -1 : 0) : b.fecha.localeCompare(a.fecha) || (a._desc ? 1 : -1)).map(r => r._desc
       ? `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b></td><td colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : (r.declarado ? `<span class="badge">😴 Declaró descanso · ${hora(r.declarado)}</span> ` : '') + '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
         <td style="white-space:nowrap">${r.doc ? '' : `<button class="btn peq" data-desc-ok="${r.empleado_id}|${r.fecha}">Confirmar descanso</button> <button class="btn peq sec" data-desc-asis="${r.empleado_id}|${r.fecha}">Registrar asistencia</button>`}</td></tr>`
@@ -1695,6 +1698,7 @@ function pintarAsis() {
     try { await rpc('asis_admin_validar', { p_id: Number(b.dataset.av), p_evento: b.dataset.ev, p_ok: ok }); toast(ok ? 'Marcación validada' : b.dataset.man ? 'Hora rechazada: quedó la hora de envío' : 'Marcación anulada'); await cargarEstado(); cargarAsis(); }
     catch (e) { toast(e.message); }
   });
+  if ($('aVerFuera')) $('aVerFuera').onclick = () => { FA.estado = 'pend'; guardarF('asis', FA); aplicarUIAsis(); pintarAsis(); };
   $('asisContenido').querySelectorAll('[data-asis]').forEach(b => b.onclick = () => editarAsis(asisRows.find(r => r.id === Number(b.dataset.asis))));
 }
 $('aNueva').onclick = () => editarAsis(null);
