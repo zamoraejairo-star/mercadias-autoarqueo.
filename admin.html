@@ -322,7 +322,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227104637';
+  var V = '20261227105126';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -352,7 +352,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261227104637"></script>
+<script src="recargos.js?v=20261227105126"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1342,7 +1342,7 @@ function leerLineaMov(linea, defs) {
   else if (mm2) r.fecha = `${E.hoy.slice(0, 4)}-${String(MESES.indexOf(mm2[1]) + 1).padStart(2, '0')}-${mm2[2].padStart(2, '0')}`;
   else if (/\bayer\b/i.test(L)) r.fecha = sumar(E.hoy, -1);
   else if (mf) { const y = mf[3] ? (mf[3].length === 2 ? '20' + mf[3] : mf[3]) : E.hoy.slice(0, 4); r.fecha = `${y}-${mf[2].padStart(2, '0')}-${mf[1].padStart(2, '0')}`; }
-  else { r.fecha = (defs && defs.fecha) || E.hoy; fechaPorDefecto = true; }
+  else { r.fecha = (defs && defs.fecha) || E.hoy; fechaPorDefecto = true; r.sinFecha = true; }
   if (r.nota) r.nota = r.nota.replace(mf ? mf[0] : '\u0000', '').replace(/\b(?:el\s+)?(?:anteayer|antier|ayer|hoy)\b/gi, '').replace(/\b(?:el\s+)?\d{1,2}\s*(?:de\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?(?:\s*(?:de\s+)?\d{4})?/i, '').replace(/[\s\-–—,]+$/, '').trim();
   // valor
   const sinFecha = sinNota.replace(mf ? mf[0] : '\u0000', ' ').replace(/\b\d{1,2}\s*(?:de\s+)?(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?(?:\s*(?:de\s+)?\d{4})?/i, ' ').replace(/\b(?:ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-záéíóú]*\.?\s+\d{1,2}\b/i, ' ');
@@ -1410,7 +1410,7 @@ function textoMov(defs) {
       <code>Alejandra - Caja 08 - Gasto $25.000 Nota: bolsas</code><br>
       <code>Jair - Usuario 02 - Factura $180.000 Proveedor Bimbo - ayer</code><br>
       También puedes pegar la tabla (fecha · caja · valor en miles · tipo · hora · persona), por ejemplo <code>martes, 1 de diciembre	8	$450,0	💰 Recogida	9:26	D. Yaneth</code>.<br>
-      Puedes poner la fecha (<i>ayer</i> o <i>20/12</i>); si no, queda con la de hoy. Quedan registrados a nombre del empleado y válidos de una vez.</p>
+      Las líneas que no dicen fecha toman la fecha que traen las demás líneas del texto (la que más se repite); si ninguna la dice, eliges la fecha arriba de la revisión. Quedan registrados a nombre del empleado y válidos de una vez.</p>
     <textarea id="tmTexto" rows="7" style="width:100%;font:inherit;padding:10px;border:1.5px solid var(--borde);border-radius:10px" placeholder="Empleado - Usuario XX - Tipo $valor Recibe Nombre"></textarea>
     <div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="tmRevisar">Revisar</button></div>
     <div id="tmPrev"></div>`, true);
@@ -1418,11 +1418,20 @@ function textoMov(defs) {
   $('tmRevisar').onclick = () => {
     filas = $('tmTexto').value.split(/\n+/).map(x => x.trim()).filter(Boolean).filter(l => !(/\bfecha\b/i.test(l) && /\b(caja|valor|empleado|billetera)\b/i.test(l) && !/\d/.test(l))).map(l => { const t = tablaACanonica(l); const r = leerLineaMov(t ? t.txt : l, defs); if (t) { r.hora = t.hora || r.hora; r.linea = l.replace(/\t+/g, ' · '); } return r; });
     if (!filas.length) { $('tmPrev').innerHTML = '<p class="error">Escribe al menos un movimiento.</p>'; return; }
+    // Fecha del texto: la que más se repite entre las líneas que sí la dicen (no la de hoy)
+    if (!defs) { const cnt = {}; filas.filter(f => !f.sinFecha).forEach(f => cnt[f.fecha] = (cnt[f.fecha] || 0) + 1);
+      FTX = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (a < b ? 1 : -1))[0] || null; ponerFechaTexto(); }
     // Quien recibe por defecto (las recogidas casi nunca lo dicen): se recuerda la última elección
     const aj = E.ajustes || {};
     filas.forEach(f => { if (!f.recFalta || f.rec) return; const def = f.empresa && E.empleados.find(e => e.id === aj['rec_def:' + f.empresa] && e.activo !== false); if (def) ponerRec(f, def, true); });
     pintarPrev();
   };
+  let FTX = null;
+  const ponerFechaTexto = () => filas.forEach(f => {
+    f.err = f.err.filter(m => m !== 'Falta la fecha' && m !== 'La fecha no puede ser futura');
+    if (f.sinFecha) f.fecha = FTX;
+    if (!f.fecha) f.err.push('Falta la fecha'); else if (f.fecha > E.hoy) f.err.push('La fecha no puede ser futura');
+  });
   const ponerRec = (f, e, porDef) => { f.rec = e; f.recAprox = false; f.recDef = !!porDef; f.err = f.err.filter(m => !/^Recibe: elige/.test(m)); };
   const selPersona = (f, k, campo) => {
     const cands = f[campo + 'Cands'] || [], actual = f[campo];
@@ -1440,7 +1449,7 @@ function textoMov(defs) {
     return `<select data-prov="${k}" style="padding:4px 6px;font-size:13px;max-width:170px"><option value="">— Empresa que cobra —</option>${pvs.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join('')}</select>`;
   };
   const pintarPrev = () => {
-    const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta);
+    const ok = filas.filter(f => !f.err.length), faltanRec = filas.filter(f => f.recFalta), nSin = filas.filter(f => f.sinFecha).length, nOtra = filas.filter(f => !f.sinFecha && FTX && f.fecha !== FTX).length;
     // Reportantes que no existen o no coinciden: se definen una sola vez por nombre
     const sinEmp = {}; filas.forEach(f => { if (!f.emp && f.empTxt) { const k = normT(f.empTxt); (sinEmp[k] = sinEmp[k] || { txt: f.empTxt, filas: [] }).filas.push(f); } });
     const nombresSin = Object.values(sinEmp);
@@ -1450,13 +1459,16 @@ function textoMov(defs) {
           <select data-sinemp="${i}" style="padding:6px 8px;max-width:220px"><option value="">— Elige el empleado —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>`).join('')}</div>` : ''}
       ${faltanRec.length ? `<div class="alerta" style="margin-top:10px"><span>${faltanRec.length} línea${faltanRec.length > 1 ? 's' : ''} no dice${faltanRec.length > 1 ? 'n' : ''} quién recibió el dinero.<br><span style="font-weight:400;font-size:13px">Se pone quién recibe por defecto según la empresa (se cambia en Configuración → Contacto y grupos). Puedes cambiarlo para todas aquí o línea por línea.</span></span>
         <select id="tmRecDef" style="padding:6px 8px;max-width:200px"><option value="">— Quién recibe —</option>${E.empleados.filter(e => e.activo !== false).map(e => `<option value="${e.id}" ${faltanRec.every(f => f.rec && f.rec.id === e.id) ? 'selected' : ''}>${esc(e.nombre)}</option>`).join('')}</select></div>` : ''}
+      ${defs ? '' : `<div class="alerta" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Fecha del texto:</b></span><input type="date" id="tmFechaTx" value="${FTX || ''}" max="${E.hoy}" style="width:auto;padding:6px 8px">
+        <span style="font-weight:400;font-size:13px">${FTX ? (nSin ? `${nSin} línea${nSin > 1 ? 's' : ''} sin fecha toma${nSin > 1 ? 'n' : ''} esta fecha.` : 'Todas las líneas traen su fecha.') : 'Ninguna línea dice la fecha: elígela.'}${nOtra ? ` <b style="color:var(--rojo)">${nOtra} línea${nOtra > 1 ? 's' : ''} con otra fecha</b> (revísalas abajo).` : ''}</span></div>`}
       <h3>Revisión: ${ok.length} de ${filas.length} listos</h3><div class="scroll"><table><tr><th></th><th>Fecha</th><th>Empleado</th><th>Caja</th><th>Tipo</th><th class="n">Valor</th><th>Recibe / Cobra</th><th>Nota</th></tr>
-      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td>${fechaCorta(f.fecha)}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
+      ${filas.map(f => `<tr><td>${f.err.length ? '⚠️' : '✅'}</td><td style="${!defs && FTX && f.fecha !== FTX ? 'color:var(--rojo);font-weight:700' : ''}">${f.fecha ? fechaCorta(f.fecha) : '<span class="error">sin fecha</span>'}${!defs && f.sinFecha && f.fecha ? '<br><span class="muted" style="font-size:12px">fecha del texto</span>' : ''}${f.fechaTexto ? `<br><span class="muted" style="font-size:12px">el texto decía ${fechaCorta(f.fechaTexto)}</span>` : ''}${f.hora ? `<br><span class="muted" style="font-size:12px">${f.hora}</span>` : ''}</td><td>${celdaPersona(f, filas.indexOf(f), 'emp', f.empTxt)}</td><td>${esc(f.usuario ? f.usuario.nombre + ' · ' + nomEmp(f.usuario.empresa_id) : f.empresa ? nomEmp(f.empresa) : '—')}</td><td>${esc(f.tipo ? f.tipo.nombre : '—')}</td>
         <td class="n">${f.valor ? COP(f.valor) : '—'}</td><td>${f.tipo && (f.tipo.pide === 'receptor' || f.tipo.pide === 'empleado') ? celdaPersona(f, filas.indexOf(f), 'rec', f.recTxt) : f.tipo && f.tipo.pide === 'proveedor' && !f.prov && !f.provNuevo ? selProv(f, filas.indexOf(f)) : esc(f.prov ? f.prov.nombre : f.provNuevo ? f.provNuevo + (f.provDef ? '' : ' (nuevo)') : '')}${f.provDef ? '<br><span class="muted" style="font-size:12px">el texto no dice el proveedor</span>' : ''}</td>
         <td>${f.tipo && f.tipo.comentario === 'obligatorio' && (!f.nota || f.notaEdit) ? `<input data-nota="${filas.indexOf(f)}" value="${esc(f.nota || '')}"  placeholder="Comentario" style="padding:4px 6px;font-size:13px;max-width:170px">` : esc(f.nota || '')}</td></tr>
         ${f.err.length ? `<tr><td></td><td colspan="7" class="error" style="font-size:13px">${esc(f.linea)} → ${f.err.map(esc).join(' · ')}</td></tr>` : ''}`).join('')}</table></div>
       ${filas.some(f => f.empAprox || f.recAprox) ? '<p class="muted" style="font-size:13px">Los nombres con ≈ no venían exactos: revisa que sea la persona correcta o cámbiala en la lista.</p>' : ''}
       ${ok.length ? `<div class="fila"><span class="muted" style="flex:1">${filas.length - ok.length ? 'Las líneas con ⚠️ no se crean: elige la persona en la lista o corrige el texto y toca "Revisar" otra vez.' : ''}</span><button class="btn" id="tmCrear">Crear ${ok.length} movimiento${ok.length > 1 ? 's' : ''}</button></div>` : ''}`;
+    if ($('tmFechaTx')) $('tmFechaTx').onchange = () => { FTX = $('tmFechaTx').value || null; ponerFechaTexto(); pintarPrev(); };
     $('tmPrev').querySelectorAll('[data-sinemp]').forEach(sel => sel.onchange = () => {
       const x = nombresSin[Number(sel.dataset.sinemp)], e = E.empleados.find(y => y.id === sel.value); if (!e) return;
       aprenderAlias(x.txt, e);
