@@ -138,6 +138,11 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
       <div id="listaRechazados" style="margin-top:6px"></div>
     </div>
 
+    <div class="card hidden" id="cardSinRep" style="background:#f0f9ff;border-color:#b9e6fe">
+      <h2>🙋 Movimientos sin reportante</h2>
+      <p class="muted" style="margin:6px 0 0">El administrador los registró sin saber quién los recibió. Si alguno es tuyo, reclámalo: completas lo que falta y pasa a validación del administrador.</p>
+      <div id="listaSinRep" style="margin-top:6px"></div>
+    </div>
     <div class="card pend hidden" id="cardConfirmar">
       <h2>Por confirmar que recibiste</h2>
       <p class="muted" style="margin:6px 0 0">Te reportaron estas entregas. Confirma solo si de verdad recibiste el dinero.</p>
@@ -328,7 +333,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227110155';
+  var V = '20261227110705';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -372,7 +377,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const ERRORES = {
+const ERRORES = { YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
   SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
   EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
@@ -482,7 +487,7 @@ async function iniciar() {
     vista('vInicio'); aplicarModulos();
     // Al recargar se queda en el módulo donde estaba (dentro de la misma sesión del navegador)
     try { const sp = localStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
-    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
+    cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
     try { if (!sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 900); } } catch (e) { }
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
@@ -565,7 +570,7 @@ function pintarHoy() {
   });
 }
 setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
-$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarAtrasados(); cargarRechazados(); cargarMisPend(); };
+$('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend(); };
 // Arqueos a cargo del empleado: es el responsable probable (quien más reportó en esa caja ese día)
 let misPend = [];
 async function cargarMisPend() {
@@ -623,7 +628,7 @@ async function cargarAtrasados() {
     const txt = { pendiente: ['pendiente', 'Por validar'], aprobada: ['aprobada', 'Validado'], rechazada: ['rechazada', 'Rechazado'] };
     $('cardAtrasados').classList.toggle('hidden', !rows.length);
     $('listaAtrasados').innerHTML = rows.map(r => `<div class="item"><div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b>
-      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}${r.motivo_validacion === 'post_arqueo' ? ' · después del arqueo' : r.motivo_validacion === 'sin_foto' ? ' · sin foto (no suma en el arqueo hasta que se valide)' : ''}</span></div>
+      <span class="muted">Del ${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · ${COP(r.valor)}${r.motivo_validacion === 'post_arqueo' ? ' · después del arqueo' : r.motivo_validacion === 'sin_foto' ? ' · sin foto (no suma en el arqueo hasta que se valide)' : r.motivo_validacion === 'reclamado' ? ' · reclamado por ti (no suma hasta que el administrador lo valide)' : ''}</span></div>
       <div><span class="badge ${txt[r.validacion][0]}">${txt[r.validacion][1]}</span></div></div>`).join('');
   } catch (e) { /* silencioso */ }
 }
@@ -641,6 +646,36 @@ async function cargarConfirmar() {
       if (!ok) { nota = prompt('¿Qué pasó? (opcional)'); if (nota === null) return; }
       b.disabled = true;
       try { await rpc('mov_confirmar', { p_token: token, p_id: Number(b.dataset.conf), p_ok: ok, p_nota: nota }); toast(ok ? '✓ Recibido confirmado' : 'Marcado como no recibido; se avisó al administrador'); cargarConfirmar(); cargarHoy(); }
+      catch (e) { if (token) toast(msgError(e)); b.disabled = false; }
+    });
+  } catch (e) { /* silencioso */ }
+}
+
+// ---- Movimientos sin reportante: el empleado puede reclamarlos ----
+async function cargarSinRep() {
+  try {
+    const rows = await rpc('mov_sin_reportante', { p_token: token });
+    $('cardSinRep').classList.toggle('hidden', !rows.length);
+    $('listaSinRep').innerHTML = rows.map(r => { const emp = cfg.empresas.find(e => e.id === r.empresa_id), us = emp ? emp.usuarios : [];
+      return `<div class="item" style="flex-wrap:wrap" data-srit="${r.id}">
+      <div><b>${esc(r.tipo)} · ${COP(r.valor)}</b><span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''}${r.nota ? ' · 💬 ' + esc(r.nota) : ''}</span></div>
+      <button class="btn peq" data-srabrir="${r.id}">Es mío</button>
+      <div class="hidden" data-srform="${r.id}" style="width:100%;margin-top:8px">
+        ${r.falta_caja ? `<label style="margin-top:0">¿En qué caja lo recibiste?</label><div class="chips">${us.map(u => `<button type="button" class="chip" data-srcaja="${u.id}">${esc(u.nombre)}</button>`).join('') || '<span class="muted">No tienes cajas asignadas en esta empresa.</span>'}</div>` : ''}
+        <label>Comentario (opcional)</label><input data-srnota maxlength="200" placeholder="Ej.: me lo transfirió el cliente de la mesa 3">
+        <div class="fila" style="margin-top:8px"><button class="btn sec peq" style="flex:1" data-srx>Cancelar</button><button class="btn peq" style="flex:1" data-srok="${r.id}" data-falta="${r.falta_caja ? 1 : ''}">Reclamar</button></div>
+      </div></div>`; }).join('');
+    const L = $('listaSinRep');
+    L.querySelectorAll('[data-srabrir]').forEach(b => b.onclick = () => { L.querySelector(`[data-srform="${b.dataset.srabrir}"]`).classList.remove('hidden'); b.classList.add('hidden'); });
+    L.querySelectorAll('[data-srx]').forEach(b => b.onclick = () => cargarSinRep());
+    L.querySelectorAll('[data-srcaja]').forEach(b => b.onclick = () => { b.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); });
+    L.querySelectorAll('[data-srok]').forEach(b => b.onclick = async () => {
+      const it = L.querySelector(`[data-srit="${b.dataset.srok}"]`), c = it.querySelector('[data-srcaja].on');
+      if (b.dataset.falta && !c) { toast('Elige la caja donde lo recibiste.'); return; }
+      if (!confirm('¿Confirmas que este movimiento es tuyo? Pasa a validación del administrador.')) return;
+      b.disabled = true;
+      try { await rpc('mov_reclamar', { p_token: token, p_id: Number(b.dataset.srok), p_usuario: c ? c.dataset.srcaja : null, p_nota: it.querySelector('[data-srnota]').value });
+        toast('✓ Reclamado: queda pendiente de validación del administrador'); cargarSinRep(); cargarHoy(); cargarAtrasados(); }
       catch (e) { if (token) toast(msgError(e)); b.disabled = false; }
     });
   } catch (e) { /* silencioso */ }
@@ -1660,7 +1695,7 @@ $('fRegistro').addEventListener('submit', async ev => {
 
 // ---- Arranque ----
 if (inv) iniciarRegistro(); else if (token) iniciar(); else salir(false);
-setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); cargarRechazados(); cargarMisPend(); } }, 60000);
+setInterval(() => { if (token && !document.hidden && $('ovForm').classList.contains('hidden')) { cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarRechazados(); cargarMisPend(); } }, 60000);
 
 // ---- Foto: elegir entre cámara o galería (en Android el selector de archivos no siempre ofrece la cámara) ----
 function elegirFoto(inp) {
