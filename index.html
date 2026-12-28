@@ -341,7 +341,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228120257';
+  var V = '20261228174429';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1121,8 +1121,8 @@ async function cargarDesp() {
   if (esDir()) cargarDespDir();
   if (!esEmp()) $('despAdel').classList.add('hidden');
   try {
-    despData = await rpc('desp_mis', { p_token: token });
-    $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${esc(mesTxt(d.periodo))}</b><span class="muted">${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
+    despData = (await rpc('desp_mis', { p_token: token })).sort((a, b) => b.periodo.slice(0, 7).localeCompare(a.periodo.slice(0, 7)) || a.periodo.length - b.periodo.length);
+    $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${d.periodo.endsWith('-L') ? '📄 ' + esc(d.datos.title || 'Liquidación') + ' · ' : ''}${esc(mesTxt(d.periodo))}</b><span class="muted">${d.periodo.endsWith('-L') ? '' : 'Salario del mes · '}${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
       : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }

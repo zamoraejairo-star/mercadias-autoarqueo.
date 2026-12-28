@@ -325,7 +325,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228120257';
+  var V = '20261228174429';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -355,7 +355,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228120257"></script>
+<script src="recargos.js?v=20261228174429"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2584,17 +2584,17 @@ function fila(nombre, sub, activo, ent, id) {
 }
 async function pintarDespMeses() {
   let L = []; try { L = await rpc('nom_admin_desp_lista'); } catch (e) { $('despMeses').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
-  const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], mn = m => MESN[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+  const MESN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], mn = m => MESN[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
   if (!L.length) { $('despMeses').innerHTML = '<p class="muted">Aún no hay desprendibles preparados. Toca "Recalcular desde la nómina".</p>'; return; }
-  const meses = [...new Set(L.map(x => x.periodo))].sort().reverse();
+  const meses = [...new Set(L.map(x => x.periodo.slice(0, 7)))].sort().reverse();
   let mes = $('despMeses').dataset.mes; if (!meses.includes(mes)) mes = meses[0];
-  const filas = L.filter(x => x.periodo === mes);
-  const pub = m => L.filter(x => x.periodo === m && x.publicado).length;
+  const filas = L.filter(x => x.periodo.slice(0, 7) === mes).sort((a, b) => a.empleado.localeCompare(b.empleado) || a.periodo.localeCompare(b.periodo));
+  const pub = m => L.filter(x => x.periodo.slice(0, 7) === m && x.publicado).length;
   $('despMeses').innerHTML = `<label style="margin-top:4px">Mes</label>
     <div class="chips" style="margin:4px 0 10px">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-dmes="${m}">${mn(m)}${pub(m) ? ` <span class="muted" style="font-size:11px">· ${pub(m)} publ.</span>` : ''}</button>`).join('')}</div>
     <div class="scroll"><table><tr><th>Empleado</th><th class="n">Neto</th><th>Estado y acciones</th></tr>
     ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}`; return `<tr>
-      <td><b>${esc(x.empleado)}</b>${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
+      <td><b>${esc(x.empleado)}</b><div class="muted" style="font-size:12px">${x.periodo.endsWith('-L') ? '📄 Liquidación' : 'Salario del mes'}</div>${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
       <td class="n" style="white-space:nowrap"><b style="color:${Number(x.neto) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(x.neto)}</b>${x.borrador ? '<div class="muted" style="font-size:12px">borrador</div>' : ''}</td>
       <td>${x.publicado ? `<span class="badge ok">Publicado</span>${x.cambios ? '<span style="font-size:12px;color:var(--ambar)"> · hay cambios sin publicar</span>' : ''}` : '<span class="badge">Sin publicar</span>'}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn peq sec" data-dver="${k}">Ver</button>
@@ -2611,7 +2611,7 @@ async function verDespAdmin(k) {
   const ln = (a, v, neg, b) => `<div class="top" style="padding:4px 0;border-bottom:1px solid #eef2ef${b ? ';font-weight:700' : ''}"><span>${a}</span><span>${neg && v ? '−' : ''}${COP(v)}</span></div>`;
   const lista = (t, xs) => xs && xs.length ? `<p class="muted" style="margin:8px 0 2px"><b>${t}</b></p>` + xs.map(y => ln(`${fechaCorta(y.fecha)}${y.medio ? ' · ' + esc(y.medio) : ''}${y.nota ? ` <span class="muted" style="font-size:12px">${esc(y.nota)}</span>` : ''}`, y.valor)).join('') : '';
   const c = x.cuentas;
-  abrirModal(`<h2>${esc(x.title || 'Desprendible')} · ${MESL[+k.p_periodo.slice(5) - 1]} ${k.p_periodo.slice(0, 4)}</h2>
+  abrirModal(`<h2>${esc(x.title || 'Desprendible')} · ${MESL[+k.p_periodo.slice(5, 7) - 1]} ${k.p_periodo.slice(0, 4)}</h2>
     <p class="muted">${esc(x.company || '')}${x.borrador ? ' · <b>Borrador</b> (mes sin cerrar)' : ''}${r.publicado ? (JSON.stringify(r.datos) === JSON.stringify(r.datos_pub) ? ' · publicado tal cual' : ' · <b style="color:var(--ambar)">tiene cambios sin publicar</b>') : ' · sin publicar'}</p>
     ${(x.info || []).map(i => ln(esc(i[0]), 0).replace('$ 0', esc(i[1]))).join('')}
     ${(x.blocks || []).map(b => b.groups.map(g => `<h3 style="margin:12px 0 4px">${esc(g.name)} · ${g.neg ? '−' : ''}${COP(g.items.reduce((a, l) => a + l.amt, 0))}</h3>` + g.items.map(l => ln(esc(l.label) + (l.detail ? ` <span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''), l.amt, g.neg)).join('')).join('')).join('')}

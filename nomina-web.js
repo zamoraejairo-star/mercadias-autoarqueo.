@@ -132,6 +132,18 @@ function movsMes(e, ym) {
     pagosL: S.pays.filter(p => p.empId === e.id && p.kind === "nomina" && p.period === ym).sort((a, b) => a.date.localeCompare(b.date)).map(it)
   };
 }
+function despLiquidacion(e, ym, finLiq, hoyS) {
+  const S2 = snapOf(e), item = l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) });
+  const mk = (title, info, lines, neto, borrador, extra) => ({ title, company: e.company, info: [["Empleado", S2.name], ["Cédula", S2.doc || "—"], ["Cargo", S2.cargo || "—"], ...info],
+    blocks: [{ name: "", groups: [{ name: "Devengados", neg: false, items: lines.filter(l => l.g === "dev").map(item) }, { name: "Deducciones y adelantos", neg: true, items: lines.filter(l => l.g === "ded").map(item) }] }],
+    neto: Math.round(+neto || 0), borrador, causadoA: borrador ? hoyS : null, liquidacion: true, ...(extra || {}) });
+  if (finLiq) return mk("Liquidación de contrato", [["Ingreso", fmtD(finLiq.hire || S2.hire)], ["Terminación", fmtD(finLiq.endDate)], ["Motivo", finLiq.motivo || "—"]], finLiq.lines, finLiq.neto, false, { pagado: Math.round(liqPaid(finLiq)) });
+  const p = (typeof liqPeriods === "function" ? liqPeriods(e) : []).find(q => q.end.slice(0, 7) === ym && q.start <= hoyS);
+  if (!p) return null;
+  if (p.liq) return mk("Liquidación de prestaciones", [["Periodo liquidado", fmtD(p.start) + " → " + fmtD(p.end)], ["Motivo", p.rule || "Liquidación del periodo"]], p.liq.lines, p.liq.neto, false, { pagado: Math.round(liqPaid(p.liq)) });
+  const r = liqPCalc(e, p.start, p.end);
+  return mk("Liquidación de prestaciones", [["Periodo liquidado", fmtD(p.start) + " → " + fmtD(p.end)], ["Días", String(r.dT)], ["Motivo", p.rule || "Liquidación del periodo"]], r.lines, r.neto, true);
+}
 async function nomSyncInt() {
   try {
     const hoyS = today(), ymHoy = hoyS.slice(0, 7), meses = [];
@@ -143,12 +155,17 @@ async function nomSyncInt() {
       if (!web.has(e.id) || !e.hire) return;
       meses.forEach(ym => {
         if (ym > ymHoy || e.hire.slice(0, 7) > ym || (e.retiredOn && e.retiredOn.slice(0, 7) < ym)) return;
-        let liq = S.liqs.find(l => l.empId === e.id && l.type === "final" && l.period === ym) || S.liqs.find(l => l.empId === e.id && l.type === "mensual" && l.period === ym), draft = false;
-        if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: e.id, period: ym, date: hoyS, days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
+        const fin = S.liqs.find(l => l.empId === e.id && l.type === "final" && l.period === ym), men = S.liqs.find(l => l.empId === e.id && l.type === "mensual" && l.period === ym);
+        // Desprendible de salario del mes (la liquidación de contrato ya trae el salario del mes si ese mes no se cerró aparte)
+        let liq = men || (fin ? null : undefined), draft = false;
+        if (liq === null) liq = fin;
+        else if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: e.id, period: ym, date: hoyS, days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
         const d = slipModel(liq);
         desp.push({ empleado_id: e.id, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
           neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null,
           cuentas: (q => ({ devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo) }))(saldoInfo(e, ym)), ...movsMes(e, ym) } });
+        // Desprendible de liquidación: el mes en que termina un periodo de prestaciones (diciembre, aniversario o fin de contrato), o la liquidación de contrato
+        const liqD = fin && !men ? null : despLiquidacion(e, ym, fin || null, hoyS); if (liqD) desp.push({ empleado_id: e.id, periodo: ym + "-L", datos: liqD });
       });
       // Disponible para adelanto (mes en curso)
       if (!e.retiredOn && activeIn(e, ymHoy)) {
