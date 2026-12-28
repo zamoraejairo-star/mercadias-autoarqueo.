@@ -341,7 +341,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261227133304';
+  var V = '20261228120257';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1339,6 +1339,7 @@ async function enviarMarca(mp, f) {
     toast(`✓ ${nombre}: ${hora(r[ev])}${r.pendientes && r.pendientes[ev] ? ' (por validar)' : ''}`);
     $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
+    if (ev === 'entrada' && typeof misPend !== 'undefined' && misPend.some(x => !x.hoy)) alert('✓ Entrada registrada.\n\n⚠️ Tienes arqueos pendientes de días anteriores. Hazlos en Autoarqueo cuanto antes: mientras no estén, cuentan como descuadre.');
     if (ev === 'entrada') pedirCajaBase();
     if (ev === 'salida') preguntarManana();
   } catch (e) { if (token) { $('asisErr').textContent = msgError(e); b.disabled = false; b.textContent = txt; cargarAsis(); } }
