@@ -114,6 +114,7 @@ body.enPanel #side{display:flex}
     <button class="tab" data-main="mov">⇄ Movimientos <span class="num hidden" id="numMov"></span></button>
     <button class="tab" data-main="asis">🕘 Asistencias <span class="num hidden" id="numAsis"></span></button>
     <button class="tab" data-main="arq">🧮 Arqueos <span class="num hidden" id="numArq"></span></button>
+    <button class="tab" data-main="ventas">📈 Ventas</button>
     <button class="tab" data-main="nom">💵 Nómina</button>
     <div id="sideNom" class="subside">
       <button class="tab" data-ntab="panel">Resumen</button>
@@ -121,7 +122,6 @@ body.enPanel #side{display:flex}
       <button class="tab" data-ntab="nomina">Liquidar mes</button>
       <button class="tab" data-ntab="liquid">Liquidaciones</button>
       <button class="tab" data-ntab="pagos">Novedades</button>
-      <button class="tab" data-ntab="ventas">Ventas</button>
       <button class="tab" data-ntab="prov">Aprovisionamiento</button>
       <button class="tab" data-ntab="ajustes">Ajustes de nómina</button>
     </div>
@@ -275,6 +275,12 @@ body.enPanel #side{display:flex}
   </div>
 
   <!-- EMPLEADOS -->
+  <div id="tVentas" class="hidden">
+    <div class="card"><div class="top"><h2>Ventas según los arqueos</h2><span style="display:flex;gap:6px;align-items:center"><button class="btn peq sec" id="vAnt">‹</button><input type="month" id="vMes" style="width:auto"><button class="btn peq sec" id="vSig">›</button></span></div>
+      <p class="muted" style="margin:4px 0 8px">Se alimenta de la venta total que se registra en cada arqueo (por caja). Los días sin arqueo con venta no suman.</p>
+      <div class="chips" id="vEmp"></div></div>
+    <div id="vCont"><p class="muted">Cargando…</p></div>
+  </div>
   <div id="tAvisos" class="hidden">
     <div class="card"><div class="top"><h2>📨 Buzón de reportes y sugerencias</h2><label class="check" style="margin:0"><input type="checkbox" id="buzTodos"> Ver también los resueltos antiguos</label></div>
       <p class="muted" style="margin:4px 0 8px">Lo que los empleados envían desde el botón 💬 de su aplicativo, con la captura de la pantalla donde estaban.</p><div id="buzLista"><p class="muted">Cargando…</p></div></div>
@@ -337,7 +343,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229151801';
+  var V = '20261229163048';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -367,7 +373,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229151801"></script>
+<script src="recargos.js?v=20261229163048"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -439,7 +445,7 @@ $('bMenu').onclick = () => { const on = !document.body.classList.contains('menuO
 $('sideVelo').onclick = () => document.body.classList.remove('menuOn');
 $('bSalirSide').onclick = () => $('bSalir').click();
 // Secciones de la nómina en el mismo menú (todo un solo aplicativo)
-let NOM_TAB = (() => { try { return localStorage.getItem('nom_tab') || 'panel'; } catch (e) { return 'panel'; } })();
+let NOM_TAB = (() => { try { const t = localStorage.getItem('nom_tab') || 'panel'; return t === 'ventas' ? 'panel' : t; } catch (e) { return 'panel'; } })();
 window.nomTabCambio = (k, l) => { NOM_TAB = k; document.querySelectorAll('#sideNom [data-ntab]').forEach(b => b.classList.toggle('on', b.dataset.ntab === k && tabActual === 'nom')); if (tabActual === 'nom' && $('tituloTab')) $('tituloTab').textContent = 'Nómina · ' + (l || ''); };
 document.querySelectorAll('#sideNom [data-ntab]').forEach(b => b.onclick = () => {
   const k = b.dataset.ntab; NOM_TAB = k; try { localStorage.setItem('nom_tab', k); } catch (e) { }
@@ -503,7 +509,7 @@ function irTab(nombre) {
   if (main === 'nom' && $('tituloTab')) { const bn = document.querySelector(`#sideNom [data-ntab="${NOM_TAB}"]`); $('tituloTab').textContent = 'Nómina · ' + (bn ? bn.textContent : ''); }
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
-  ['inicio', 'hoy', 'hist', 'val', 'sol', 'kanti', 'asis', 'arq', 'nom', 'avisos', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  ['inicio', 'hoy', 'hist', 'val', 'sol', 'kanti', 'asis', 'arq', 'ventas', 'nom', 'avisos', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
   recargarTab();
 }
 function recargarTab() {
@@ -512,6 +518,7 @@ function recargarTab() {
   if (n === 'sol') cargarSol();
   if (n === 'kanti') cargarKanti();
   if (n === 'avisos') { cargarBuzon(); cargarAvisosAdm(); }
+  if (n === 'ventas') cargarVentas();
   if (n === 'hoy') cargarHoy();
   if (n === 'inicio') cargarInicio();
   if (n === 'val') cargarVal();
@@ -688,6 +695,50 @@ async function pintarIniDcom() {
     <p class="muted" style="margin:4px 0 8px">Antes de marcar entrada, cada empleado comenta su mayor descuadre histórico.</p>
     ${L.map(c => `<div style="padding:6px 0;border-top:1px solid #eef2ef;font-size:14px"><b>${esc(c.empleado)}</b> · <span style="color:${Number(c.diferencia) < 0 ? 'var(--rojo)' : 'inherit'};font-weight:700">${Number(c.diferencia) < 0 ? 'faltante' : 'sobrante'} ${COP(Math.abs(c.diferencia || 0))}</span> <span class="muted">(${esc(c.caja || '')} · ${c.fecha_arqueo ? fechaCorta(c.fecha_arqueo) : ''})</span> <span class="muted" style="font-size:12px">· ${hora(c.creado)}</span>
       <div>“${esc(c.comentario)}”</div></div>`).join('')}`;
+}
+// ---- Ventas (desde los arqueos) ----
+let VM = null, VE = '', VD = { anio: null, rows: [] };
+const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+async function cargarVentas() {
+  VM = VM || E.hoy.slice(0, 7); $('vMes').value = VM; $('vMes').max = E.hoy.slice(0, 7); $('vSig').disabled = VM >= E.hoy.slice(0, 7);
+  const y = VM.slice(0, 4), prev = ymAdd(VM, -1);
+  try { if (VD.anio !== y + prev) { VD.rows = await rpc('ventas_admin', { p_desde: (prev < y + '-01' ? prev : y + '-01') + '-01', p_hasta: y + '-12-31' }); VD.anio = y + prev; } }
+  catch (e) { $('vCont').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  pintarVentas();
+}
+$('vMes').onchange = () => { VM = $('vMes').value || E.hoy.slice(0, 7); cargarVentas(); };
+$('vAnt').onclick = () => { VM = ymAdd(VM || E.hoy.slice(0, 7), -1); cargarVentas(); };
+$('vSig').onclick = () => { if (VM < E.hoy.slice(0, 7)) { VM = ymAdd(VM, 1); cargarVentas(); } };
+function pintarVentas() {
+  const emps = E.empresas;
+  $('vEmp').innerHTML = [['', 'Todas'], ...emps.map(e => [e.id, e.nombre])].map(([id, n]) => `<button class="chip ${VE === id ? 'on' : ''}" data-ve="${id}">${esc(n)}</button>`).join('');
+  $('vEmp').querySelectorAll('[data-ve]').forEach(b => b.onclick = () => { VE = b.dataset.ve; pintarVentas(); });
+  const R0 = VD.rows.filter(r => !VE || r.empresa_id === VE), y = VM.slice(0, 4), prev = ymAdd(VM, -1);
+  const hoy = E.hoy, esActual = VM === hoy.slice(0, 7), diaCorte = esActual ? +hoy.slice(8, 10) : 31;
+  const delMes = R0.filter(r => r.fecha.slice(0, 7) === VM), delPrev = R0.filter(r => r.fecha.slice(0, 7) === prev && +r.fecha.slice(8, 10) <= diaCorte);
+  const sum = L => L.reduce((a, r) => a + Number(r.venta), 0), tot = sum(delMes), totP = sum(delPrev), acum = sum(R0.filter(r => r.fecha.slice(0, 4) === y && r.fecha.slice(0, 7) <= VM));
+  const porDia = {}; delMes.forEach(r => porDia[r.fecha] = (porDia[r.fecha] || 0) + Number(r.venta));
+  const dias = Object.keys(porDia).sort(), mejor = dias.reduce((m, d) => !m || porDia[d] > porDia[m] ? d : m, null);
+  const var_ = totP ? Math.round((tot - totP) / totP * 100) : null;
+  const ult = new Date(+VM.slice(0, 4), +VM.slice(5, 7), 0).getDate(), maxD = Math.max(1, ...Object.values(porDia));
+  const barras = Array.from({ length: ult }, (_, i) => { const d = VM + '-' + String(i + 1).padStart(2, '0'), v = porDia[d] || 0;
+    return `<div title="${fechaCorta(d)}: ${COP(v)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0"><div style="width:80%;height:${Math.round(v / maxD * 140)}px;background:${d === mejor ? 'var(--verde)' : '#9cc5ad'};border-radius:3px 3px 0 0"></div><span style="font-size:10px;color:var(--gris)">${(i + 1) % 5 === 1 ? i + 1 : ''}</span></div>`; }).join('');
+  const porMes = {}; R0.filter(r => r.fecha.slice(0, 4) === y).forEach(r => { const m = r.fecha.slice(5, 7); porMes[m] = (porMes[m] || 0) + Number(r.venta); });
+  const maxM = Math.max(1, ...Object.values(porMes)), MES3 = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+  const barrasM = MES3.map((n, i) => { const v = porMes[String(i + 1).padStart(2, '0')] || 0; return `<div title="${n}: ${COP(v)}" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px"><div style="width:70%;height:${Math.round(v / maxM * 110)}px;background:#9cc5ad;border-radius:3px 3px 0 0"></div><span style="font-size:11px;color:var(--gris)">${n}</span></div>`; }).join('');
+  const porEmp = emps.map(e => ({ n: e.nombre, v: sum(delMes.filter(r => r.empresa_id === e.id)) })).filter(x => !VE || emps.find(e => e.nombre === x.n).id === VE);
+  const porCaja = {}; delMes.forEach(r => { const k = (emps.find(e => e.id === r.empresa_id) || {}).nombre + ' · ' + r.caja; porCaja[k] = porCaja[k] || { v: 0, n: 0 }; porCaja[k].v += Number(r.venta); porCaja[k].n++; });
+  const MESL3 = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], mesTxtA = m => MESL3[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+  $('vCont').innerHTML = `<div class="kpis">
+      <div class="kpi"><div class="muted">Ventas ${esc(mesTxtA(VM))}</div><div class="n">${COP(tot)}</div><div class="muted">${dias.length} día${dias.length === 1 ? '' : 's'} con arqueo</div></div>
+      <div class="kpi"><div class="muted">Mismo periodo de ${esc(mesTxtA(prev))}${esActual ? ' (al día ' + diaCorte + ')' : ''}</div><div class="n">${COP(totP)}</div><div style="font-weight:700;color:${var_ == null ? 'var(--gris)' : var_ >= 0 ? 'var(--verde)' : 'var(--rojo)'}">${var_ == null ? 'Sin datos para comparar' : (var_ >= 0 ? '▲ ' : '▼ ') + Math.abs(var_) + '%'}</div></div>
+      <div class="kpi"><div class="muted">Promedio por día</div><div class="n">${COP(dias.length ? Math.round(tot / dias.length) : 0)}</div><div class="muted">${mejor ? 'Mejor día: ' + fechaCorta(mejor) + ' · ' + COP(porDia[mejor]) : ''}</div></div>
+      <div class="kpi"><div class="muted">Acumulado ${y}</div><div class="n">${COP(acum)}</div></div></div>
+    ${!VE ? `<div class="card">${porEmp.map(x => `<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span style="width:140px">${esc(x.n)}</span><div style="flex:1;height:10px;background:#eef2ef;border-radius:5px;overflow:hidden"><div style="height:100%;width:${tot ? Math.round(x.v / tot * 100) : 0}%;background:var(--verde)"></div></div><b style="min-width:110px;text-align:right">${COP(x.v)}</b></div>`).join('')}</div>` : ''}
+    <div class="card"><h2>Ventas por día · ${esc(mesTxtA(VM))}</h2><div style="display:flex;align-items:flex-end;gap:2px;height:170px;margin-top:10px">${barras}</div></div>
+    <div class="grid2"><div class="card"><h2>Por caja</h2><div class="scroll"><table><tr><th>Caja</th><th class="n">Días</th><th class="n">Venta</th></tr>
+      ${Object.entries(porCaja).sort((a, b) => b[1].v - a[1].v).map(([k, x]) => `<tr><td>${esc(k)}</td><td class="n">${x.n}</td><td class="n"><b>${COP(x.v)}</b></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Sin ventas registradas en los arqueos de este mes.</td></tr>'}</table></div></div>
+      <div class="card"><h2>Ventas por mes · ${y}</h2><div style="display:flex;align-items:flex-end;gap:4px;height:140px;margin-top:10px">${barrasM}</div></div></div>`;
 }
 // ---- Buzón (reportes y sugerencias con captura) y avisos ----
 const REP_T = { falla: '🐞 Falla', mejora: '💡 Idea', solicitud: '🙋 Solicitud', otro: 'Otro' }, REP_E = { nuevo: 'Nuevo', visto: 'Visto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
