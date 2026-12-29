@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228192102';
+  var V = '20261228193119';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -478,6 +478,8 @@ $('fLogin').addEventListener('submit', async ev => {
 function salir(expirada) {
   if (token && !expirada) sb.rpc('mov_logout', { p_token: token });
   token = null; store.del('mov_token');
+  // No dejar a la vista datos de la persona que salió
+  ['despAdel', 'despLista', 'despPagRep', 'despVer', 'despDir'].forEach(x => { const el = $(x); if (el) el.innerHTML = ''; });
   ['ovForm', 'ovSol', 'ovDia'].forEach(x => $(x).classList.add('hidden'));
   $('lUsuario').value = store.get('mov_usuario') || '';
   vista('vLogin');
@@ -497,7 +499,7 @@ async function iniciar() {
     // Al recargar se queda en el módulo donde estaba (dentro de la misma sesión del navegador)
     try { const sp = localStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
-    if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas();
+    if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas(); if (panel === 'pDesp') cargarDesp();
     try { if (!sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 900); } } catch (e) { }
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
