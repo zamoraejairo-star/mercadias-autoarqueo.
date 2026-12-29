@@ -87,8 +87,11 @@ function nomPost() {
       const id = dayKey(e.id, d), en = S.days.find(x => x.id === id);
       const m = WEB.marcas.find(x => x.empleado_id === e.id && x.fecha === d);
       r.pendMarca = !!(m && m.pendientes && Object.keys(m.pendientes).length);
+      // 2026: si trabajó menos que su jornada ordinaria de la ficha, las horas que faltan se descuentan solas
+      const neg = d <= "2026-12-31" && !r.libre && !r.pendMarca && +r.tot > 0 ? Math.max(0, Math.round((jornadaDia(e, d) - +r.tot) * 100) / 100) : 0;
       if (en) {
         en._calc = r;
+        if (en.kind === "work" && !en.hnegManual && !(+en.hneg)) { if (neg) { en.hneg = neg; en._hnegAuto = 1; } }
         // 2026: los días ya aprobados se recalculan con la jornada de 9 h (queda en el historial)
         if (en.aprobado && en.fromMarks && d <= "2026-12-31" && !en._rec26 && ["hed", "hen", "rn", "hd"].some(k => Math.round((+en[k] || 0) * 100) !== Math.round((+r[k] || 0) * 100))) {
           const n = { ...en, hed: r.hed, hen: r.hen, rn: r.rn, hd: r.hd, note: (en.note || "") + (/(jornada 2026)/.test(en.note || "") ? "" : " · recalculado con jornada 2026") };
@@ -96,7 +99,7 @@ function nomPost() {
         }
         return;
       }
-      S.days.push({ id, empId: e.id, date: d, kind: "work", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: "Marcas del aplicativo", _virt: true, _calc: r });
+      S.days.push({ id, empId: e.id, date: d, kind: "work", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: neg, _hnegAuto: neg ? 1 : 0, note: "Marcas del aplicativo" + (neg ? " · " + neg + " h de menos (automático)" : ""), _virt: true, _calc: r });
     });
   });
   // Días sin ninguna marca (de quien registra asistencia en la app): cuentan como "Descansó", no como trabajados,

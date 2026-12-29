@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229094310"></script>
-<script src="nomina-web.js?v=20261229094310"></script>
+<script src="recargos.js?v=20261229095631"></script>
+<script src="nomina-web.js?v=20261229095631"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2166,7 +2166,7 @@ function sheetDayEdit(id, date, ret) {
         o.tIn = tt.in; o.tOut = tt.out; (tt.b[0] || []).length && (o.b1s = tt.b[0][0], o.b1e = tt.b[0][1]); (tt.b[1] || []).length && (o.b2s = tt.b[1][0], o.b2e = tt.b[1][1]);
         const r = (calcWeek(e, date, { [date]: tt })[date]) || {}; o.hed = r.hed || 0; o.hen = r.hen || 0; o.rn = r.rn || 0; o.hneg = en.hneg || 0; if (ctx.off) o.hd = r.hd || 0;
       } else if (work) {
-        o.hed = v.hed; o.hen = v.hen; o.rn = v.rn; o.hneg = v.hneg; if (ctx.off) o.hd = v.hd;
+        o.hed = v.hed; o.hen = v.hen; o.rn = v.rn; o.hneg = v.hneg; if (v.hneg !== (+en.hneg || 0) || en.hnegManual) o.hnegManual = true; if (ctx.off) o.hd = v.hd;
         /* límites legales: máx. 2 h extra al día y 12 a la semana (Decreto 2351/65 art. 10, Ley 50/90) */
         const wkEx = weekExtrasOther(id, date) + (o.hed || 0) + (o.hen || 0), dEx = (o.hed || 0) + (o.hen || 0);
         if ((dEx > 2 || wkEx > 12) && !legalOk.has(o.id + "|" + dEx + "|" + wkEx)) {
