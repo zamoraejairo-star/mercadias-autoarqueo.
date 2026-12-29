@@ -243,6 +243,21 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   .cols{columns:3 320px}
 }
 @media (min-width:1500px){ .cols{columns:3 360px} }
+/* ---- Asistencia ---- */
+.jgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.jgrid>div{background:#F3F7F5;border-radius:12px;padding:8px 10px}.jgrid small{display:block;font-size:11.5px;color:var(--gris)}.jgrid b{font-size:15px;white-space:nowrap}
+.jgrid .jbig{grid-column:1/-1;background:var(--claro);text-align:center;padding:10px}.jgrid .jbig b{font-size:36px;color:var(--verde);letter-spacing:-.02em;display:block}.jgrid .jbig span{font-size:12.5px;color:var(--gris)}
+.tline .linea{position:relative;padding-left:26px;border-top:0}
+.tline .linea:before{content:"";position:absolute;left:6px;top:15px;width:11px;height:11px;border-radius:50%;background:var(--verde2);box-shadow:0 0 0 3px var(--claro)}
+.tline .linea:after{content:"";position:absolute;left:11px;top:28px;bottom:-12px;width:2px;background:#DCE5DF}
+.tline .linea:last-child:after{display:none}
+.tline .tl-sal_r1:before,.tline .tl-sal_r2:before{background:var(--ambarA);box-shadow:0 0 0 3px var(--ambarc)}
+.tline .tl-salida:before{background:var(--verde)}.tline .linea.vacia:before{background:#C8D3CC}
+.g7{width:100%;height:auto;display:block}
+#asisReloj{font-size:15px;font-weight:600;color:var(--gris);margin:2px 0 8px}
+#asisReloj:before{content:"Hora actual · ";font-weight:500}
+.tline .linea b{white-space:nowrap}
+
 /* ---- Movimientos ---- */
 .movtop{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px}
 .movtop-i{display:flex;gap:22px}.movtop-i small{display:block;font-size:12px}.movtop-i b{font-size:15px}
@@ -393,6 +408,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
         <h2>Asistencia de hoy</h2>
         <div class="muted" id="asisFecha"></div>
         <div class="reloj" id="asisReloj"></div>
+        <div id="asisPanel"></div>
         <div id="asisEmpresa" class="hidden"><label>Empresa donde trabajas hoy</label><div class="chips" id="cAsisEmp"></div></div>
         <div class="aviso hidden" data-solo="asis" style="margin-top:14px">👁️ Solo consulta: puedes ver tu asistencia; el administrador la registra.</div>
         <div id="asisAcciones" style="margin-top:14px"></div>
@@ -405,7 +421,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
         <div class="muted centro" style="margin-top:10px;font-size:13px">Las marcaciones entre 9:30 p. m. y 7:00 a. m. quedan pendientes de validación.</div>
         <div class="error" id="asisErr"></div>
       </div>
-      <div class="card"><h2>Registro del día</h2><div id="asisLineas" style="margin-top:6px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
+      <div class="card"><h2>Línea de tiempo del día</h2><div id="asisLineas" class="tline" style="margin-top:10px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
       <div class="card"><h2>Últimos 7 días</h2><div id="asis7" class="muted" style="margin-top:6px">Cargando…</div></div>
       <div class="card"><h2>Mis registros recientes</h2><div id="asisHist" class="muted" style="margin-top:6px">Cargando…</div></div>
       </div>
@@ -565,7 +581,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229174257';
+  var V = '20261229174457';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1663,10 +1679,24 @@ async function cargarAsis7() {
       hoy: ['Hoy · aún sin marcar', 'var(--gris)'], sin_marcar: ['⚠️ Sin marcar', '#b42318'], falta: ['Falta', '#b42318'], permiso: ['Permiso', 'var(--gris)'], incap: ['Incapacidad o licencia', 'var(--gris)'] };
     const hTxt = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
     const trab = r.dias.filter(d => d.estado === 'trabajo'), tot = trab.reduce((a, d) => a + (+d.horas || 0), 0);
-    $('asis7').innerHTML = `<div class="resumen" style="margin:0 0 8px"><div><span>Días trabajados</span><b>${trab.length}</b></div><div><span>Horas trabajadas</span><b>${hTxt(tot)}</b></div>
-        <div><span>Último día de descanso</span><b>${r.ultimo_descanso ? fechaCortaE(r.ultimo_descanso) : 'Sin registro'}</b></div></div>`
+    const ref = Number(cfg.jornada_ref) || 0, cerr = trab.filter(d => d.salida), desc = r.dias.filter(d => /^descanso/.test(d.estado)).length;
+    const comp = ref ? cerr.filter(d => (+d.horas || 0) >= ref - 0.017).length : 0, inc = ref ? cerr.length - comp : 0, sinM = r.dias.filter(d => d.estado === 'sin_marcar').length;
+    const k7 = (t, v, sub) => `<div class="kpi"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+    // Gráfico de horas por día (de más antiguo a hoy) con la línea de la jornada de referencia
+    const D = [...r.dias].reverse(), mx = Math.max(ref || 0, ...D.map(d => +d.horas || 0), 1), W = 320, H = 130, bw = W / Math.max(D.length, 1);
+    const yv = h => H - 18 - (h / mx) * (H - 34);
+    const svg = `<svg viewBox="0 0 ${W} ${H}" class="g7" role="img" aria-label="Horas trabajadas por día">
+      ${D.map((d, i) => { const h = d.estado === 'trabajo' ? +d.horas || 0 : 0, x = i * bw + bw * 0.2, w = bw * 0.6, y = yv(h);
+        const c = d.estado !== 'trabajo' ? '#DCE5DF' : !d.salida ? '#8FC5A5' : ref && h < ref - 0.017 ? '#C18B28' : '#247D4D';
+        return `<rect x="${x.toFixed(1)}" y="${(d.estado === 'trabajo' ? y : H - 22).toFixed(1)}" width="${w.toFixed(1)}" height="${(d.estado === 'trabajo' ? H - 18 - y : 4).toFixed(1)}" rx="4" fill="${c}"><title>${fechaCortaE(d.fecha)}: ${d.estado === 'trabajo' ? hTxt(h) : (EST[d.estado] || [d.estado])[0]}</title></rect>
+          ${h ? `<text x="${(x + w / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" font-size="9" fill="#64766B">${decTxt(h)}</text>` : ''}
+          <text x="${(x + w / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9.5" fill="#64766B">${new Date(d.fecha + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'short' }).replace('.', '')}</text>`; }).join('')}
+      ${ref ? `<line x1="0" x2="${W}" y1="${yv(ref).toFixed(1)}" y2="${yv(ref).toFixed(1)}" stroke="#154F32" stroke-dasharray="4 3" stroke-width="1"/><text x="${W - 2}" y="${(yv(ref) - 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#154F32">referencia ${String(ref).replace('.', ',')} h</text>` : ''}</svg>`;
+    $('asis7').innerHTML = `<div class="kpis" style="margin:0 0 10px">${k7('Días trabajados', trab.length)}${k7('Días descansados', desc)}${k7('Horas acumuladas', hTxt(tot), decTxt(tot) + ' h')}${k7('Promedio diario', trab.length ? hTxt(tot / trab.length) : '—', trab.length ? decTxt(tot / trab.length) + ' h' : '')}
+        ${ref ? k7('Jornadas completas', comp, inc ? `${inc} incompleta${inc > 1 ? 's' : ''}` : '') : ''}${sinM ? k7('Días sin marcar', sinM) : ''}</div>${svg}
+      <div class="muted" style="font-size:12px;margin:4px 0 8px">${ref ? `Verde: completa · ámbar: menos de ${String(ref).replace('.', ',')} h · claro: en curso. La jornada de referencia es la de tu ficha; las diferencias son informativas y la nómina aplica sus propias reglas.` : ''} Último día de descanso: <b>${r.ultimo_descanso ? fechaCortaE(r.ultimo_descanso) : 'sin registro'}</b>.</div>`
       + r.dias.map(d => { const e = EST[d.estado] || [d.estado, 'var(--gris)'];
-        return `<div class="linea"><span>${fechaCortaE(d.fecha)}</span><b style="font-weight:600;${d.estado === 'trabajo' ? '' : 'color:' + e[1]}">${d.estado === 'trabajo' ? hTxt(+d.horas || 0) + (d.salida ? '' : ' · en curso') + (d.manual ? ' · ✏️' : '') : e[0]}</b></div>`; }).join('');
+        return `<div class="linea"><span>${fechaCortaE(d.fecha)}${d.estado === 'trabajo' && d.salida && ref ? `<br><span class="muted" style="font-size:12px">${decTxt(+d.horas || 0)} h · ${(+d.horas || 0) - ref >= 0 ? '+' : '−'}${decTxt(Math.abs((+d.horas || 0) - ref))} h frente a ${String(ref).replace('.', ',')} h</span>` : ''}</span><b style="font-weight:600;${d.estado === 'trabajo' ? '' : 'color:' + e[1]}">${d.estado === 'trabajo' ? hTxt(+d.horas || 0) + (d.salida ? '' : ' · en curso') + (d.manual ? ' · ✏️' : '') : e[0]}</b></div>`; }).join('');
   } catch (e) { $('asis7').textContent = ''; }
 }
 function pintarAsis() {
@@ -1711,7 +1741,37 @@ function pintarAsis() {
     catch (e) { if (token) $('asisErr').textContent = msgError(e); }
   });
   if (j) { const m = minutos(j); $('asisTotal').textContent = `Tiempo trabajado${j.salida ? '' : ' hasta ahora'}: ${Math.floor(m / 60)} h ${m % 60} min`; } else $('asisTotal').textContent = '';
+  // Línea de tiempo: tipo, hora, estado y si tiene foto
+  const fotos = (j && j.fotos) || {};
+  $('asisLineas').querySelectorAll('.linea').forEach((el, i) => { const k = (marcados[i] || [])[0]; el.classList.add('tl-' + (k || 'x')); if (k && fotos[k]) el.querySelector('span').insertAdjacentHTML('beforeend', ` <span class="muted" title="Marcación con foto">${IC('cam')}</span>`); });
+  pintarJornada();
 }
+// ---- Panel de la jornada: estado, cronómetro (se detiene en los recesos), recesos y progreso frente a la jornada de referencia ----
+const hmTxt = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; };
+const decTxt = h => (Math.round(h * 100) / 100).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function msJornada(j) {
+  if (!j || !j.entrada) return { trab: 0, rec: 0 };
+  const T = x => x ? new Date(x).getTime() : null, fin = T(j.salida) || Date.now();
+  let rec = 0; [[j.sal_r1, j.lle_r1], [j.sal_r2, j.lle_r2]].forEach(([a, b]) => { if (a) rec += (T(b) || fin) - T(a); });
+  return { trab: Math.max(0, fin - T(j.entrada) - rec), rec: Math.max(0, rec) };
+}
+function pintarJornada() {
+  const box = $('asisPanel'); if (!box || !asis) return;
+  const j = asis.jornada, ref = Number(cfg.jornada_ref) || 0, { trab, rec } = msJornada(j);
+  const enRec = j && ((j.sal_r1 && !j.lle_r1) || (j.sal_r2 && !j.lle_r2));
+  const pend = j && j.pendientes && Object.keys(j.pendientes).length;
+  const e = asis.descanso && !(j && j.entrada) ? ['gris', 'Día de descanso'] : !j || !j.entrada ? ['pend', 'Jornada sin iniciar'] : j.salida ? (ref && trab < ref * 3600e3 - 60000 ? ['pend', 'Jornada finalizada · incompleta'] : ['ok', 'Jornada finalizada']) : enRec ? ['inf', 'En receso'] : ['ok', 'Jornada en curso'];
+  const pct = ref ? Math.min(100, Math.round(trab / (ref * 3600e3) * 100)) : 0;
+  box.innerHTML = `<div class="centro" style="margin-bottom:8px"><span class="st ${e[1] ? e[0] : ''}">${e[1]}</span>${pend ? ' <span class="st inf">Marcación por validar</span>' : ''}</div>
+    ${j && j.entrada ? `<div class="jgrid">
+      <div class="jbig"><small>Tiempo trabajado${j.salida ? '' : enRec ? ' · en pausa' : ''}</small><b id="asisCrono">${hmTxt(trab)}</b><span>${decTxt(trab / 3600e3)} horas</span></div>
+      <div><small>Entrada</small><b>${hora(j.entrada)}</b></div>
+      <div><small>Recesos</small><b>${hmTxt(rec)}</b></div>
+      <div><small>Jornada de referencia</small><b>${ref ? String(ref).replace('.', ',') + ' h' : '—'}</b></div>
+    </div>
+    ${ref ? `<div class="bar" style="margin-top:10px;height:10px"><div style="width:${pct}%"></div></div><div class="muted" style="font-size:12.5px;margin-top:4px;display:flex;justify-content:space-between"><span>${pct}% de tu jornada de referencia</span><span>${j.salida || trab >= ref * 3600e3 ? 'Diferencia: ' + (trab / 3600e3 - ref >= 0 ? '+' : '−') + decTxt(Math.abs(trab / 3600e3 - ref)) + ' h' : 'Faltan ' + hmTxt(ref * 3600e3 - trab)}</span></div>` : ''}` : ''}`;
+}
+setInterval(() => { if (!token || !asis || panel !== 'pAsis') return; const el = $('asisCrono'); if (el) el.textContent = hmTxt(msJornada(asis.jornada).trab); $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' }); }, 15000);
 $('chkOtraHora').onchange = () => { $('gOtraHora').classList.toggle('hidden', !$('chkOtraHora').checked); if ($('chkOtraHora').checked && !$('iOtraHora').value) $('iOtraHora').value = new Date(Date.now() - 5 * 3600e3).toISOString().slice(11, 16); };
 async function marcar(ev, b) {
   $('asisErr').textContent = '';
@@ -2436,6 +2496,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229174257"></script>
+<script src="portal.js?v=20261229174457"></script>
 </body>
 </html>
