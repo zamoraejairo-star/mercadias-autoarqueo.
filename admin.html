@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229164943';
+  var V = '20261229170055';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229164943"></script>
-<script defer src="ventas.js?v=20261229164943"></script>
+<script src="recargos.js?v=20261229170055"></script>
+<script defer src="ventas.js?v=20261229170055"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2730,7 +2730,11 @@ async function pintarDespMeses() {
   let mes = $('despMeses').dataset.mes; if (!meses.includes(mes)) mes = meses[0];
   const filas = L.filter(x => x.periodo === mes), liqDe = x => L.find(y => y.empleado_id === x.empleado_id && y.periodo === x.periodo + '-L');
   const pub = m => L.filter(x => x.periodo.slice(0, 7) === m && x.publicado).length;
-  $('despMeses').innerHTML = `<label style="margin-top:4px">Mes</label>
+  let est = null; try { est = await rpc('nom_auto_estado'); } catch (e) { }
+  const hace = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+  const estH = !est ? '' : `<p class="muted" style="font-size:12.5px;margin:2px 0 8px">🔄 La nómina se recalcula sola en el servidor cuando hay asistencia, movimientos, arqueos o cambios tuyos nuevos.
+    ${est.corriendo || est.pendiente ? '<b>Actualizando…</b> (tarda un par de minutos)' : est.ultimo_ok ? `Última actualización: ${hace(est.ultimo_ok)}.` : ''}${est.error ? ` <span style="color:var(--ambar)">Aviso: ${esc(String(est.error).slice(0, 160))}</span>` : ''}</p>`;
+  $('despMeses').innerHTML = estH + `<label style="margin-top:4px">Mes</label>
     <div class="chips" style="margin:4px 0 10px">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-dmes="${m}">${mn(m)}${pub(m) ? ` <span class="muted" style="font-size:11px">· ${pub(m)} publ.</span>` : ''}</button>`).join('')}</div>
     <div class="scroll"><table><tr><th>Empleado</th><th class="n">Neto</th><th>Estado y acciones</th></tr>
     ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}`; return `<tr>

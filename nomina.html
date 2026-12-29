@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229164943"></script>
-<script src="nomina-web.js?v=20261229164943"></script>
+<script src="recargos.js?v=20261229170055"></script>
+<script src="nomina-web.js?v=20261229170055"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -714,7 +714,16 @@ function dayCtx(e, date) {
 const hourVal = (sal, date) => sal / (date >= "2026-07-15" ? 210 : date >= "2025-07-15" ? 230 : 240);
 const pDom = date => (date >= "2027-07-01" ? 100 : date >= "2026-07-01" ? 90 : date >= "2025-07-01" ? 80 : 75) / 100;
 const dayKey = (id, d) => id + "_" + d;
-const entryOf = (id, date) => S.days.find(x => x.id === dayKey(id, date));
+// Índice de días por id (antes se buscaba recorriendo toda la lista en cada consulta)
+let _dArr = null, _dLen = -1, _dIdx = new Map();
+const _dRe = () => { _dArr = S.days; _dLen = S.days.length; _dIdx = new Map(); S.days.forEach((x, i) => _dIdx.set(x.id, i)); };
+const entryOf = (id, date) => {
+  const k = dayKey(id, date);
+  if (_dArr !== S.days || _dLen !== S.days.length) _dRe();
+  let i = _dIdx.get(k);
+  if (i !== undefined && !(S.days[i] && S.days[i].id === k)) { _dRe(); i = _dIdx.get(k); }
+  return i === undefined ? undefined : S.days[i];
+};
 const KINDS = { work: "Trabajó", rest: "Descansó", falta: "Falta", permiso: "Permiso sin pago", incap: "Incapacidad o licencia" };
 const defKind = (e, date) => (dayCtx(e, date).off ? "rest" : "work");
 /* ---------- Horario base y cálculo por horas (jornada flexible: máx. 9 h al día, 42 h a la semana) ---------- */
