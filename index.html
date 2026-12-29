@@ -243,6 +243,35 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   .cols{columns:3 320px}
 }
 @media (min-width:1500px){ .cols{columns:3 360px} }
+/* ---- Movimientos ---- */
+.movtop{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:16px}
+.movtop-i{display:flex;gap:22px}.movtop-i small{display:block;font-size:12px}.movtop-i b{font-size:15px}
+#boxRegistrar{flex:1 1 260px;max-width:420px}#boxRegistrar .btn{margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.kpi{background:#F3F7F5;border:1px solid var(--borde);border-radius:14px;padding:10px 12px}
+.kpi small{display:block;font-size:12px;color:var(--gris)}.kpi b{display:block;font-size:20px;color:var(--verde);white-space:nowrap}.kpi span{font-size:12px;color:var(--gris)}
+.kpi.mio{background:var(--claro)}.kpi.amb{background:var(--ambarc);border-color:#F1DDB0}.kpi.amb b{color:var(--ambar)}.kpi.mal{background:#FDECEC;border-color:#F6C9C9}.kpi.mal b{color:var(--rojo)}
+.kpi[data-kir]{cursor:pointer}
+#hoyConceptos .chip{font-size:13.5px}
+.mfil{margin-top:14px;border:1px solid var(--borde);border-radius:14px;padding:4px 14px 10px;background:#FAFCFB}
+.mfil summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none}.mfil summary::-webkit-details-marker{display:none}
+.mfil summary:before{content:"▸ ";color:var(--gris)}.mfil[open] summary:before{content:"▾ "}
+.mfil-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mfil-g label{margin:0 0 4px;font-size:13px}.mfil-q{grid-column:1/-1}
+.mfil select,.mfil input{padding:10px 12px}
+.mtab{display:none;width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.mtab th{text-align:left;font-size:12px;color:var(--gris);font-weight:600;padding:8px;border-bottom:1px solid var(--borde);position:sticky;top:0;background:#fff}
+.mtab td{padding:10px 8px;border-bottom:1px solid #EEF2EF;vertical-align:top}.mtab .n{text-align:right;white-space:nowrap}
+.mtab tbody tr{cursor:pointer}.mtab tbody tr:hover{background:#F6FAF8}
+.mtab tr.es-mio td:first-child{box-shadow:inset 3px 0 0 var(--verde2)}
+.tu{display:inline-block;background:var(--claro);color:var(--verde);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.mcards{margin-top:10px}
+.mcard{border:1px solid var(--borde);border-radius:14px;padding:11px 12px;margin-top:8px;cursor:pointer;background:#fff}
+.mcard.es-mio{border-left:4px solid var(--verde2)}
+.mc1,.mc2,.mc3{display:flex;justify-content:space-between;gap:8px;align-items:center}.mc1 b{font-size:15.5px}.mc1 .v{white-space:nowrap}
+.mc2,.mc3{font-size:13px;color:var(--gris);margin-top:4px}.mc3 .btn{flex:none}
+#iValor{font-size:30px;text-align:center;font-weight:800;padding:16px;color:var(--verde)}
+@media (min-width:768px){ #cardHoy,#movTop{column-span:all} .mtab{display:table} .mcards{display:none} .mfil-g{grid-template-columns:2fr 1fr 1fr 1fr 1fr}.mfil-q{grid-column:auto} }
+
 </style>
 </head>
 <body>
@@ -300,7 +329,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
     <div class="card hidden" id="cardTrasp" style="background:#eef4ff;border-color:#b2ccff;margin-top:14px"></div>
     <div id="pMov" class="hidden cols">
     <div id="movDir" class="hidden"></div>
-    <div style="margin-top:18px" id="boxRegistrar"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div>
+    <div class="movtop" id="movTop"><div class="movtop-i" id="movTopInfo"></div><div id="boxRegistrar"><button class="btn grande" id="bRegistrar">＋ Registrar movimiento</button></div></div>
     <div class="aviso hidden" data-solo="mov" style="margin-top:14px">👁️ Solo consulta: puedes ver tus movimientos; el administrador los registra.</div>
 
 <div class="card hidden" data-mispend style="background:#fffaeb;border-color:#fedf89"></div>
@@ -321,10 +350,23 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
       <div id="listaConfirmar" style="margin-top:6px"></div>
     </div>
 
-    <div class="card datos">
-      <div class="top"><h2>Movimientos de hoy</h2><button class="link" id="bActualizar">↻ Actualizar</button></div>
-      <div class="muted" id="hoyFecha" style="margin-top:2px"></div>
-      <div class="chips filtro" id="fUsuarios" style="margin-top:12px"></div>
+    <div class="card datos" id="cardHoy">
+      <div class="top"><div><h2>Movimientos de hoy</h2><div class="muted" id="hoyFecha" style="margin-top:2px"></div></div><div style="text-align:right"><button class="btn sec peq" id="bActualizar">↻ Actualizar</button><div class="muted" id="hoyAct" style="font-size:12px;margin-top:4px"></div></div></div>
+      <div class="kpis" id="hoyKpis"></div>
+      <div class="sub" style="margin-top:14px">Resumen por concepto</div>
+      <div class="chips filtro" id="hoyConceptos"></div>
+      <details class="mfil" id="hoyFil">
+        <summary>Filtros y búsqueda <span class="muted" id="hoyFilN"></span></summary>
+        <div class="mfil-g">
+          <div class="mfil-q"><label for="mfQ">Buscar</label><input id="mfQ" type="search" placeholder="Concepto, valor, quién reportó, comentario…" autocomplete="off"></div>
+          <div><label for="mfTipo">Concepto</label><select id="mfTipo"><option value="">Todos</option></select></div>
+          <div><label for="mfEst">Estado</label><select id="mfEst"><option value="">Todos</option><option value="ok">Registrado</option><option value="verif">Por verificar recepción</option><option value="valid">Por validar</option><option value="rech">No confirmado / rechazado</option><option value="anul">Anulado</option></select></div>
+          <div><label for="mfQuien">Reportó</label><select id="mfQuien"><option value="">Todos</option><option value="yo">Solo míos</option><option value="otros">De otros compañeros</option></select></div>
+          <div><label for="mfOrd">Orden</label><select id="mfOrd"><option value="rec">Más reciente primero</option><option value="ant">Más antiguo primero</option><option value="val">Mayor valor</option></select></div>
+        </div>
+        <div style="margin-top:10px"><label style="margin-top:0">Caja</label><div class="chips filtro" id="fUsuarios"></div></div>
+        <button type="button" class="link" id="mfLimpiar" style="margin-top:8px">Quitar filtros</button>
+      </details>
       <div id="hoyResumen"></div>
     </div>
 
@@ -523,7 +565,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229173607';
+  var V = '20261229174257';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -631,7 +673,7 @@ function msgError(e) {
 const VERIF = { por_verificar: 'Por verificar', confirmado: 'Recibido confirmado', rechazado: 'No confirmado' };
 let token = store.get('mov_token');
 // Estado que alimenta "Mis pendientes de hoy" (se llena con las mismas consultas de cada módulo)
-const PD = { confirmar: 0, rechazados: 0, sinrep: 0 };
+const PD = { confirmar: 0, rechazados: 0, sinrep: 0, validar: 0 };
 if (!window.IC) window.IC = () => ''; // los iconos llegan con portal.js
 function pintarInicioLuego() { clearTimeout(pintarInicioLuego.t); pintarInicioLuego.t = setTimeout(() => { if (typeof pintarInicio === 'function') pintarInicio(); }, 120); }
 let cfg = null, sel = {}, hoyFilas = [], filtroUsuario = '';
@@ -761,22 +803,98 @@ function resumenHTML(filas, conEdicion) {
 async function cargarHoy() {
   try {
     const r = await rpc('mov_dia', { p_token: token });
-    hoyFilas = r.filas; pintarHoy(); pintarInicioLuego();
+    hoyFilas = r.filas; hoyCargado = Date.now(); pintarHoy(); pintarInicioLuego();
   } catch (e) { if (token) $('hoyResumen').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
 }
+// Estado visible de cada movimiento (mismas reglas de siempre, solo se presentan mejor)
+function estadoMov(r) {
+  if (r.anulado) return { k: 'anul', t: 'Anulado', c: 'gris' };
+  if (r.verificacion === 'rechazado') return { k: 'rech', t: 'No confirmado', c: 'mal' };
+  if (r.validacion === 'rechazada') return { k: 'rech', t: 'Rechazado', c: 'mal' };
+  if (r.validacion === 'pendiente') return { k: 'valid', t: 'Por validar', c: 'pend' };
+  if (r.verificacion === 'por_verificar') return { k: 'verif', t: 'Por verificar', c: 'pend' };
+  if (r.verificacion === 'confirmado') return { k: 'ok', t: 'Recibido confirmado', c: 'ok' };
+  return { k: 'ok', t: 'Registrado', c: 'ok' };
+}
+const MF = { tipo: '', est: '', quien: '', ord: 'rec', q: '' };
+let hoyCargado = 0;
 function pintarHoy() {
   const us = [];
   cfg.empresas.forEach(e => e.usuarios.forEach(u => us.push({ id: u.id, nombre: multiEmpresa() ? `${u.nombre} (${e.nombre})` : u.nombre })));
   if (filtroUsuario && !us.some(u => u.id === filtroUsuario)) filtroUsuario = '';
-  $('fUsuarios').classList.toggle('hidden', us.length < 2);
-  $('fUsuarios').innerHTML = [{ id: '', nombre: 'Todos' }, ...us].map(u => `<button class="chip ${filtroUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}</button>`).join('');
+  $('fUsuarios').parentElement.classList.toggle('hidden', us.length < 2);
+  $('fUsuarios').innerHTML = [{ id: '', nombre: 'Todas' }, ...us].map(u => `<button class="chip ${filtroUsuario === u.id ? 'on' : ''}" data-u="${u.id}">${esc(u.nombre)}</button>`).join('');
   $('fUsuarios').querySelectorAll('.chip').forEach(c => c.onclick = () => { filtroUsuario = c.dataset.u; pintarHoy(); });
-  $('hoyResumen').innerHTML = resumenHTML(hoyFilas.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario), true);
-  $('hoyResumen').querySelectorAll('[data-editar]').forEach(b => b.onclick = () => {
+  const val = hoyFilas.filter(r => !r.anulado && r.verificacion !== 'rechazado' && r.validacion !== 'rechazada' && Number(r.valor) > 0);
+  const mios = val.filter(r => r.reportante_id === cfg.id), suma = a => a.reduce((x, r) => x + Number(r.valor), 0);
+  const nVal = hoyFilas.filter(r => !r.anulado && r.reportante_id === cfg.id && r.validacion === 'pendiente').length;
+  // Indicadores: lo visible incluye movimientos de compañeros en tus cajas; "tuyos" es solo lo que reportaste tú
+  const k = (t, v, s, cls, ir) => `<div class="kpi ${cls || ''}" ${ir ? `data-kir="${ir}" role="button" tabindex="0"` : ''}><small>${t}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`;
+  $('hoyKpis').innerHTML = k('Total visible hoy', COP(suma(val)), `${val.length} movimiento${val.length === 1 ? '' : 's'}`)
+    + k('Reportados por ti', COP(suma(mios)), `${mios.length} movimiento${mios.length === 1 ? '' : 's'}`, 'mio')
+    + (nVal || PD.validar ? k('Por validar', String(PD.validar || nVal), 'El administrador los revisa', 'amb', 'cardAtrasados') : '')
+    + (PD.confirmar ? k('Por confirmar', String(PD.confirmar), 'Entregas que te hicieron', 'amb', 'cardConfirmar') : '')
+    + (PD.rechazados ? k('Por corregir', String(PD.rechazados), 'Toca para corregir', 'mal', 'cardRechazados') : '');
+  $('hoyKpis').querySelectorAll('[data-kir]').forEach(x => x.onclick = () => { const el = $(x.dataset.kir); if (el && !el.classList.contains('hidden')) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  // Resumen por concepto (solo los conceptos configurados que tienen movimientos)
+  const porT = {}; val.filter(r => !filtroUsuario || r.usuario_id === filtroUsuario).forEach(r => { (porT[r.tipo] = porT[r.tipo] || { n: 0, v: 0 }); porT[r.tipo].n++; porT[r.tipo].v += Number(r.valor); });
+  const tipos = Object.keys(porT).sort((a, b) => porT[b].v - porT[a].v);
+  $('hoyConceptos').innerHTML = tipos.length ? tipos.map(t => `<button class="chip ${MF.tipo === t ? 'on' : ''}" data-ct="${esc(t)}"><b>${esc(t)}</b> · ${COP(porT[t].v)} <span class="muted">(${porT[t].n})</span></button>`).join('') : '<span class="muted">Aún no hay movimientos hoy.</span>';
+  $('hoyConceptos').querySelectorAll('[data-ct]').forEach(c => c.onclick = () => { MF.tipo = MF.tipo === c.dataset.ct ? '' : c.dataset.ct; $('mfTipo').value = MF.tipo; pintarHoy(); });
+  const tSel = $('mfTipo'), todosT = [...new Set(hoyFilas.map(r => r.tipo))].sort();
+  tSel.innerHTML = '<option value="">Todos</option>' + todosT.map(t => `<option ${MF.tipo === t ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  // Filtros
+  const q = MF.q.trim().toLowerCase(), qn = q.replace(/\D/g, '');
+  let L = hoyFilas.filter(r => (!filtroUsuario || r.usuario_id === filtroUsuario) && (!MF.tipo || r.tipo === MF.tipo) && (!MF.est || estadoMov(r).k === MF.est)
+    && (!MF.quien || (MF.quien === 'yo' ? r.reportante_id === cfg.id : r.reportante_id !== cfg.id))
+    && (!q || [r.tipo, r.usuario, r.reportante, r.receptor, r.proveedor, r.nota].some(x => String(x || '').toLowerCase().includes(q)) || (qn && String(Math.round(Number(r.valor))).includes(qn))));
+  L.sort((a, b) => MF.ord === 'val' ? Number(b.valor) - Number(a.valor) : MF.ord === 'ant' ? String(a.creado).localeCompare(String(b.creado)) : String(b.creado).localeCompare(String(a.creado)));
+  const nf = [filtroUsuario, MF.tipo, MF.est, MF.quien, q].filter(Boolean).length;
+  $('hoyFilN').textContent = nf ? `· ${nf} activo${nf > 1 ? 's' : ''} · ${L.length} de ${hoyFilas.length}` : '';
+  $('mfLimpiar').classList.toggle('hidden', !nf);
+  const ed = r => editable(r) ? `<button class="btn sec peq" data-editar="${r.id}">✏️ ${r.verificacion === 'rechazado' ? 'Corregir' : 'Editar · ' + Math.max(1, 15 - Math.floor((Date.now() - new Date(r.registrado).getTime()) / 60000)) + ' min'}</button>` : '';
+  const quien = r => r.reportante_id === cfg.id ? '<span class="tu">Tú</span>' : esc(r.reportante || '—');
+  $('hoyResumen').innerHTML = !hoyFilas.length ? '<p class="muted" style="margin-top:12px">No hay movimientos hoy.</p>' : !L.length ? '<p class="muted" style="margin-top:12px">Ningún movimiento coincide con los filtros.</p>'
+    : `<table class="mtab"><thead><tr><th>Hora</th><th>Concepto</th><th>Caja</th><th class="n">Valor</th><th>Reportó</th><th>Soporte</th><th>Estado</th><th></th></tr></thead><tbody>
+      ${L.map(r => { const e = estadoMov(r); return `<tr class="${r.anulado ? 'anulado' : ''} ${r.reportante_id === cfg.id ? 'es-mio' : ''}" data-mdet="${r.id}">
+        <td>${hora(r.creado)}</td><td><b>${esc(r.tipo)}</b>${r.receptor ? `<div class="muted" style="font-size:12px">recibió ${esc(r.receptor)}</div>` : ''}${r.proveedor ? `<div class="muted" style="font-size:12px">cobra ${esc(r.proveedor)}</div>` : ''}</td>
+        <td>${esc(r.usuario || '—')}${multiEmpresa() ? `<div class="muted" style="font-size:12px">${esc(r.empresa)}</div>` : ''}</td><td class="n"><b>${Number(r.valor) > 0 ? COP(r.valor) : '—'}</b></td>
+        <td>${quien(r)}</td><td>${r.tiene_foto ? `<span class="muted" title="Con soporte">${IC('cam')}</span>` : '<span class="muted">—</span>'}</td><td><span class="st ${e.c}">${e.t}</span>${r.editado ? '<div class="muted" style="font-size:11px">editado</div>' : ''}</td><td class="n">${ed(r)}</td></tr>`; }).join('')}</tbody></table>
+    <div class="mcards">${L.map(r => { const e = estadoMov(r); return `<div class="mcard ${r.anulado ? 'anulado' : ''} ${r.reportante_id === cfg.id ? 'es-mio' : ''}" data-mdet="${r.id}" role="button" tabindex="0">
+        <div class="mc1"><b>${esc(r.tipo)}</b><b class="v">${Number(r.valor) > 0 ? COP(r.valor) : ''}</b></div>
+        <div class="mc2"><span>${hora(r.creado)} · Caja ${esc(r.usuario || '—')}${r.tiene_foto ? ' · ' + IC('cam') : ''}</span><span class="st ${e.c}">${e.t}</span></div>
+        <div class="mc3"><span>Reportó ${quien(r)}${r.receptor ? ' · recibió ' + esc(r.receptor) : ''}${r.proveedor ? ' · cobra ' + esc(r.proveedor) : ''}</span>${ed(r)}</div></div>`; }).join('')}</div>`;
+  $('hoyResumen').querySelectorAll('[data-editar]').forEach(b => b.onclick = ev => {
+    ev.stopPropagation();
     const r = hoyFilas.find(x => x.id === Number(b.dataset.editar));
-    if (r && editable(r)) abrirForm(r); else { toast('Ya pasaron los 15 minutos para editar.'); pintarHoy(); }
+    if (r && editable(r)) abrirForm(r); else { toast('Ya pasaron los 15 minutos para editar. Si hay que corregirlo, avísale al administrador.'); pintarHoy(); }
   });
+  $('hoyResumen').querySelectorAll('[data-mdet]').forEach(x => x.onclick = () => detalleMov(hoyFilas.find(r => r.id === Number(x.dataset.mdet))));
+  pintarMovTop();
 }
+function detalleMov(r) {
+  if (!r) return; const e = estadoMov(r);
+  const f = (a, b) => b ? `<div class="kv"><span class="muted">${a}</span><b style="white-space:normal;text-align:right">${b}</b></div>` : '';
+  $('avBox').innerHTML = `<div class="top"><h2 style="margin:0">${esc(r.tipo)}</h2><button class="link" id="mdX">Cerrar</button></div>
+    <div style="font-size:30px;font-weight:800;margin:6px 0">${Number(r.valor) > 0 ? COP(r.valor) : ''}</div><span class="st ${e.c}">${e.t}</span>
+    <div style="margin-top:10px">${f('Hora', hora(r.creado) + (r.fecha !== cfg.hoy ? ' · ' + esc(r.fecha) : ''))}${f('Caja', esc(r.usuario || ''))}${f('Empresa', esc(r.empresa))}${f('Reportó', r.reportante_id === cfg.id ? 'Tú' : esc(r.reportante))}
+    ${f('Recibió', esc(r.receptor || ''))}${f('Empresa que cobra', esc(r.proveedor || ''))}${f('Comentario', esc(r.nota || ''))}${f('Soporte', r.tiene_foto ? '📷 Tiene foto adjunta' : 'Sin foto')}${f('Editado', r.editado ? 'Sí' : '')}</div>
+    ${editable(r) ? `<button class="btn" id="mdEd" style="margin-top:12px">✏️ ${r.verificacion === 'rechazado' ? 'Corregir' : 'Editar (quedan ' + Math.max(1, 15 - Math.floor((Date.now() - new Date(r.registrado).getTime()) / 60000)) + ' min)'}</button>`
+      : r.reportante_id === cfg.id && !r.anulado ? '<p class="muted" style="font-size:13px;margin-top:10px">El plazo de 15 minutos para editar ya pasó. Si hay que corregirlo, avísale al administrador.</p>' : ''}`;
+  $('ovAviso').classList.remove('hidden');
+  $('mdX').onclick = () => $('ovAviso').classList.add('hidden');
+  if ($('mdEd')) $('mdEd').onclick = () => { $('ovAviso').classList.add('hidden'); abrirForm(r); };
+}
+function pintarMovTop() {
+  if (!cfg) return;
+  const cj = CB && CB.declarada && (CB.cajas || []).find(x => x.usuario_id === CB.declarada.usuario_id);
+  $('movTopInfo').innerHTML = `<div><small class="muted">Fecha</small><b>${esc(fechaTxt(cfg.hoy))}</b></div>${cj ? `<div><small class="muted">Tu caja hoy</small><b>${esc(cj.caja)}${multiEmpresa() ? ' · ' + esc(cj.empresa || '') : ''}</b></div>` : ''}`;
+  $('hoyAct').textContent = hoyCargado ? 'Actualizado ' + new Date(hoyCargado).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : '';
+}
+$('mfQ').addEventListener('input', () => { MF.q = $('mfQ').value; pintarHoy(); });
+['mfTipo', 'mfEst', 'mfQuien', 'mfOrd'].forEach(id => $(id).onchange = () => { MF[{ mfTipo: 'tipo', mfEst: 'est', mfQuien: 'quien', mfOrd: 'ord' }[id]] = $(id).value; pintarHoy(); });
+$('mfLimpiar').onclick = () => { Object.assign(MF, { tipo: '', est: '', quien: '', q: '' }); filtroUsuario = ''; $('mfQ').value = ''; $('mfEst').value = ''; $('mfQuien').value = ''; pintarHoy(); };
+try { if (matchMedia('(min-width:1024px)').matches) $('hoyFil').open = true; } catch (e) { }
 setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
 $('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend(); };
 // Arqueos a cargo del empleado: es el responsable probable (quien más reportó en esa caja ese día)
@@ -887,7 +1005,7 @@ async function irArqueoCaja(clave) {
 }
 async function cargarRechazados() {
   try {
-    const rows = await rpc('mov_mis_rechazados', { p_token: token }); PD.rechazados = rows.length; pintarInicioLuego();
+    const rows = await rpc('mov_mis_rechazados', { p_token: token }); PD.rechazados = rows.length; pintarInicioLuego(); try { if (cfg) pintarHoy(); } catch (e) { }
     $('cardRechazados').classList.toggle('hidden', !rows.length);
     $('listaRechazados').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap"><div><b>${esc(r.tipo)} · ${COP(r.valor)}</b>
       <span class="muted">${new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} ${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''}${r.controvertido ? '' : ' · indicaste que recibió ' + esc(r.receptor || '—')}</span>
@@ -898,7 +1016,7 @@ async function cargarRechazados() {
 }
 async function cargarAtrasados() {
   try {
-    const rows = await rpc('mov_mis_atrasados', { p_token: token });
+    const rows = await rpc('mov_mis_atrasados', { p_token: token }); PD.validar = rows.filter(r => r.validacion === 'pendiente').length; if (hoyFilas.length || cfg) try { pintarHoy(); } catch (e) { }
     const txt = { pendiente: ['pendiente', 'Por validar'], aprobada: ['aprobada', 'Validado'], rechazada: ['rechazada', 'Rechazado'] };
     $('cardAtrasados').classList.toggle('hidden', !rows.length);
     $('listaAtrasados').innerHTML = rows.map(r => `<div class="item"><div><b>${esc(r.tipo)}${r.usuario ? ' · ' + esc(r.usuario) : ''}</b>
@@ -910,7 +1028,7 @@ async function cargarAtrasados() {
 // ---- Confirmar recibidos ----
 async function cargarConfirmar() {
   try {
-    const rows = await rpc('mov_por_confirmar', { p_token: token }); PD.confirmar = rows.length; pintarInicioLuego();
+    const rows = await rpc('mov_por_confirmar', { p_token: token }); PD.confirmar = rows.length; pintarInicioLuego(); try { if (cfg) pintarHoy(); } catch (e) { }
     $('cardConfirmar').classList.toggle('hidden', !rows.length);
     $('listaConfirmar').innerHTML = rows.map(r => `<div class="item" style="flex-wrap:wrap">
       <div><b>${esc(r.tipo)} · ${COP(r.valor)}</b><span class="muted">${r.fecha !== cfg.hoy ? new Date(r.fecha + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }) + ' ' : ''}${hora(r.creado)} · ${esc(r.empresa)}${r.usuario ? ' · ' + esc(r.usuario) : ''} · reportó ${esc(r.reportante)}</span></div>
@@ -1060,11 +1178,19 @@ async function abrirForm(ed) {
   $('gEmpresa').classList.toggle('hidden', emps.length === 1 || !!ed);
   $('gAtrasado').classList.toggle('hidden', !!ed);
   chips('cEmpresa', emps, 'empresa', pintarUsuarios);
-  chips('cTipo', cfg.tipos, 'tipo', pintarReceptor);
+  // Los conceptos que más usas aparecen primero (se cuenta en este dispositivo; no cambia los conceptos)
+  const uso = (() => { try { return JSON.parse(store.get('tipo_uso') || '{}'); } catch (e) { return {}; } })();
+  const tiposOrd = cfg.tipos.map((t, i) => ({ t, i })).sort((a, b) => (uso[b.t.id] || 0) - (uso[a.t.id] || 0) || a.i - b.i).map(x => x.t);
+  chips('cTipo', tiposOrd, 'tipo', pintarReceptor);
   chips('cReceptor', recLista(), 'receptor');
   sel.proveedor = ed ? ed.proveedor_id : null; sel.proveedorNuevo = null; $('iBuscarProv').value = '';
   pintarProveedores(); limpiarFoto(); limpiarVarios();
   pintarUsuarios(); pintarReceptor();
+  // Caja habitual: la que declaraste hoy al marcar entrada
+  if (!ed && !sel.usuario && CB && CB.declarada) {
+    const c = (CB.cajas || []).find(x => x.usuario_id === CB.declarada.usuario_id), emp = c && empresasReporte().find(e => e.id === c.empresa_id);
+    if (emp && emp.usuarios.some(u => u.id === c.usuario_id)) { sel.empresa = emp.id; chips('cEmpresa', emps, 'empresa', pintarUsuarios); sel.usuario = c.usuario_id; pintarUsuarios(); }
+  }
   if (ed) { chips('cUsuario', (empresaSel() || { usuarios: [] }).usuarios, 'usuario'); chips('cReceptor', recLista(), 'receptor'); }
   $('iValor').value = ed && Number(ed.valor) > 0 ? COP(ed.valor) : ''; $('fErr').textContent = ''; $('cErr').textContent = ''; $('iComentario').value = ed ? ed.nota || '' : '';
   $('chkAtrasado').checked = false; $('gFecha').classList.add('hidden');
@@ -1074,6 +1200,7 @@ async function abrirForm(ed) {
   $('paso1').classList.remove('hidden'); $('paso2').classList.add('hidden');
   $('ovForm').classList.remove('hidden');
 }
+function contarUso(id) { try { const u = JSON.parse(store.get('tipo_uso') || '{}'); u[id] = (u[id] || 0) + 1; store.set('tipo_uso', JSON.stringify(u)); } catch (e) { } }
 $('chkAtrasado').onchange = () => $('gFecha').classList.toggle('hidden', !$('chkAtrasado').checked);
 const fechaSel = () => $('chkAtrasado').checked ? $('iFecha').value : null;
 $('iValor').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = d ? COP(d) : ''; });
@@ -1157,6 +1284,11 @@ $('bContinuar').onclick = () => {
   $('resumen').innerHTML = filas.map(([a, b]) => `<div><span>${a}</span><b>${esc(b)}</b></div>`).join('')
     + (modoVarios() ? VARIOS.map((v, i) => `<div><span>${i + 1}. ${esc(v.hora)}${t.foto !== 'no' ? (v.blob ? ' · 📷' : ' · sin foto') : ''}</span><b>${COP(v.valor)}</b></div>`).join('') : '')
     + (!modoVarios() && fotoUrl && t.foto !== 'no' ? `<img src="${fotoUrl}" alt="" style="max-width:100%;max-height:160px;border-radius:10px;margin-top:8px">` : '');
+  const dup = !editando && !modoVarios() && !fechaSel() && t.pide_valor !== false && hoyFilas.find(r => !r.anulado && r.reportante_id === cfg.id && r.tipo_id === sel.tipo && Number(r.valor) === valorNum()
+    && (r.usuario_id || null) === (pideUsuario(emp, t) ? sel.usuario : null) && Date.now() - new Date(r.creado).getTime() < 30 * 60000);
+  const av = $('avDup'); if (av) av.remove();
+  if (dup) $('resumen').insertAdjacentHTML('afterend', `<div class="aviso" id="avDup">⚠️ Ya registraste un <b>${esc(t.nombre)}</b> de <b>${COP(dup.valor)}</b>${dup.usuario ? ' en la caja ' + esc(dup.usuario) : ''} a las ${hora(dup.creado).replace(/\.$/, '')}. ¿Es un movimiento distinto? Confirma solo si lo es.</div>`);
+  $('bConfirmar').textContent = dup ? 'Sí, es otro movimiento' : 'Confirmar';
   $('paso1').classList.add('hidden'); $('paso2').classList.remove('hidden');
 };
 $('bVolver').onclick = () => { $('paso2').classList.add('hidden'); $('paso1').classList.remove('hidden'); };
@@ -1183,7 +1315,7 @@ async function registrarVarios(t, emp, b) {
     $('fErr').textContent = (ok ? `Se guardaron ${ok} de ${tot}. Los que faltan siguen en la lista. ` : '') + msgError(e);
     return;
   }
-  limpiarVarios(); $('ovForm').classList.add('hidden');
+  limpiarVarios(); contarUso(sel.tipo); $('ovForm').classList.add('hidden');
   toast(`✓ ${ok} movimientos registrados` + (pend ? ` · ${pend} quedan pendientes de validación` : ''));
   cargarHoy(); if (pend) cargarAtrasados();
 }
@@ -1210,7 +1342,7 @@ $('bConfirmar').onclick = async () => {
       p_proveedor: t.pide === 'proveedor' ? sel.proveedor : null, p_foto: foto, p_fecha: fechaSel(),
       p_nota: t.comentario && t.comentario !== 'no' ? $('iComentario').value.trim() || null : null
     });
-    limpiarFoto();
+    limpiarFoto(); contarUso(sel.tipo);
     $('ovForm').classList.add('hidden');
     toast(r.motivo_validacion === 'sin_foto' ? '✓ Registrado sin foto: queda por validar del administrador y no suma en el arqueo hasta que lo valide.' : r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: el arqueo se actualizó y el movimiento queda pendiente de validación del administrador.'
       : r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
@@ -2304,6 +2436,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229173607"></script>
+<script src="portal.js?v=20261229174257"></script>
 </body>
 </html>
