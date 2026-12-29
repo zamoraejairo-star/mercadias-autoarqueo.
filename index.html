@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229113807';
+  var V = '20261229113919';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1952,10 +1952,11 @@ async function mostrarDescuadres() {
       <div class="linea"><span>🔺 Sobrantes <span class="muted">(${r.n_sobrantes} arqueo${+r.n_sobrantes === 1 ? '' : 's'})</span></span><b>${COP(r.sobrantes)}</b></div>
       ${+r.pendientes ? `<div class="linea"><span>⏳ Arqueos sin hacer o sin conteo <span class="muted">(${r.n_pendientes})</span></span><b>${COP(r.pendientes)}</b></div>` : ''}
       <p style="font-size:14px;line-height:1.5;margin:12px 0">Para bajarlos: haz tus arqueos pendientes, reporta todos tus movimientos y reclama los "Movimientos sin reportante" que sean tuyos.</p>
-      <button class="btn" id="descOk" style="width:100%" disabled>Omitir (5)</button>`;
+      <div style="height:6px;background:#e9eeeb;border-radius:3px;overflow:hidden;margin-bottom:8px"><div id="descBar" style="height:100%;width:0;background:#1f6f43;transition:width 5s linear"></div></div>
+      <button class="btn" id="descOk" style="width:100%" disabled>⏳ Lee con calma… podrás omitir en 5 s</button>`;
     $('ovAviso').classList.remove('hidden');
-    let n = 5; const b = $('descOk');
-    const t = setInterval(() => { n--; if (n > 0) b.textContent = `Omitir (${n})`; else { clearInterval(t); b.disabled = false; b.textContent = 'Entendido'; } }, 1000);
+    let n = 5; const b = $('descOk'); requestAnimationFrame(() => requestAnimationFrame(() => { $('descBar').style.width = '100%'; }));
+    const t = setInterval(() => { n--; if (n > 0) b.textContent = `⏳ Lee con calma… podrás omitir en ${n} s`; else { clearInterval(t); b.disabled = false; b.textContent = 'Entendido · Omitir'; } }, 1000);
     b.onclick = () => { clearInterval(t); res(); };
   });
   $('ovAviso').classList.add('hidden');
