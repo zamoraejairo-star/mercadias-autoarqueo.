@@ -123,6 +123,7 @@ body.enPanel #side{display:flex}
       <button class="tab" data-ntab="prov">Aprovisionamiento</button>
       <button class="tab" data-ntab="ajustes">Ajustes de nómina</button>
     </div>
+    <button class="tab" data-main="avisos">📣 Avisos y buzón <span class="num hidden" id="numBuzon"></span></button>
     <button class="tab" data-main="emp">👥 Empleados</button>
     <button class="tab" data-main="conf">⚙️ Configuración</button>
   <div class="fin"><button class="tab" id="bSalirSide">↩ Salir</button></div>
@@ -168,6 +169,7 @@ body.enPanel #side{display:flex}
     <div class="card hidden" id="iniKanti" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
+    <div class="card hidden" id="iniBuzon" style="border-left:4px solid var(--verde)"></div>
     <div class="card hidden" id="iniPagRep" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniVentas"></div>
     <div class="card hidden" id="iniBases"></div>
@@ -270,6 +272,12 @@ body.enPanel #side{display:flex}
   </div>
 
   <!-- EMPLEADOS -->
+  <div id="tAvisos" class="hidden">
+    <div class="card"><div class="top"><h2>📨 Buzón de reportes y sugerencias</h2><label class="check" style="margin:0"><input type="checkbox" id="buzTodos"> Ver también los resueltos antiguos</label></div>
+      <p class="muted" style="margin:4px 0 8px">Lo que los empleados envían desde el botón 💬 de su aplicativo, con la captura de la pantalla donde estaban.</p><div id="buzLista"><p class="muted">Cargando…</p></div></div>
+    <div class="card"><div class="top"><h2>📣 Avisos a empleados</h2><button class="btn peq" id="avNuevo">＋ Nuevo aviso</button></div>
+      <p class="muted" style="margin:4px 0 8px">Cada aviso nuevo le aparece al empleado como ventana emergente al entrar (con "Siguiente" si hay varios), hasta que lo lea. Después queda 30 días en su botón 🔔 Avisos.</p><div id="avLista"><p class="muted">Cargando…</p></div></div>
+  </div>
   <div id="tEmp" class="hidden">
     <div class="card"><div class="top"><h2>Empleados</h2><button class="btn peq" id="bNuevoEmp">＋ Nuevo empleado</button></div>
       <p class="muted">Puedes crearlo solo con el nombre y enviarle el enlace de registro para que complete su cédula y WhatsApp. La clave es los últimos 4 dígitos de la cédula.</p>
@@ -326,7 +334,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228225505';
+  var V = '20261228231216';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -356,7 +364,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228225505"></script>
+<script src="recargos.js?v=20261228231216"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -492,7 +500,7 @@ function irTab(nombre) {
   if (main === 'nom' && $('tituloTab')) { const bn = document.querySelector(`#sideNom [data-ntab="${NOM_TAB}"]`); $('tituloTab').textContent = 'Nómina · ' + (bn ? bn.textContent : ''); }
   document.querySelectorAll('#subMov [data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === nombre));
   $('subMov').classList.toggle('hidden', main !== 'mov');
-  ['inicio', 'hoy', 'hist', 'val', 'sol', 'kanti', 'asis', 'arq', 'nom', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
+  ['inicio', 'hoy', 'hist', 'val', 'sol', 'kanti', 'asis', 'arq', 'nom', 'avisos', 'emp', 'conf'].forEach(t => $('t' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== nombre));
   recargarTab();
 }
 function recargarTab() {
@@ -500,6 +508,7 @@ function recargarTab() {
   if (n === 'hist') cargarHist();
   if (n === 'sol') cargarSol();
   if (n === 'kanti') cargarKanti();
+  if (n === 'avisos') { cargarBuzon(); cargarAvisosAdm(); }
   if (n === 'hoy') cargarHoy();
   if (n === 'inicio') cargarInicio();
   if (n === 'val') cargarVal();
@@ -584,7 +593,7 @@ function pintarKanti() {
 }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniPagRep(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniBuzon(); pintarIniPagRep(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
 }
 
 // Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
@@ -668,6 +677,64 @@ async function pintarIniAdel() {
   box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? Queda como adelanto de salario de este mes en la nómina.`)) return;
     ir('nom_admin_entregar_adelanto', { p_id: x.id, p_medio: box.querySelector(`[data-admed="${x.id}"]`).value }, 'Entrega registrada'); });
 }
+// ---- Buzón (reportes y sugerencias con captura) y avisos ----
+const REP_T = { falla: '🐞 Falla', mejora: '💡 Idea', solicitud: '🙋 Solicitud', otro: 'Otro' }, REP_E = { nuevo: 'Nuevo', visto: 'Visto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
+async function pintarIniBuzon() {
+  let L = []; try { L = await rpc('rep_admin_lista', { p_todos: false }); } catch (e) { }
+  const nuevos = L.filter(r => r.estado === 'nuevo');
+  $('numBuzon').textContent = nuevos.length; $('numBuzon').classList.toggle('hidden', !nuevos.length);
+  const box = $('iniBuzon'); box.classList.toggle('hidden', !nuevos.length); if (!nuevos.length) return;
+  box.innerHTML = `<div class="top"><h2>📨 Buzón: ${nuevos.length} mensaje${nuevos.length === 1 ? '' : 's'} nuevo${nuevos.length === 1 ? '' : 's'}</h2><button class="btn peq" id="ibIr">Abrir buzón</button></div>
+    ${nuevos.slice(0, 4).map(r => `<div style="padding:6px 0;border-top:1px solid #eef2ef;font-size:14px"><b>${esc(r.empleado || '—')}</b> · ${REP_T[r.tipo] || r.tipo}${r.captura ? ' · 📸' : ''} <span class="muted">${fechaCorta(String(r.creado).slice(0, 10))} ${hora(r.creado)}</span><div>${esc(r.mensaje.slice(0, 140))}${r.mensaje.length > 140 ? '…' : ''}</div></div>`).join('')}`;
+  $('ibIr').onclick = () => irTab('avisos');
+}
+async function cargarBuzon() {
+  let L = []; try { L = await rpc('rep_admin_lista', { p_todos: $('buzTodos').checked }); } catch (e) { $('buzLista').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  const n = L.filter(r => r.estado === 'nuevo').length; $('numBuzon').textContent = n; $('numBuzon').classList.toggle('hidden', !n);
+  $('buzLista').innerHTML = L.length ? L.map(r => `<div style="padding:10px 0;border-top:1px solid #eef2ef;display:flex;gap:12px;flex-wrap:wrap">
+      ${r.captura ? `<img src="${r.captura}" data-bzimg="${r.id}" alt="Captura" style="width:120px;max-height:200px;object-fit:cover;object-position:top;border:1px solid var(--borde);border-radius:8px;cursor:zoom-in">` : ''}
+      <div style="flex:1;min-width:220px"><div><b>${esc(r.empleado || '—')}</b> · ${REP_T[r.tipo] || r.tipo} · <span class="badge ${r.estado === 'resuelto' ? 'ok' : r.estado === 'nuevo' ? 'pendiente' : ''}">${REP_E[r.estado] || r.estado}</span></div>
+        <div class="muted" style="font-size:12px">${fechaCorta(String(r.creado).slice(0, 10))} ${hora(r.creado)}${r.pantalla ? ' · desde ' + esc(r.pantalla) : ''}</div>
+        <div style="white-space:pre-wrap;margin:6px 0">${esc(r.mensaje)}</div>
+        ${r.respuesta ? `<div class="muted" style="font-size:13px">Tu respuesta: ${esc(r.respuesta)}</div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${r.estado === 'nuevo' ? `<button class="btn peq sec" data-bz="${r.id}" data-est="visto">Marcar visto</button>` : ''}${r.estado !== 'en_proceso' && r.estado !== 'resuelto' ? `<button class="btn peq sec" data-bz="${r.id}" data-est="en_proceso">En proceso</button>` : ''}
+          ${r.estado !== 'resuelto' ? `<button class="btn peq" data-bz="${r.id}" data-est="resuelto">✓ Resuelto</button>` : ''}<button class="btn peq sec" data-bzr="${r.id}">Responder</button></div></div></div>`).join('') : '<p class="muted">No hay mensajes.</p>';
+  const B = $('buzLista');
+  B.querySelectorAll('[data-bzimg]').forEach(i => i.onclick = () => abrirModal(`<img src="${i.src}" style="width:100%;border-radius:10px"><div class="fila"><button class="btn sec" onclick="cerrarModal()">Cerrar</button></div>`, true));
+  B.querySelectorAll('[data-bz]').forEach(b => b.onclick = async () => { const resp = b.dataset.est === 'resuelto' ? prompt('Respuesta para el empleado (opcional):', '') : ''; if (resp === null) return; try { await rpc('rep_admin_actualizar', { p_id: Number(b.dataset.bz), p_estado: b.dataset.est, p_respuesta: resp }); cargarBuzon(); } catch (e) { toast(e.message); } });
+  B.querySelectorAll('[data-bzr]').forEach(b => b.onclick = async () => { const resp = prompt('Respuesta (el empleado la ve en su botón 💬):', ''); if (!resp) return; try { await rpc('rep_admin_actualizar', { p_id: Number(b.dataset.bzr), p_estado: 'visto', p_respuesta: resp }); toast('Respuesta guardada'); cargarBuzon(); } catch (e) { toast(e.message); } });
+}
+$('buzTodos').onchange = cargarBuzon;
+async function cargarAvisosAdm() {
+  let L = []; try { L = await rpc('aviso_admin_lista'); } catch (e) { $('avLista').innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+  $('avLista').innerHTML = L.length ? L.map(a => { const le = a.leidos || [], fa = a.faltan || []; return `<div style="padding:10px 0;border-top:1px solid #eef2ef">
+      <div class="top"><b>${esc(a.titulo)}${a.imagen ? ' 🖼' : ''}</b><span class="badge ${a.vigente ? 'ok' : ''}">${a.vigente ? 'Vigente' : 'Ya no se muestra (+30 días)'}</span></div>
+      <div class="muted" style="font-size:12px">${fechaCorta(String(a.fecha).slice(0, 10))} · ${a.empresa ? 'Solo ' + esc(a.empresa) : 'Todos los empleados'}</div>
+      ${a.texto ? `<div style="white-space:pre-wrap;margin:4px 0">${esc(a.texto)}</div>` : ''}
+      <div style="font-size:13px"><b>Leído por ${le.length} de ${le.length + fa.length}</b>${fa.length ? ' · Faltan: ' + esc(fa.join(', ')) : ''}</div>
+      <button class="link" data-avoc="${a.id}" style="color:var(--rojo)">Ocultar</button></div>`; }).join('') : '<p class="muted">Aún no has publicado avisos.</p>';
+  $('avLista').querySelectorAll('[data-avoc]').forEach(b => b.onclick = async () => { if (!confirm('¿Ocultar este aviso? Deja de mostrarse a los empleados.')) return; try { await rpc('aviso_admin_ocultar', { p_id: Number(b.dataset.avoc) }); cargarAvisosAdm(); } catch (e) { toast(e.message); } });
+}
+$('avNuevo').onclick = () => {
+  abrirModal(`<h2>Nuevo aviso</h2>
+    <label for="anT">Título</label><input id="anT" maxlength="100" placeholder="Ej.: Horario del 31 de diciembre">
+    <label for="anB">Mensaje (opcional si pones imagen)</label><textarea id="anB" rows="5" maxlength="2000" style="width:100%;font:inherit;padding:10px;border:1px solid var(--borde);border-radius:10px"></textarea>
+    <label for="anI">Imagen (opcional)</label><input type="file" id="anI" accept="image/*"><div id="anP" class="hidden" style="margin-top:6px"><img id="anPi" style="max-width:100%;max-height:220px;border-radius:10px"><br><button class="link" id="anPx">Quitar imagen</button></div>
+    <label for="anE">Para quién</label><select id="anE"><option value="">Todos los empleados</option>${E.empresas.map(e => `<option value="${e.id}">Solo ${esc(e.nombre)}</option>`).join('')}</select>
+    <p class="muted" style="font-size:13px">Le aparece como ventana emergente la próxima vez que entre al aplicativo.</p>
+    <p class="error" id="anErr"></p><div class="fila"><button class="btn sec" onclick="cerrarModal()">Cancelar</button><button class="btn" id="anOk">Publicar aviso</button></div>`, true);
+  let img = null;
+  $('anI').onchange = ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); let q = .8, u = c.toDataURL('image/jpeg', q); while (u.length > 450000 && q > .4) { q -= .1; u = c.toDataURL('image/jpeg', q); } img = u; $('anPi').src = u; $('anP').classList.remove('hidden'); }; im.src = r.result; }; r.readAsDataURL(f); };
+  $('anPx').onclick = () => { img = null; $('anI').value = ''; $('anP').classList.add('hidden'); };
+  $('anOk').onclick = async () => {
+    const t = $('anT').value.trim(), b = $('anB').value.trim();
+    if (!t) { $('anErr').textContent = 'Escribe el título.'; return; }
+    if (!b && !img) { $('anErr').textContent = 'Escribe un mensaje o agrega una imagen.'; return; }
+    $('anOk').disabled = true;
+    try { await rpc('aviso_admin_crear', { p_titulo: t, p_texto: b, p_imagen: img, p_empresa: $('anE').value || null }); cerrarModal(); toast('Aviso publicado'); cargarAvisosAdm(); }
+    catch (e) { $('anErr').textContent = e.message; $('anOk').disabled = false; }
+  };
+};
 // Pagos que los empleados reportan haber recibido de un directivo (adelantos o pagos de nómina)
 async function pintarIniPagRep() {
   let L = []; try { L = await rpc('nom_admin_pagos_rep'); } catch (e) { }

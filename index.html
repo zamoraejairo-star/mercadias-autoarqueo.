@@ -124,7 +124,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
   <section id="vInicio" class="hidden">
     <div class="top">
       <div><div class="muted">Hola,</div><h1 id="nombre"></h1></div>
-      <div style="display:flex;gap:14px;align-items:center"><button class="link" id="bTour" title="Ver el recorrido por la aplicación">🧭 Tour</button><button class="link" id="bSalir">Salir</button></div>
+      <div style="display:flex;gap:14px;align-items:center"><button class="link" id="bAvisos" title="Avisos del administrador" style="position:relative">🔔 Avisos<span id="avNum" class="hidden" style="position:absolute;top:-6px;right:-10px;background:#c0392b;color:#fff;border-radius:9px;font-size:11px;padding:0 5px;line-height:16px;font-weight:800"></span></button><button class="link" id="bTour" title="Ver el recorrido por la aplicación">🧭 Tour</button><button class="link" id="bSalir">Salir</button></div>
     </div>
     <div id="pMov">
     <div id="movDir" class="hidden"></div>
@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228225505';
+  var V = '20261228231216';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -386,7 +386,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const ERRORES = { FALTA_QUIEN: 'Escribe quién te lo entregó.', YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
+const ERRORES = { FALTA_MENSAJE: 'Escribe el mensaje.', FALTA_QUIEN: 'Escribe quién te lo entregó.', YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
   SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
   EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
@@ -476,6 +476,7 @@ $('fLogin').addEventListener('submit', async ev => {
 });
 
 function salir(expirada) {
+  if ($('fbBtn')) $('fbBtn').classList.add('hidden'); if (typeof AVISOS !== 'undefined') AVISOS = [];
   if (token && !expirada) sb.rpc('mov_logout', { p_token: token });
   token = null; store.del('mov_token');
   // No dejar a la vista datos de la persona que salió
@@ -500,7 +501,8 @@ async function iniciar() {
     try { const sp = localStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend();
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas(); if (panel === 'pDesp') cargarDesp();
-    try { if (!sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 900); } } catch (e) { }
+    (typeof mostrarAvisos === 'function' ? mostrarAvisos() : Promise.resolve()).then(() => { try { if (token && !sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 400); } } catch (e) { } });
+    if ($('fbBtn')) $('fbBtn').classList.remove('hidden');
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
 // Módulos habilitados por el administrador: 'editar' (registra), 'ver' (solo consulta) o 'no' (no lo ve)
@@ -1921,6 +1923,91 @@ function cerrarTour() {
 }
 $('bTour').onclick = () => iniciarTour(false);
 window.addEventListener('resize', () => { if (TOUR_I >= 0) pintarTour(); });
+</script>
+<!-- AVISOS: ventana emergente de los no leídos y lista de los últimos 30 días -->
+<div class="overlay hidden" id="ovAviso" style="align-items:center;z-index:60;backdrop-filter:blur(4px)"><div class="sheet" style="border-radius:22px;max-width:440px;margin:16px" id="avBox"></div></div>
+<!-- BOTÓN FLOTANTE: reportar una falla o sugerir una mejora (con captura de pantalla) -->
+<button id="fbBtn" class="hidden" type="button" title="¿Algo no funciona o tienes una idea? Cuéntanos" aria-label="Reportar o sugerir"
+  style="position:fixed;right:0;top:58%;z-index:9;width:34px;height:34px;border-radius:17px 0 0 17px;border:1px solid #0002;border-right:0;background:rgba(255,255,255,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 8px #0001;font-size:16px;line-height:32px;padding:0 0 0 4px;opacity:.6;cursor:pointer;touch-action:none">💬</button>
+<div class="overlay hidden" id="ovRep" style="z-index:61"><div class="sheet" id="repBox"></div></div>
+<script>
+// ---- Avisos ----
+let AVISOS = [];
+const avFecha = s => new Date(s).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
+const avImg = a => a.imagen && /^data:image\//.test(a.imagen) ? `<img src="${a.imagen}" alt="" style="width:100%;border-radius:12px;margin:8px 0;display:block">` : '';
+function pintarAvNum() { const n = AVISOS.filter(a => !a.leido).length; $('avNum').textContent = n; $('avNum').classList.toggle('hidden', !n); }
+async function mostrarAvisos() {
+  try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { return; }
+  pintarAvNum();
+  const q = AVISOS.filter(a => !a.leido).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  for (let i = 0; i < q.length; i++) {
+    const a = q[i];
+    await new Promise(res => {
+      $('avBox').innerHTML = `<div style="font-size:12px;font-weight:800;color:var(--verde,#1f6f43);letter-spacing:.4px;text-transform:uppercase">🔔 Aviso ${i + 1} de ${q.length} · ${esc(avFecha(a.fecha))}</div>
+        <h2 style="margin:6px 0 4px;font-size:21px">${esc(a.titulo)}</h2>${avImg(a)}${a.texto ? `<div style="white-space:pre-wrap;line-height:1.55;margin:10px 0 16px">${esc(a.texto)}</div>` : ''}
+        <button class="btn" id="avOk" style="width:100%">${i < q.length - 1 ? 'Siguiente ›' : 'Entendido'}</button>`;
+      $('ovAviso').classList.remove('hidden');
+      $('avOk').onclick = async () => { $('avOk').disabled = true; try { await rpc('aviso_leer', { p_token: token, p_ids: [a.id] }); } catch (e) { } a.leido = true; pintarAvNum(); res(); };
+    });
+  }
+  $('ovAviso').classList.add('hidden');
+}
+$('bAvisos').onclick = async () => {
+  try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { }
+  pintarAvNum();
+  $('avBox').innerHTML = `<div class="top"><h2 style="margin:0">🔔 Avisos</h2><button class="link" id="avCerrar">Cerrar</button></div><p class="muted" style="margin:4px 0 10px">Los avisos de los últimos 30 días.</p>
+    ${AVISOS.length ? AVISOS.map(a => `<div style="border-top:1px solid #eef2ef;padding:10px 0"><div class="muted" style="font-size:12px">${esc(avFecha(a.fecha))}${a.leido ? '' : ' · <b style="color:#c0392b">nuevo</b>'}</div><b style="font-size:17px">${esc(a.titulo)}</b>${avImg(a)}${a.texto ? `<div style="white-space:pre-wrap;margin-top:6px;line-height:1.5">${esc(a.texto)}</div>` : ''}</div>`).join('') : '<p class="muted">No tienes avisos de los últimos 30 días.</p>'}`;
+  $('ovAviso').classList.remove('hidden');
+  $('avCerrar').onclick = () => $('ovAviso').classList.add('hidden');
+  const nuevos = AVISOS.filter(a => !a.leido).map(a => a.id);
+  if (nuevos.length) { try { await rpc('aviso_leer', { p_token: token, p_ids: nuevos }); AVISOS.forEach(a => a.leido = true); pintarAvNum(); } catch (e) { } }
+};
+
+// ---- Botón flotante: reportar / sugerir con captura ----
+(() => {
+  const b = $('fbBtn'); let y0 = null, top0 = 0, moved = false;
+  try { const t = localStorage.getItem('fb_top'); if (t) b.style.top = t; } catch (e) { }
+  // Se puede arrastrar hacia arriba o abajo por el borde para que nunca tape nada
+  b.addEventListener('pointerdown', e => { y0 = e.clientY; top0 = b.getBoundingClientRect().top; moved = false; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointermove', e => { if (y0 == null) return; const dy = e.clientY - y0; if (Math.abs(dy) > 6) moved = true; if (moved) b.style.top = Math.max(60, Math.min(innerHeight - 110, top0 + dy)) + 'px'; });
+  b.addEventListener('pointerup', () => { y0 = null; if (moved) { try { localStorage.setItem('fb_top', b.style.top); } catch (e) { } } else abrirReporte(); });
+})();
+let html2canvasP = null;
+const cargarH2C = () => html2canvasP || (html2canvasP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'; s.onload = () => ok(window.html2canvas); s.onerror = no; document.head.appendChild(s); }));
+async function capturar() {
+  try {
+    const h2c = await cargarH2C();
+    const c = await h2c(document.body, { backgroundColor: '#ffffff', scale: Math.min(1, 900 / innerWidth), x: scrollX, y: scrollY, width: innerWidth, height: innerHeight, logging: false, ignoreElements: el => el.id === 'fbBtn' || el.id === 'ovRep' });
+    let q = .75, u = c.toDataURL('image/jpeg', q); while (u.length > 800000 && q > .35) { q -= .1; u = c.toDataURL('image/jpeg', q); }
+    return u;
+  } catch (e) { return null; }
+}
+async function abrirReporte() {
+  const b = $('fbBtn'); b.style.opacity = '.25';
+  const panelAct = typeof panel !== 'undefined' ? panel : '', nombres = { pMov: 'Movimientos', pAsis: 'Asistencia', pArq: 'Autoarqueo', pDesp: 'Nómina' };
+  const cap = await capturar(); b.style.opacity = '.6';
+  let tipo = 'falla', captura = cap, mis = [];
+  try { mis = await rpc('rep_mis', { p_token: token }); } catch (e) { }
+  const EST = { nuevo: 'Enviado', visto: 'Visto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
+  $('repBox').innerHTML = `<div class="top"><h2 style="margin:0">💬 Cuéntanos</h2><button class="link" id="repX">Cerrar</button></div>
+    <p class="muted" style="margin:4px 0 10px">¿Algo no funciona, tienes una idea o necesitas algo? Le llega al administrador.</p>
+    <div class="chips">${[['falla', '🐞 Algo no funciona'], ['mejora', '💡 Una idea'], ['solicitud', '🙋 Una solicitud'], ['otro', 'Otro']].map(([k, l]) => `<button type="button" class="chip ${k === tipo ? 'on' : ''}" data-rt="${k}">${l}</button>`).join('')}</div>
+    <label for="repMsg">Mensaje</label><textarea id="repMsg" rows="4" maxlength="2000" style="width:100%;font:inherit;padding:10px;border:1px solid #d7dfda;border-radius:12px" placeholder="Ej.: al guardar el arqueo se queda cargando…"></textarea>
+    <div id="repCap" style="margin-top:8px">${cap ? `<div class="muted" style="font-size:13px;margin-bottom:4px">📸 Se adjunta una captura de la pantalla donde estabas${panelAct ? ' (' + (nombres[panelAct] || '') + ')' : ''}:</div><img src="${cap}" style="width:100%;max-height:220px;object-fit:contain;border:1px solid #e3e8e5;border-radius:10px;background:#f6f8f7"><button class="link" id="repQuitar" style="margin-top:4px">Quitar la captura</button>` : '<p class="muted" style="font-size:13px">No se pudo tomar la captura; puedes enviar solo el mensaje.</p>'}</div>
+    <button class="btn" id="repOk" style="width:100%;margin-top:12px">Enviar</button>
+    ${mis.length ? `<h3 style="margin:16px 0 4px">Lo que has enviado</h3>${mis.slice(0, 8).map(r => `<div style="border-top:1px solid #eef2ef;padding:8px 0;font-size:14px"><div class="top"><span>${esc(r.mensaje.slice(0, 90))}${r.mensaje.length > 90 ? '…' : ''}</span><span class="badge ${r.estado === 'resuelto' ? 'ok' : 'pendiente'}">${EST[r.estado] || r.estado}</span></div>${r.respuesta ? `<div class="muted" style="font-size:13px;margin-top:2px">Respuesta: ${esc(r.respuesta)}</div>` : ''}</div>`).join('')}` : ''}`;
+  $('ovRep').classList.remove('hidden');
+  const cerrar = () => $('ovRep').classList.add('hidden');
+  $('repX').onclick = cerrar; $('ovRep').onclick = e => { if (e.target.id === 'ovRep') cerrar(); };
+  $('repBox').querySelectorAll('[data-rt]').forEach(x => x.onclick = () => { tipo = x.dataset.rt; $('repBox').querySelectorAll('[data-rt]').forEach(y => y.classList.toggle('on', y === x)); });
+  if ($('repQuitar')) $('repQuitar').onclick = () => { captura = null; $('repCap').innerHTML = '<p class="muted" style="font-size:13px">Sin captura.</p>'; };
+  $('repOk').onclick = async () => {
+    const msg = $('repMsg').value.trim(); if (!msg) { toast('Escribe el mensaje.'); $('repMsg').focus(); return; }
+    $('repOk').disabled = true;
+    try { await rpc('rep_enviar', { p_token: token, p_tipo: tipo, p_mensaje: msg, p_captura: captura, p_pantalla: nombres[panelAct] || panelAct }); cerrar(); toast('✓ Enviado. ¡Gracias por ayudarnos a mejorar!'); }
+    catch (e) { toast(msgError(e)); $('repOk').disabled = false; }
+  };
+}
 </script>
 </body>
 </html>
