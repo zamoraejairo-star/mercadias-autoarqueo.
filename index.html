@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229095631';
+  var V = '20261229113807';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1937,7 +1937,31 @@ let AVISOS = [];
 const avFecha = s => new Date(s).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
 const avImg = a => a.imagen && /^data:image\//.test(a.imagen) ? `<img src="${a.imagen}" alt="" style="width:100%;border-radius:12px;margin:8px 0;display:block">` : '';
 function pintarAvNum() { const n = AVISOS.filter(a => !a.leido).length; $('avNum').textContent = n; $('avNum').classList.toggle('hidden', !n); }
+// Resumen de descuadres del mes: ventana emergente al entrar, máximo una vez cada 3 horas; se puede omitir después de 5 segundos
+async function mostrarDescuadres() {
+  let r; try { r = await rpc('desc_resumen', { p_token: token }); } catch (e) { return; }
+  if (!r || !(+r.total > 0)) return;
+  const k = 'desc_visto_' + r.empleado_id;
+  try { const t = +localStorage.getItem(k) || 0; if (Date.now() - t < 3 * 3600e3) return; } catch (e) { }
+  try { localStorage.setItem(k, String(Date.now())); } catch (e) { }
+  const mes = mesTxt(r.mes).split(' de ')[0];
+  await new Promise(res => {
+    $('avBox').innerHTML = `<div style="font-size:12px;font-weight:800;color:#c0392b;letter-spacing:.4px;text-transform:uppercase">🧮 Tus descuadres de ${esc(mes)}</div>
+      <h2 style="margin:6px 0 2px;font-size:30px;color:#c0392b">${COP(r.total)}</h2><p class="muted" style="margin:0 0 10px">Se descuentan de tu nómina y de tu disponible para adelantos.</p>
+      <div class="linea"><span>🔻 Faltantes <span class="muted">(${r.n_faltantes} arqueo${+r.n_faltantes === 1 ? '' : 's'})</span></span><b>${COP(r.faltantes)}</b></div>
+      <div class="linea"><span>🔺 Sobrantes <span class="muted">(${r.n_sobrantes} arqueo${+r.n_sobrantes === 1 ? '' : 's'})</span></span><b>${COP(r.sobrantes)}</b></div>
+      ${+r.pendientes ? `<div class="linea"><span>⏳ Arqueos sin hacer o sin conteo <span class="muted">(${r.n_pendientes})</span></span><b>${COP(r.pendientes)}</b></div>` : ''}
+      <p style="font-size:14px;line-height:1.5;margin:12px 0">Para bajarlos: haz tus arqueos pendientes, reporta todos tus movimientos y reclama los "Movimientos sin reportante" que sean tuyos.</p>
+      <button class="btn" id="descOk" style="width:100%" disabled>Omitir (5)</button>`;
+    $('ovAviso').classList.remove('hidden');
+    let n = 5; const b = $('descOk');
+    const t = setInterval(() => { n--; if (n > 0) b.textContent = `Omitir (${n})`; else { clearInterval(t); b.disabled = false; b.textContent = 'Entendido'; } }, 1000);
+    b.onclick = () => { clearInterval(t); res(); };
+  });
+  $('ovAviso').classList.add('hidden');
+}
 async function mostrarAvisos() {
+  await mostrarDescuadres();
   try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { return; }
   pintarAvNum();
   const q = AVISOS.filter(a => !a.leido).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
@@ -1953,6 +1977,8 @@ async function mostrarAvisos() {
   }
   $('ovAviso').classList.add('hidden');
 }
+// Si la app queda abierta, vuelve a mostrar el resumen de descuadres cuando pasen 3 horas
+setInterval(() => { if (token && $('ovAviso').classList.contains('hidden') && $('ovRep').classList.contains('hidden')) mostrarDescuadres(); }, 10 * 60e3);
 $('bAvisos').onclick = async () => {
   try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { }
   pintarAvNum();
