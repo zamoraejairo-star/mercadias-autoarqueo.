@@ -168,6 +168,7 @@ body.enPanel #side{display:flex}
     <div class="card hidden" id="iniKanti" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
+    <div class="card hidden" id="iniPagRep" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniVentas"></div>
     <div class="card hidden" id="iniBases"></div>
     <div class="card hidden" id="iniMovs"></div>
@@ -325,7 +326,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228190817';
+  var V = '20261228192102';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -355,7 +356,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228190817"></script>
+<script src="recargos.js?v=20261228192102"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -583,7 +584,7 @@ function pintarKanti() {
 }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniPagRep(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
 }
 
 // Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
@@ -666,6 +667,20 @@ async function pintarIniAdel() {
   box.querySelectorAll('[data-adno]').forEach(b => b.onclick = () => { const r = prompt('Motivo del rechazo (lo verá el empleado; opcional):', ''); if (r === null) return; ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adno), p_autorizar: false, p_respuesta: r }, 'Solicitud rechazada'); });
   box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? Queda como adelanto de salario de este mes en la nómina.`)) return;
     ir('nom_admin_entregar_adelanto', { p_id: x.id, p_medio: box.querySelector(`[data-admed="${x.id}"]`).value }, 'Entrega registrada'); });
+}
+// Pagos que los empleados reportan haber recibido de un directivo (adelantos o pagos de nómina)
+async function pintarIniPagRep() {
+  let L = []; try { L = await rpc('nom_admin_pagos_rep'); } catch (e) { }
+  const box = $('iniPagRep'); box.classList.toggle('hidden', !L.length); if (!L.length) return;
+  box.innerHTML = `<h2>💵 Pagos reportados por empleados <span class="muted">${L.length}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">El empleado dice que un directivo le entregó este dinero. Si lo confirmas, queda registrado en la nómina del mes de esa fecha.</p>
+    ${L.map(x => `<div style="padding:8px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <span style="flex:1;min-width:220px"><b>${esc(x.empleado)}</b> · ${x.tipo === 'nomina' ? 'Pago de nómina' : 'Adelanto de salario'} · <b>${COP(x.valor)}</b>
+        <br><span class="muted" style="font-size:12px">Recibido el ${fechaCorta(x.fecha)} · lo entregó <b>${esc(x.quien || '—')}</b> · ${esc(x.medio || '')}${x.nota ? ' · ' + esc(x.nota) : ''}</span></span>
+      <button class="btn peq" data-prok="${x.id}">Confirmar</button> <button class="btn peq rojo" data-prno="${x.id}">No es correcto</button></div>`).join('')}`;
+  const ir = async (id, ok, resp) => { try { await rpc('nom_admin_resolver_pago_rep', { p_id: id, p_ok: ok, p_respuesta: resp }); toast(ok ? 'Pago registrado en la nómina' : 'Reporte rechazado'); pintarIniPagRep(); } catch (e) { toast(e.message); } };
+  box.querySelectorAll('[data-prok]').forEach(b => b.onclick = () => { const x = L.find(y => y.id === Number(b.dataset.prok)); if (confirm(`¿Confirmas que ${x.empleado} recibió ${COP(x.valor)} el ${fechaCorta(x.fecha)}? Queda como ${x.tipo === 'nomina' ? 'pago de nómina' : 'adelanto de salario'} de ese mes.`)) ir(x.id, true, null); });
+  box.querySelectorAll('[data-prno]').forEach(b => b.onclick = () => { const r = prompt('Motivo (lo verá el empleado; opcional):', ''); if (r === null) return; ir(Number(b.dataset.prno), false, r); });
 }
 // Bases iniciales en $0 (excepto días sin venta). La base sale de lo que quedó en caja en el arqueo anterior.
 async function pintarIniBases() {

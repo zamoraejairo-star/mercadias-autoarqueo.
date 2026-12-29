@@ -223,6 +223,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     <div id="pDesp" class="hidden">
       <div id="despDir" class="hidden"></div>
       <div class="card" id="despAdel"></div>
+      <div class="card hidden" id="despPagRep"></div>
       <div class="card"><h2>Mis desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
       <div class="card hidden" id="despVer"></div>
     </div>
@@ -341,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228190817';
+  var V = '20261228192102';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -385,7 +386,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const ERRORES = { YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
+const ERRORES = { FALTA_QUIEN: 'Escribe quién te lo entregó.', YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
   SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
   EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
   TIPO_INVALIDO: 'Ese tipo de movimiento ya no está disponible.',
@@ -1126,7 +1127,44 @@ async function cargarDesp() {
       : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
-  if (esEmp()) cargarAdel();
+  if (esEmp()) { cargarAdel(); cargarPagRep(); } else $('despPagRep').classList.add('hidden');
+}
+// ---- Reportar un pago recibido (adelanto o pago de nómina que me entregó un directivo) ----
+async function cargarPagRep() {
+  const box = $('despPagRep'); let L = [];
+  try { L = await rpc('desp_mis_pagos_rep', { p_token: token }); } catch (e) { box.classList.add('hidden'); return; }
+  const hoyB = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10), EST = { pendiente: ['pendiente', 'Por confirmar'], aprobado: ['ok', 'Confirmado'], rechazado: ['rechazada', 'No confirmado'], cancelado: ['', 'Cancelado'] };
+  box.classList.remove('hidden');
+  box.innerHTML = `<h2>💵 Reportar un pago recibido</h2>
+    <p class="muted" style="margin:4px 0 8px">Si un directivo te dio un adelanto o un pago de nómina y no aparece aquí arriba, repórtalo. El administrador lo confirma y queda en tus cuentas.</p>
+    <button class="btn sec" id="prAbrir">＋ Reportar pago recibido</button>
+    <div id="prForm" class="hidden">
+      <label>¿Qué recibiste?</label><div class="chips"><button type="button" class="chip on" data-prt="adelanto">Adelanto</button><button type="button" class="chip" data-prt="nomina">Pago de nómina</button></div>
+      <label for="prVal">Valor</label><input id="prVal" inputmode="numeric" placeholder="$ 0">
+      <label for="prFecha">Fecha en que lo recibiste</label><input id="prFecha" type="date" max="${hoyB}" value="${hoyB}">
+      <label for="prQuien">¿Quién te lo entregó?</label><input id="prQuien" maxlength="80" placeholder="Ej.: Yuneisy">
+      <label>¿Cómo?</label><div class="chips">${['Efectivo', 'Nequi', 'Bancolombia', 'Daviplata', 'Otro'].map((m, i) => `<button type="button" class="chip ${i ? '' : 'on'}" data-prm="${m}">${m}</button>`).join('')}</div>
+      <label for="prNota">Nota (opcional)</label><input id="prNota" maxlength="300" placeholder="Ej.: me lo dio en la tienda">
+      <div class="fila" style="margin-top:10px"><button class="btn sec" style="flex:1" id="prX">Cancelar</button><button class="btn" style="flex:1" id="prOk">Enviar reporte</button></div>
+    </div>
+    ${L.length ? `<div style="margin-top:10px">${L.map(p => `<div class="item"><div><b>${p.tipo === 'nomina' ? 'Pago de nómina' : 'Adelanto'} · ${COP(p.valor)}</b><span class="muted">${fechaCortaE(p.fecha)} · ${esc(p.quien || '')} · ${esc(p.medio || '')}${p.respuesta ? ' · ' + esc(p.respuesta) : ''}</span></div>
+      <div style="text-align:right"><span class="badge ${EST[p.estado][0]}">${EST[p.estado][1]}</span>${p.estado === 'pendiente' ? `<br><button class="link" data-prcan="${p.id}">Cancelar</button>` : ''}</div></div>`).join('')}</div>` : ''}`;
+  let tipo = 'adelanto', medio = 'Efectivo';
+  $('prAbrir').onclick = () => { $('prForm').classList.remove('hidden'); $('prAbrir').classList.add('hidden'); };
+  $('prX').onclick = () => cargarPagRep();
+  box.querySelectorAll('[data-prt]').forEach(b => b.onclick = () => { tipo = b.dataset.prt; box.querySelectorAll('[data-prt]').forEach(x => x.classList.toggle('on', x === b)); });
+  box.querySelectorAll('[data-prm]').forEach(b => b.onclick = () => { medio = b.dataset.prm; box.querySelectorAll('[data-prm]').forEach(x => x.classList.toggle('on', x === b)); });
+  $('prVal').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 10); e.target.value = v ? COP(v) : ''; };
+  $('prOk').onclick = async () => {
+    const v = Number($('prVal').value.replace(/\D/g, ''));
+    if (!(v >= 1000)) { toast('Escribe el valor (mínimo $1.000).'); return; }
+    if (!$('prQuien').value.trim()) { toast('Escribe quién te lo entregó.'); return; }
+    $('prOk').disabled = true;
+    try { await rpc('desp_reportar_pago', { p_token: token, p_valor: v, p_fecha: $('prFecha').value, p_tipo: tipo, p_quien: $('prQuien').value, p_medio: medio, p_nota: $('prNota').value });
+      toast('✓ Reporte enviado: el administrador lo confirmará'); cargarPagRep(); }
+    catch (e) { if (token) toast(msgError(e)); $('prOk').disabled = false; }
+  };
+  box.querySelectorAll('[data-prcan]').forEach(b => b.onclick = async () => { if (!confirm('¿Cancelar este reporte?')) return; try { await rpc('desp_cancelar_pago_rep', { p_token: token, p_id: Number(b.dataset.prcan) }); cargarPagRep(); } catch (e) { toast(msgError(e)); } });
 }
 function cuentasHTML(c, titulo) {
   if (!c) return '';
