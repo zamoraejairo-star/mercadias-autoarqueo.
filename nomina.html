@@ -409,7 +409,9 @@ body.desk .msel select{min-width:190px}
 .cell small{font-size:10.5px}
 .cell.pend{background:var(--warn-soft);border:2px dashed var(--warn)}.cell.pend small{color:var(--warn);font-weight:800}
 .cell.reg.k-work:not(.off){background:var(--ok-soft);border-color:var(--ok)}.cell.reg.k-work:not(.off) small{color:var(--ok);font-weight:800}
-.cell.reg.k-rest{background:var(--surface2);border:1px solid var(--muted)}.cell.reg.k-rest small{color:var(--ink)}
+.cell.reg.k-rest{background:var(--bad-soft);border:1px solid var(--bad)}.cell.reg.k-rest small{color:var(--bad);font-weight:800}
+.cell.reg.k-work{background:var(--ok-soft);border-color:var(--ok)}.cell.reg.k-work small{color:var(--ok);font-weight:800}
+.cell:not(.reg):not(.pend){background:var(--surface)}
 .cell.fut{opacity:.55}
 .cell.off:not(.reg) small{color:var(--muted)}
 .calst{font-size:13px;font-weight:700;padding:8px 12px;border-radius:10px;margin:8px 0}
@@ -550,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228193448"></script>
-<script src="nomina-web.js?v=20261228193448"></script>
+<script src="recargos.js?v=20261228194022"></script>
+<script src="nomina-web.js?v=20261228194022"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2028,7 +2030,7 @@ function guardarDiasMasivo(e, dates, modo, horas) {
       } else { o.hed = h; o.hen = 0; o.rn = 0; o.hneg = 0; if (ctx.off) o.hd = 7 + h; }
     }
     const plain = !tm && o.kind === defKind(e, date) && !(o.hed || o.hen || o.rn || o.hneg) && !o.note && !(o.kind === "work" && ctx.off);
-    if (plain && !(ctl && date >= ctl)) remove("days", id, true); else persist("days", { ...o, confirmed: true, masivo: true }, true);
+    persist("days", { ...o, confirmed: true, masivo: true }, true);
     if (tm) refreshWeek(e, date);
     n++;
   });
@@ -2173,7 +2175,7 @@ function sheetDayEdit(id, date, ret) {
       }
       const plain = !tm && kind === defKind(e, date) && !(o.hed || o.hen || o.rn || o.hneg) && !o.note && !(work && ctx.off);
       const ctl = cfg().ctrlFrom;
-      if (plain && !(ctl && date >= ctl)) remove("days", o.id, true); else persist("days", { ...o, confirmed: true }, true);
+      persist("days", { ...o, confirmed: true }, true);
       if (tm) refreshWeek(e, date);
       render(); toast("Día guardado");
       if (msg) { if (cuLine) cuLine = cuTxt(e, ym0, cuLast[id]); offerWA(id, MSG.day(e, date, o, cuLine), "Registro de tu jornada"); } else ret();
