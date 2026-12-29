@@ -606,7 +606,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229174926';
+  var V = '20261229181240';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -666,6 +666,9 @@ const ERRORES = { MODO_VISTA: 'Estás en "Ver como": es solo para mirar. No se g
   NO_A_SI_MISMO: 'No puedes registrarte pagos a ti mismo: tus pagos los registra el administrador.',
   EMPLEADO_DE_OTRA_EMPRESA: 'Ese empleado no pertenece a tu empresa.',
   SUPERA_DISPONIBLE: 'El valor supera lo que tienes disponible por cobrar este mes.',
+  FECHA_PROGRAMADA: 'Estás fuera de tu jornada: elige el día en que necesitas el adelanto (desde mañana).',
+  FECHA_FUERA_DE_MES: 'Ese día está fuera del plazo: el adelanto de salario debe ser dentro de este mes, y el de liquidación dentro de los próximos 31 días.',
+  SIN_LIQUIDACION: 'Este mes no tienes liquidación de prestaciones para pedir adelanto.',
   MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
   NIVEL_ADELANTO: 'Para pedir adelantos necesitas 3 estrellas.',
   YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
@@ -1671,28 +1674,55 @@ async function cargarAdel() {
   let r; try { r = await rpc('desp_disponible', { p_token: token }); } catch (e) { box.innerHTML = ''; box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   const EST = { pendiente: ['Por autorizar', 'pendiente'], autorizada: ['Autorizado · por entregar', 'ok'], entregada: ['Entregado', 'ok'], aprobada: ['Entregado', 'ok'], rechazada: ['Rechazado', 'rechazado'], cancelada: ['Cancelado', ''] };
-  const dt = r.detalle, ln = (k, v, neg, b) => `<div class="linea"${b ? ' style="font-weight:700"' : ''}><span>${k}</span><span>${neg && v ? '−' : ''}${COP(v)}</span></div>`;
-  box.innerHTML = `<h2>💰 Adelanto de ${esc(mesTxt(r.mes).split(' de ')[0])}</h2>
-    <div class="linea" style="font-size:18px;margin-top:6px"><span>Puedes pedir hasta</span><b>${COP(r.disponible)}</b></div>
-    ${dt ? `<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:14px">Ver cómo se calcula</summary>
+  const dt = r.detalle, lq = r.liquidacion, ln = (k, v, neg, b) => `<div class="linea"${b ? ' style="font-weight:700"' : ''}><span>${k}</span><span>${neg && v ? '−' : ''}${COP(v)}</span></div>`;
+  const mes = esc(mesTxt(r.mes).split(' de ')[0]);
+  // Dos clases de adelanto: de salario (siempre) y de la liquidación de prestaciones (solo el mes en que se liquida)
+  const opc = [{ k: 'salario', t: 'Adelanto de salario', d: r.disponible }].concat(lq ? [{ k: 'liquidacion', t: 'Adelanto de liquidación', d: lq.disponible }] : []);
+  let tipo = cargarAdel.tipo && opc.some(o => o.k === cargarAdel.tipo) ? cargarAdel.tipo : 'salario';
+  const maxF = t => t === 'salario' ? r.fin_mes : sumarDias(r.hoy, 31);
+  box.innerHTML = `<h2>💰 Adelantos</h2>
+    <div class="kpis" style="margin-top:8px"><div class="kpi mio"><small>Salario de ${mes}</small><b>${COP(r.disponible)}</b><span>Disponible para pedir</span></div>
+      ${lq ? `<div class="kpi azu"><small>${esc(lq.titulo)}</small><b>${COP(lq.disponible)}</b><span>Disponible de ${COP(lq.neto)}${lq.borrador ? ' (causado a hoy)' : ''}</span></div>` : ''}</div>
+    ${dt ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:14px">Ver cómo se calcula el de salario</summary>
       ${ln('Ganado en el mes', dt.devengado)}${ln('Descuentos de ley y otros', dt.descuentos, 1)}${ln('Adelantos ya recibidos', dt.adelantos, 1)}${ln('Descuadres de caja', dt.descuadres, 1)}${ln('Pagos de nómina ya recibidos', dt.pagos, 1)}${r.pendiente ? ln('Solicitudes sin entregar', r.pendiente, 1) : ''}${ln('Disponible', r.disponible, 0, 1)}
       <p class="muted" style="font-size:12px;margin:4px 0 0">El detalle de cada adelanto y pago está en tu desprendible del mes.</p></details>` : ''}
-    ${r.puede_pedir === false ? `<p class="muted">🔒 Para pedir adelantos necesitas <b>3 estrellas</b>. Tienes ${r.estrellas}.</p>` : r.disponible >= 1000 ? `<button class="btn" id="adAbrir" style="margin-top:10px">Solicitar adelanto</button>
-      <div id="adForm" class="hidden"><label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
-      <label for="adNota">Motivo (opcional)</label><input id="adNota" maxlength="300">
-      <p class="error" id="adErr"></p><button class="btn" id="adPedir">Enviar solicitud</button></div>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
-    ${r.solicitudes.length ? `<h3 style="margin:14px 0 4px">Mis solicitudes</h3>${r.solicitudes.map(s => `<div class="linea"><span>${fechaCortaE(String(s.creado).slice(0, 10))} · ${COP(s.valor)}${s.nota ? `<br><span class="muted" style="font-size:12px">${esc(s.nota)}</span>` : ''}${s.respuesta ? `<br><span class="muted" style="font-size:12px">Respuesta: ${esc(s.respuesta)}</span>` : ''}</span>
+    ${lq ? `<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:14px">Ver cómo se calcula el de liquidación</summary>
+      ${ln('Neto de la liquidación' + (lq.borrador ? ' (causado a hoy)' : ''), lq.neto)}${+lq.pagado ? ln('Ya pagado', lq.pagado, 1) : ''}${+lq.pendiente ? ln('Solicitudes sin entregar', lq.pendiente, 1) : ''}${ln('Disponible', lq.disponible, 0, 1)}
+      <p class="muted" style="font-size:12px;margin:4px 0 0">Puedes pedir todo o una parte. Lo que te entreguen se descuenta de tu liquidación.</p></details>` : ''}
+    ${r.puede_pedir === false ? `<p class="muted">🔒 Para pedir adelantos necesitas <b>3 estrellas</b>. Tienes ${r.estrellas}.</p>` : opc.some(o => o.d >= 1000) ? `<button class="btn" id="adAbrir" style="margin-top:12px">Solicitar adelanto</button>
+      <div id="adForm" class="hidden">
+        ${opc.length > 1 ? `<label>¿Qué adelanto necesitas?</label><div class="chips" id="adTipo">${opc.map(o => `<button type="button" class="chip ${o.k === tipo ? 'on' : ''}" data-adt="${o.k}" ${o.d < 1000 ? 'disabled style="opacity:.5"' : ''}>${o.t} · ${COP(o.d)}</button>`).join('')}</div>` : ''}
+        <label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
+        <div class="chips" style="margin-top:6px"><button type="button" class="chip" id="adTodo">Todo lo disponible</button></div>
+        <label>¿Para cuándo?</label>
+        <div id="adCuando"></div>
+        <label for="adNota">Motivo (opcional)</label><input id="adNota" maxlength="300">
+        <p class="error" id="adErr"></p><button class="btn" id="adPedir">Enviar solicitud</button></div>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
+    ${r.solicitudes.length ? `<h3 style="margin:14px 0 4px">Mis solicitudes</h3>${r.solicitudes.map(s => `<div class="linea"><span>${s.tipo === 'liquidacion' ? '<b>Liquidación</b> · ' : ''}${COP(s.valor)} · pedido el ${fechaCortaE(String(s.creado).slice(0, 10))}${s.para_fecha ? `<br><span class="muted" style="font-size:12px">${s.para_fecha === r.hoy ? 'Para hoy' : 'Para el ' + fechaCortaE(s.para_fecha)}</span>` : ''}${s.nota ? `<br><span class="muted" style="font-size:12px">${esc(s.nota)}</span>` : ''}${s.respuesta ? `<br><span class="muted" style="font-size:12px">Respuesta: ${esc(s.respuesta)}</span>` : ''}</span>
       <span><span class="badge ${(EST[s.estado] || [])[1] || ''}">${(EST[s.estado] || [s.estado])[0]}</span>${s.estado === 'pendiente' ? ` <button class="link" data-adcan="${s.id}">Cancelar</button>` : ''}</span></div>`).join('')}` : ''}`;
-  if ($('adAbrir')) $('adAbrir').onclick = () => { $('adForm').classList.remove('hidden'); $('adAbrir').classList.add('hidden'); $('adValor').focus(); };
+  const disp = () => (opc.find(o => o.k === tipo) || {}).d || 0;
+  // Para hoy: dentro de la jornada o hasta 1 hora después de la salida. Si no, se programa un día.
+  const pintarCuando = () => {
+    const c = $('adCuando'); if (!c) return;
+    c.innerHTML = r.para_hoy
+      ? `<div class="chips"><button type="button" class="chip on" data-adc="hoy">Hoy</button><button type="button" class="chip" data-adc="otro">Otro día</button></div><input id="adFecha" type="date" class="hidden" min="${sumarDias(r.hoy, 1)}" max="${maxF(tipo)}" style="margin-top:8px">`
+      : `<div class="aviso" style="margin:0 0 8px">Estás fuera de tu jornada: elige el día en que lo necesitas.</div><input id="adFecha" type="date" min="${sumarDias(r.hoy, 1)}" max="${maxF(tipo)}">`;
+    c.querySelectorAll('[data-adc]').forEach(b => b.onclick = () => { c.querySelectorAll('[data-adc]').forEach(x => x.classList.toggle('on', x === b)); $('adFecha').classList.toggle('hidden', b.dataset.adc === 'hoy'); });
+  };
+  if ($('adAbrir')) $('adAbrir').onclick = () => { $('adForm').classList.remove('hidden'); $('adAbrir').classList.add('hidden'); pintarCuando(); $('adValor').focus(); };
+  if ($('adTipo')) $('adTipo').querySelectorAll('[data-adt]').forEach(b => b.onclick = () => { tipo = cargarAdel.tipo = b.dataset.adt; $('adTipo').querySelectorAll('[data-adt]').forEach(x => x.classList.toggle('on', x === b)); $('adValor').value = ''; pintarCuando(); });
   if ($('adValor')) {
     $('adValor').oninput = () => { const v = $('adValor').value.replace(/\D/g, '').slice(0, 10); $('adValor').value = v ? COP(v) : ''; };
+    $('adTodo').onclick = () => { $('adValor').value = COP(disp()); };
     $('adPedir').onclick = async () => {
-      const v = Number($('adValor').value.replace(/\D/g, ''));
+      const v = Number($('adValor').value.replace(/\D/g, '')), otro = !r.para_hoy || ($('adCuando').querySelector('[data-adc="otro"]') || {}).classList?.contains('on'), f = otro ? $('adFecha').value : null;
       if (!v) { $('adErr').textContent = 'Escribe el valor.'; return; }
-      if (v > r.disponible) { $('adErr').textContent = 'No puede superar lo disponible (' + COP(r.disponible) + ').'; return; }
-      if (!confirm(`¿Solicitar un adelanto de ${COP(v)}?`)) return;
+      if (v > disp()) { $('adErr').textContent = 'No puede superar lo disponible (' + COP(disp()) + ').'; return; }
+      if (otro && !f) { $('adErr').textContent = 'Elige el día en que lo necesitas.'; return; }
+      const tTxt = tipo === 'liquidacion' ? 'de tu liquidación' : 'de salario';
+      if (!confirm(`¿Solicitar un adelanto ${tTxt} de ${COP(v)} ${f ? 'para el ' + fechaCortaE(f) : 'para hoy'}?`)) return;
       $('adPedir').disabled = true;
-      try { await rpc('desp_solicitar_adelanto', { p_token: token, p_valor: v, p_nota: $('adNota').value }); toast('Solicitud enviada al administrador'); cargarAdel(); }
+      try { await rpc('desp_solicitar_adelanto', { p_token: token, p_valor: v, p_nota: $('adNota').value, p_tipo: tipo, p_fecha: f }); toast('Solicitud enviada al administrador'); cargarAdel(); }
       catch (e) { $('adErr').textContent = msgError(e); $('adPedir').disabled = false; }
     };
   }
@@ -2604,6 +2634,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229174926"></script>
+<script src="portal.js?v=20261229181240"></script>
 </body>
 </html>

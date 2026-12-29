@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229174926';
+  var V = '20261229181240';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229174926"></script>
-<script defer src="ventas.js?v=20261229174926"></script>
+<script src="recargos.js?v=20261229181240"></script>
+<script defer src="ventas.js?v=20261229181240"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -708,18 +708,18 @@ async function pintarIniAdel() {
   box.classList.toggle('hidden', !sol.length);
   if (!sol.length) return;
   const MED = ['Efectivo', 'Nequi', 'Daviplata', 'Transferencia'];
-  sol.sort((a, b) => (b.estrellas >= 4) - (a.estrellas >= 4) || String(a.creado).localeCompare(String(b.creado)));
+  sol.sort((a, b) => String(a.para_fecha || '').localeCompare(String(b.para_fecha || '')) || (b.estrellas >= 4) - (a.estrellas >= 4) || String(a.creado).localeCompare(String(b.creado)));
   box.innerHTML = `<h2>Solicitudes de adelanto <span class="muted">${sol.length}</span></h2>
-    <p class="muted" style="margin:4px 0 8px">Solo del mes en curso. Primero autoriza; cuando entregues el dinero, marca "Entregado" y queda registrado en la nómina como adelanto de salario.</p>
+    <p class="muted" style="margin:4px 0 8px">Las de salario son del mes en curso; las de liquidación, de la liquidación de prestaciones del mes. Cada una indica si es para hoy o para un día programado. Primero autoriza; cuando entregues el dinero, marca "Entregado" y queda registrado en la nómina como adelanto de salario.</p>
     ${sol.map(x => `<div style="padding:8px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b>${x.estrellas ? ` <span style="color:#e0a100">${'★'.repeat(x.estrellas)}</span>` : ''}${x.estrellas >= 4 ? ' <span class="badge ok">Prioridad</span>' : ''} · <b>${COP(x.valor)}</b> <span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
+      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b>${x.estrellas ? ` <span style="color:#e0a100">${'★'.repeat(x.estrellas)}</span>` : ''}${x.estrellas >= 4 ? ' <span class="badge ok">Prioridad</span>' : ''} · <b>${COP(x.valor)}</b>${x.tipo === 'liquidacion' ? ' <span class="badge" style="background:#eaf1fe;color:#2563eb">De liquidación</span>' : ''} ${x.para_fecha ? `<span class="badge ${x.para_fecha <= x.hoy ? 'pendiente' : ''}">${x.para_fecha === x.hoy ? 'Para hoy' : x.para_fecha < x.hoy ? 'Era para el ' + fechaCorta(x.para_fecha) : 'Para el ' + fechaCorta(x.para_fecha)}</span> ` : ''}<span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
         <br><span class="muted" style="font-size:12px">${fechaCorta(String(x.creado).slice(0, 10))} ${hora(x.creado)}${x.nota ? ' · ' + esc(x.nota) : ''}${x.disponible != null ? ' · disponible ' + COP(x.disponible) : ''}${x.otro_mes ? ' · <span style="color:var(--rojo)">de un mes anterior: solo se puede rechazar</span>' : ''}</span></span>
       ${x.estado === 'pendiente' ? `${x.otro_mes ? '' : `<button class="btn peq" data-adok="${x.id}">Autorizar</button>`} <button class="btn peq rojo" data-adno="${x.id}">Rechazar</button>`
         : `<select data-admed="${x.id}" style="padding:6px 8px">${MED.map(m => `<option>${m}</option>`).join('')}</select> <button class="btn peq" data-adent="${x.id}">Entregado</button> <button class="btn peq sec" data-adno="${x.id}">Rechazar</button>`}</div>`).join('')}`;
   const ir = async (fn, args, msg) => { try { await rpc(fn, args); toast(msg); pintarIniAdel(); } catch (e) { toast(e.message); } };
   box.querySelectorAll('[data-adok]').forEach(b => b.onclick = () => ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adok), p_autorizar: true, p_respuesta: null }, 'Adelanto autorizado'));
   box.querySelectorAll('[data-adno]').forEach(b => b.onclick = () => { const r = prompt('Motivo del rechazo (lo verá el empleado; opcional):', ''); if (r === null) return; ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adno), p_autorizar: false, p_respuesta: r }, 'Solicitud rechazada'); });
-  box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? Queda como adelanto de salario de este mes en la nómina.`)) return;
+  box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? ${x.tipo === 'liquidacion' ? 'Queda en la nómina como adelanto de su liquidación de prestaciones.' : 'Queda como adelanto de salario de este mes en la nómina.'}`)) return;
     ir('nom_admin_entregar_adelanto', { p_id: x.id, p_medio: box.querySelector(`[data-admed="${x.id}"]`).value }, 'Entrega registrada'); });
 }
 // Comentarios que cada empleado escribe sobre su mayor descuadre antes de marcar entrada

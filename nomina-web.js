@@ -140,10 +140,10 @@ function despLiquidacion(e, ym, finLiq, hoyS) {
   const mk = (title, info, lines, neto, borrador, extra) => ({ title, company: e.company, info: [["Empleado", S2.name], ["Cédula", S2.doc || "—"], ["Cargo", S2.cargo || "—"], ...info],
     blocks: [{ name: "", groups: [{ name: "Devengados", neg: false, items: lines.filter(l => l.g === "dev").map(item) }, { name: "Deducciones y adelantos", neg: true, items: lines.filter(l => l.g === "ded").map(item) }] }],
     neto: Math.round(+neto || 0), borrador, causadoA: borrador ? hoyS : null, liquidacion: true, ...(extra || {}) });
-  if (finLiq) return mk("Liquidación de contrato", [["Ingreso", fmtD(finLiq.hire || S2.hire)], ["Terminación", fmtD(finLiq.endDate)], ["Motivo", finLiq.motivo || "—"]], finLiq.lines, finLiq.neto, false, { pagado: Math.round(liqPaid(finLiq)) });
+  if (finLiq) return mk("Liquidación de contrato", [["Ingreso", fmtD(finLiq.hire || S2.hire)], ["Terminación", fmtD(finLiq.endDate)], ["Motivo", finLiq.motivo || "—"]], finLiq.lines, finLiq.neto, false, { pagado: Math.round(liqPaid(finLiq)), liqId: finLiq.id, liqPeriod: finLiq.period });
   const p = (typeof liqPeriods === "function" ? liqPeriods(e) : []).find(q => q.end.slice(0, 7) === ym && q.start <= hoyS);
   if (!p) return null;
-  if (p.liq) return mk("Liquidación de prestaciones", [["Periodo liquidado", fmtD(p.start) + " → " + fmtD(p.end)], ["Motivo", p.rule || "Liquidación del periodo"]], p.liq.lines, p.liq.neto, false, { pagado: Math.round(liqPaid(p.liq)) });
+  if (p.liq) return mk("Liquidación de prestaciones", [["Periodo liquidado", fmtD(p.start) + " → " + fmtD(p.end)], ["Motivo", p.rule || "Liquidación del periodo"]], p.liq.lines, p.liq.neto, false, { pagado: Math.round(liqPaid(p.liq)), liqId: p.liq.id, liqPeriod: p.liq.period });
   const r = liqPCalc(e, p.start, p.end);
   return mk("Liquidación de prestaciones", [["Periodo liquidado", fmtD(p.start) + " → " + fmtD(p.end)], ["Días", String(r.dT)], ["Motivo", p.rule || "Liquidación del periodo"]], r.lines, r.neto, true);
 }

@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229174926"></script>
-<script src="nomina-web.js?v=20261229174926"></script>
+<script src="recargos.js?v=20261229181240"></script>
+<script src="nomina-web.js?v=20261229181240"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -966,7 +966,7 @@ function finalCalc(e, end, o = {}) {
   if (o.indem > 0) lines.push({ g: "dev", label: "Indemnización", detail: "Valor ingresado", amt: o.indem });
   if (o.otrosDev > 0) lines.push({ g: "dev", label: o.otrosNote || "Otros devengados", detail: "", amt: o.otrosDev });
   ["prima", "cesantias", "intereses", "vacaciones", "otro"].forEach(k => {
-    openAdvs(e, k, end).forEach(p => lines.push({ g: "ded", label: "Adelanto de " + conceptName(k).toLowerCase(), detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id }));
+    openAdvs(e, k, end).forEach(p => lines.push({ g: "ded", label: "Adelanto de " + (k === "otro" ? "liquidación" : conceptName(k).toLowerCase()), detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id }));
   });
   const pe = primaExc(e, end); if (pe > 0) lines.push({ g: "ded", label: "Exceso de prima pagada en el 1.er semestre", detail: "Pagado de más frente a lo proporcional", amt: pe });
   if (o.otrosDed > 0) lines.push({ g: "ded", label: o.otrosNote || "Otros descuentos", detail: "", amt: o.otrosDed });
@@ -1041,7 +1041,7 @@ function liqPCalc(e, start, end, o = {}) {
   lines.push({ g: "dev", label: "Vacaciones", detail: vacDays.toFixed(2) + " días pendientes × " + money(sal / 30) + ((+o.vacTaken) ? " (ya disfrutados/pagados: " + o.vacTaken + " d.)" : ""), amt: vac });
   if (+o.otrosDev > 0) lines.push({ g: "dev", label: o.otrosNote || "Otros devengados", detail: "", amt: +o.otrosDev });
   const advs = o.advs || advOf(e, p => !p.liqId && ["prima", "cesantias", "intereses", "vacaciones", "otro"].includes(p.concept) && p.date <= end);
-  advs.forEach(p => lines.push({ g: "ded", label: "Adelanto de " + conceptName(p.concept).toLowerCase(), detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id }));
+  advs.forEach(p => lines.push({ g: "ded", label: "Adelanto de " + (p.concept === "otro" ? "liquidación" : conceptName(p.concept).toLowerCase()), detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id }));
   if (+o.otrosDed > 0) lines.push({ g: "ded", label: o.otrosNote || "Otros descuentos", detail: "", amt: +o.otrosDed });
   return finish(lines, { dT, base, ces, int, pri, vac, vacDays, to, advs });
 }
