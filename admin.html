@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229170055';
+  var V = '20261229173607';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229170055"></script>
-<script defer src="ventas.js?v=20261229170055"></script>
+<script src="recargos.js?v=20261229173607"></script>
+<script defer src="ventas.js?v=20261229173607"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2617,8 +2617,18 @@ function pintarEmpleados() {
     ${E.empleados.map(e => `<tr><td><b>${esc(e.nombre)}</b>${e.registrado ? '' : ' <span class="badge pendiente">Pendiente de registro</span>'}${e.puede_recibir ? ' <span class="badge ok">Recibe</span>' : ''}${modsBadge(e)}${e.por_confirmar ? ` <span class="badge por_verificar">${e.por_confirmar} por confirmar</span>` : ''}</td>
       <td>${esc(e.usuario || '—')}</td><td class="muted">${e.empresas.map(nomEmpresa).map(esc).join(', ') || 'sin empresa'} · ${e.usuarios.length} usuario${e.usuarios.length === 1 ? '' : 's'}</td>
       <td>${e.whatsapp ? '+' + esc(e.whatsapp) : '<span class="muted">—</span>'}</td><td><span class="badge ${e.activo ? 'ok' : ''}">${e.activo ? 'Activo' : 'Inactivo'}</span></td>
-      <td class="n"><button class="btn peq sec" data-ficha="${e.id}">Abrir ficha</button></td></tr>`).join('')}</table></div>`;
+      <td class="n" style="white-space:nowrap">${e.activo ? `<button class="btn peq sec" data-vercomo="${e.id}" title="Ver la app como la ve este empleado, sin afectar su experiencia">👁 Ver como</button> ` : ''}<button class="btn peq sec" data-ficha="${e.id}">Abrir ficha</button></td></tr>`).join('')}</table></div>`;
   $('lEmpleados').querySelectorAll('[data-ficha]').forEach(b => b.onclick = () => abrirFicha(b.dataset.ficha));
+  $('lEmpleados').querySelectorAll('[data-vercomo]').forEach(b => b.onclick = () => verComo(b.dataset.vercomo));
+}
+// "Ver como": abre la app del empleado en otra pestaña, en solo lectura. No se guarda nada ni se marcan sus avisos como leídos.
+async function verComo(id) {
+  const w = window.open('about:blank', '_blank');
+  try {
+    const t = await rpc('adm_ver_como', { p_emp: id });
+    const url = new URL('index.html', location.href); url.searchParams.set('ver', t);
+    if (w) w.location = url.toString(); else location.href = url.toString();
+  } catch (e) { if (w) w.close(); toast(e.message || 'No se pudo abrir la vista'); }
 }
 $('bNuevoEmp').onclick = () => abrirFicha(null);
 
