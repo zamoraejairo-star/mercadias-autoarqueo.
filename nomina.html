@@ -550,8 +550,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228174429"></script>
-<script src="nomina-web.js?v=20261228174429"></script>
+<script src="recargos.js?v=20261228190817"></script>
+<script src="nomina-web.js?v=20261228190817"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -2003,6 +2003,38 @@ function cellMark(e, d) {
   const tag = k === "falta" ? "Falta" : k === "permiso" ? "Perm." : k === "incap" ? "Incap." : k === "rest" ? (ctx.off ? "" : "Desc.") : (ctx.off ? "Trab." : "");
   return { k, ctx, hs, tag };
 }
+/* Navegación entre empleados (mismo orden alfabético) y edición masiva de días */
+function empNav(id, ym) {
+  const L = S.employees.filter(x => x.id === id || (x.hire && x.hire.slice(0, 7) <= ym && !(x.retiredOn && x.retiredOn.slice(0, 7) < ym))).sort((a, b) => norm(fullName(a)).localeCompare(norm(fullName(b))));
+  const i = L.findIndex(x => x.id === id);
+  return { prev: L[(i - 1 + L.length) % L.length], next: L[(i + 1) % L.length], pos: i + 1, n: L.length };
+}
+const addHm = (hm, h) => { const m = hmToMin(hm) + Math.round(h * 60); return pad(Math.floor(((m % 1440) + 1440) % 1440 / 60)) + ":" + pad(((m % 60) + 60) % 60); };
+function guardarDiasMasivo(e, dates, modo, horas) {
+  const ctl = cfg().ctrlFrom; let n = 0, omit = 0;
+  dates.forEach(date => {
+    if (date > today() || !inEmp(e, date)) { omit++; return; }
+    const ctx = dayCtx(e, date), tm = timeMode(e, date), id = dayKey(e.id, date);
+    const prev = entryOf(e.id, date) || {};
+    const o = { id, empId: e.id, date, kind: modo === "rest" ? "rest" : "work", note: prev.note || "" };
+    if (o.kind === "work") {
+      const h = modo === "extra" ? +horas || 0 : 0;
+      if (tm) {
+        const sb = schedOf(e, date);
+        if (!sb) { omit++; return; }
+        const bb = (sb.b || []).filter(x => x && x[0] && x[1]); o.tIn = sb.in; o.tOut = h ? addHm(sb.out, h) : sb.out; if (bb[0]) { o.b1s = bb[0][0]; o.b1e = bb[0][1]; } if (bb[1]) { o.b2s = bb[1][0]; o.b2e = bb[1][1]; }
+        const r = (calcWeek(e, date, { [date]: { in: o.tIn, out: o.tOut, b: [[o.b1s, o.b1e], [o.b2s, o.b2e]].filter(x => x[0] && x[1]) } })[date]) || {};
+        o.hed = r.hed || 0; o.hen = r.hen || 0; o.rn = r.rn || 0; o.hneg = 0; if (ctx.off) o.hd = r.hd || 0;
+      } else { o.hed = h; o.hen = 0; o.rn = 0; o.hneg = 0; if (ctx.off) o.hd = 7 + h; }
+    }
+    const plain = !tm && o.kind === defKind(e, date) && !(o.hed || o.hen || o.rn || o.hneg) && !o.note && !(o.kind === "work" && ctx.off);
+    if (plain && !(ctl && date >= ctl)) remove("days", id, true); else persist("days", { ...o, confirmed: true, masivo: true }, true);
+    if (tm) refreshWeek(e, date);
+    n++;
+  });
+  render();
+  return { n, omit };
+}
 function sheetCal(id, ym) {
   const e = empById(id); if (!e) return;
   const b = monthBounds(ym), rg = rangeOf(e, ym, undefined, false), at = attend(e, ym, rg.from, rg.to), t = today();
@@ -2019,11 +2051,19 @@ function sheetCal(id, ym) {
   }
   const row = (k, v) => `<div class="li"><span>${k}</span><b>${v}</b></div>`;
   const absAmt = Math.round(e.salary / 30 * at.absDays);
+  const nv = empNav(id, ym);
   openSheet("Asistencia · " + fullName(e), `
+    <div class="inl" style="align-items:center;justify-content:space-between;margin-bottom:8px"><button class="btn sm" data-act="cal" data-id="${nv.prev.id}" data-ym="${ym}" aria-label="Empleado anterior">‹ ${esc(nv.prev.nombre || fullName(nv.prev))}</button><span class="muted" style="font-size:13px">Empleado ${nv.pos} de ${nv.n}</span><button class="btn sm" data-act="cal" data-id="${nv.next.id}" data-ym="${ym}" aria-label="Empleado siguiente">${esc(nv.next.nombre || fullName(nv.next))} ›</button></div>
     <div class="inl" style="align-items:center;justify-content:space-between"><button class="btn sm" data-act="cal" data-id="${id}" data-ym="${addMonthYM(ym, -1)}" aria-label="Mes anterior">‹</button><b style="font:700 22px var(--f-display)">${monthLabel(ym)}</b><button class="btn sm" data-act="cal" data-id="${id}" data-ym="${addMonthYM(ym, 1)}" aria-label="Mes siguiente">›</button></div><label class="fld" style="margin-top:8px"><span>Ir a otro mes</span><input type="month" id="calPick" data-id="${id}" value="${ym}"></label>
     <p class="hint" style="margin-top:10px">Los días sin marca cuentan como trabajados. Descanso semanal (${(e.restDow || [0]).map(d => DOWN[d]).join(", ") || "ninguno"}) y festivos vienen como descanso. Toca un día para registrar falta, descanso o horas extras.</p>
     <div class="calst ${nPend ? "bad" : "ok"}">${nPend ? nPend + " día" + (nPend === 1 ? "" : "s") + " por registrar en este mes · toca los días resaltados en amarillo" : "Asistencia al día: no hay días por registrar este mes"}</div>
-    <div class="cal">${["L", "M", "M", "J", "V", "S", "D"].map(x => `<i>${x}</i>`).join("")}${cells}</div>
+    <div class="inl" style="align-items:center;gap:8px;margin:8px 0"><button class="btn sm" id="calSelBtn" type="button">☑️ Seleccionar varios días</button><span class="muted" id="calSelTxt" style="font-size:13px"></span></div>
+    <div id="calMas" style="display:none;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--surface2)">
+      <div class="muted" style="font-size:13px;margin-bottom:6px">Toca los días para marcarlos o desmarcarlos. Luego aplica:</div>
+      <div class="inl" style="flex-wrap:wrap;gap:6px"><button class="btn sm primary" type="button" data-mas="work">✓ Trabajó · jornada ordinaria</button><button class="btn sm" type="button" data-mas="rest">Descansó</button>
+        <span class="inl" style="gap:4px;align-items:center"><button class="btn sm" type="button" data-mas="extra">Trabajó con</button><input id="calMasH" inputmode="decimal" value="1" style="width:56px;padding:6px"><span class="muted" style="font-size:13px">h extra</span></span>
+        <button class="btn sm" type="button" id="calSelTodo">Todos los días hábiles</button><button class="btn sm" type="button" id="calSelNada">Limpiar</button></div></div>
+    <div class="cal" id="calGrid">${["L", "M", "M", "J", "V", "S", "D"].map(x => `<i>${x}</i>`).join("")}${cells}</div>
     <div class="legend"><span><i style="background:var(--warn-soft);border:2px dashed var(--warn)"></i>Por registrar</span><span><i style="background:var(--ok-soft);border:1px solid var(--ok)"></i>Registrado: trabajó</span><span><i style="background:var(--surface2);border:1px solid var(--line)"></i>Descanso/festivo</span><span><i style="background:var(--bad-soft)"></i>Falta</span><span><i style="background:var(--warn-soft)"></i>Permiso</span><span><i style="background:var(--brand-soft)"></i>Incapacidad</span><span><i style="background:var(--ok-soft)"></i>Trabajó descanso</span></div>
     <h3 class="sub">Resumen del mes</h3><div class="row-list">
       ${row("Faltas y permisos sin pago", at.abs + " d")}
@@ -2038,7 +2078,24 @@ function sheetCal(id, ym) {
       ${row("Valor extras y recargos", "+" + money(at.pay))}
       ${at.hneg ? row("Horas de menos", +at.hneg.toFixed(2) + " h · −" + money(Math.round(at.aNeg))) : ""}
       ${row("Descuento por días no laborados", "-" + money(absAmt))}</div>
-    <div class="btns"><button class="btn primary" data-act="report" data-id="${id}" data-ym="${ym}">Enviar reporte del mes al empleado</button><button class="btn" data-act="liq" data-id="${id}" data-ym="${ym}">Ver liquidación del mes</button></div>`);
+    <div class="btns"><button class="btn primary" data-act="report" data-id="${id}" data-ym="${ym}">Enviar reporte del mes al empleado</button><button class="btn" data-act="liq" data-id="${id}" data-ym="${ym}">Ver liquidación del mes</button></div>`, b => {
+    const sel = new Set(); let on = false; const grid = $("#calGrid", b);
+    const pintar = () => { grid.querySelectorAll("[data-date]").forEach(c => { c.style.outline = sel.has(c.dataset.date) ? "3px solid var(--accent, #1f6f43)" : ""; c.style.outlineOffset = "-3px"; }); $("#calSelTxt", b).textContent = on ? sel.size + " día" + (sel.size === 1 ? "" : "s") + " seleccionado" + (sel.size === 1 ? "" : "s") : ""; };
+    $("#calSelBtn", b).onclick = () => { on = !on; sel.clear(); $("#calMas", b).style.display = on ? "" : "none"; $("#calSelBtn", b).textContent = on ? "✕ Terminar selección" : "☑️ Seleccionar varios días"; pintar(); };
+    grid.addEventListener("click", ev => { if (!on) return; const c = ev.target.closest("[data-date]"); if (!c) return; ev.preventDefault(); ev.stopPropagation(); const d = c.dataset.date; if (d > today()) { toast("Un día futuro no se puede registrar"); return; } sel.has(d) ? sel.delete(d) : sel.add(d); pintar(); }, true);
+    $("#calSelTodo", b).onclick = () => { grid.querySelectorAll("[data-date]").forEach(c => { const d = c.dataset.date; if (d <= today() && !dayCtx(e, d).off) sel.add(d); }); pintar(); };
+    $("#calSelNada", b).onclick = () => { sel.clear(); pintar(); };
+    b.querySelectorAll("[data-mas]").forEach(x => x.onclick = () => {
+      if (!sel.size) { toast("Selecciona al menos un día"); return; }
+      const modo = x.dataset.mas, h = num2($("#calMasH", b).value);
+      if (modo === "extra" && !(h > 0)) { toast("Escribe cuántas horas extra"); return; }
+      const txt = modo === "rest" ? "descansados" : modo === "extra" ? "trabajados con " + h + " h extra" : "trabajados con jornada ordinaria";
+      if (!confirm(`¿Marcar ${sel.size} día${sel.size === 1 ? "" : "s"} como ${txt}?`)) return;
+      const r = guardarDiasMasivo(e, [...sel].sort(), modo, h);
+      toast(r.n + " día" + (r.n === 1 ? "" : "s") + " guardado" + (r.n === 1 ? "" : "s") + (r.omit ? " · " + r.omit + " omitido" + (r.omit === 1 ? "" : "s") + " (futuros, fuera de contrato o sin horario)" : ""));
+      sheetCal(id, ym);
+    });
+  });
 }
 const legalOk = new Set();
 function weekExtrasOther(id, date) {
@@ -2056,7 +2113,11 @@ function sheetDayEdit(id, date, ret) {
   const opts = ctx.off ? [["rest", "Descansó"], ["work", "Trabajó"]] : [["work", "Trabajó"], ["rest", "Descanso adicional"], ["falta", "Falta"], ["permiso", "Permiso sin pago"], ["incap", "Incapacidad / licencia"]];
   const tagDay = ctx.fest ? "Festivo" : ctx.rest ? "Descanso semanal" : "Día normal";
   const stp = (k, l) => `<label class="fld"><span>${l}</span><div class="stp"><button type="button" data-s="${k}" data-d="-0.5" aria-label="Menos">−</button><input id="v_${k}" inputmode="decimal" value="${v[k]}"><button type="button" data-s="${k}" data-d="0.5" aria-label="Más">+</button></div></label>`;
-  openSheet("Registrar día", `<p class="hint"><b>${esc(fullName(e))}</b> · ${dayLong(date)} · ${tagDay}</p>
+  const nvD = empNav(id, date.slice(0, 7)), kRet = ret && ret.kind;
+  openSheet("Registrar día", `<div class="inl" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <span class="inl" style="gap:4px"><button class="btn sm" type="button" data-nav="d-1" aria-label="Día anterior">‹ Día</button><button class="btn sm" type="button" data-nav="d1" aria-label="Día siguiente" ${date >= today() ? "disabled" : ""}>Día ›</button></span>
+      <span class="inl" style="gap:4px"><button class="btn sm" type="button" data-nav="e-1" aria-label="Empleado anterior">‹ ${esc(nvD.prev.nombre || "Empleado")}</button><button class="btn sm" type="button" data-nav="e1" aria-label="Empleado siguiente">${esc(nvD.next.nombre || "Empleado")} ›</button></span></div>
+    <p class="hint"><b>${esc(fullName(e))}</b> · ${dayLong(date)} · ${tagDay}</p>
     <div class="seg" id="dSeg">${opts.map(([k, l]) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</div>
     <div id="dBody"></div>
     <label class="fld"><span>Nota (opcional)</span><input id="dNote" autocomplete="off" value="${esc(en.note || "")}"></label>
@@ -2117,6 +2178,12 @@ function sheetDayEdit(id, date, ret) {
       render(); toast("Día guardado");
       if (msg) { if (cuLine) cuLine = cuTxt(e, ym0, cuLast[id]); offerWA(id, MSG.day(e, date, o, cuLine), "Registro de tu jornada"); } else ret();
     };
+    b.querySelectorAll("[data-nav]").forEach(x => x.onclick = () => {
+      const k = x.dataset.nav, nd = k === "d-1" ? addDays(date, -1) : k === "d1" ? addDays(date, 1) : date, ne = k === "e-1" ? nvD.prev : k === "e1" ? nvD.next : e;
+      const back = kRet === "cal" ? () => sheetCal(ne.id, nd.slice(0, 7)) : kRet === "all" ? () => sheetDayAll(nd) : ret; back.kind = kRet;
+      if (!inEmp(ne, nd)) toast(fullName(ne) + " no tiene contrato ese día");
+      sheetDayEdit(ne.id, nd, back);
+    });
     $("#dSave", b).onclick = () => doSave(false);
     $("#dSaveMsg", b).onclick = () => doSave(true);
     const cl = $("#dClear", b); if (cl) cl.onclick = () => { remove("days", dayKey(id, date), true); refreshWeek(e, date); render(); toast("Día en estado Sin registrar"); ret(); };
@@ -3084,7 +3151,7 @@ document.addEventListener("click", ev => {
     case "tasks": sheetTasks(el.dataset.w); break;
     case "restplus": { const e = empById(id); if (!e) return; const v = Math.max(0, Math.round(Number(String($("#rp").value).replace(",", ".")) || 0)); const q = { ...e, restPlus: { ...(e.restPlus || {}) } }; if (v) q.restPlus[ym] = v; else delete q.restPlus[ym]; persist("employees", q, true); render(); sheetCal(id, ym); toast("Cupo manual guardado"); break; }
     case "day-all": sheetDayAll(el.dataset.date || today()); break;
-    case "day-edit": { const d = el.dataset.date, back = el.dataset.ret === "cal" ? () => sheetCal(id, d.slice(0, 7)) : el.dataset.ret === "home" ? () => closeSheet() : () => sheetDayAll(d); sheetDayEdit(id, d, back); break; }
+    case "day-edit": { const d = el.dataset.date, back = el.dataset.ret === "cal" ? () => sheetCal(id, d.slice(0, 7)) : el.dataset.ret === "home" ? () => closeSheet() : () => sheetDayAll(d); back.kind = el.dataset.ret; sheetDayEdit(id, d, back); break; }
     case "day-normal": { const d = el.dataset.date, n = markNormal(d); toast(n ? n + " registro" + (n === 1 ? "" : "s") + " marcado" + (n === 1 ? "" : "s") + " como normal" : "Nada por marcar"); if (el.dataset.back) sheetDayAll(d); break; }
     case "pend-all-normal": { const pd = pendingDays(), n = Object.values(pd).reduce((a, l) => a + l.length, 0); confirmSheet("¿Marcar todo como normal?", "Se registran " + n + " días sin novedad como trabajados normalmente: sin faltas y, para quien tenga horario base, con ese horario (las horas extra y recargos salen del cálculo). Podrás corregir cualquier día después.", "Sí, marcar todo", () => { Object.keys(pd).forEach(d => markNormal(d, pd[d])); toast(n + " registros marcados"); }); break; }
     case "go-nomina": tab = "nomina"; F.month = ym; render(); window.scrollTo(0, 0); break;
