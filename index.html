@@ -197,7 +197,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   body.portal .nav-foot svg.ic{width:22px;height:22px}
   .nv-n{position:absolute;top:2px;right:14px;background:var(--ambarA);color:#fff;border-radius:9px;font-size:11px;padding:0 6px;line-height:17px;font-weight:800}
   body.portal .app.con-nav{max-width:none;margin-left:84px;padding:20px 24px 40px}
-.hdr{align-items:center}
+.hdr{align-items:center;position:relative}
   .hdr{margin:-20px -24px 0;border-radius:0;background:#fff;color:var(--texto);border-bottom:1px solid var(--borde);padding:14px 24px;box-shadow:0 1px 0 #0000}
   .hdr h1{color:var(--texto)}.hdr-hola,.hdr-emp{opacity:1;color:var(--gris)}
   .hdr #perfilTag{color:var(--gris)}.hdr #estrellasBox b{color:var(--texto)}.hdr #estrellasBox .link{color:var(--verde2)}
@@ -243,6 +243,19 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   .cols{columns:3 320px}
 }
 @media (min-width:1500px){ .cols{columns:3 360px} }
+/* ---- Autoarqueo ---- */
+.kpi.azu{background:var(--azulc);border-color:#C9DAFB}.kpi.azu b{color:var(--azul)}
+.tips{margin:4px 0 8px;padding-left:20px;font-size:14px;line-height:1.5}
+.res-arq{border-radius:16px}.res-arq .n{font-size:34px}
+.res-arq.ok{background:#E3F1E8;color:#154F32}.res-arq.mal{background:#FDECEC;color:#C52C2C}
+@media (min-width:1024px){
+  #arqForm:not(.hidden){display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+  #arqForm>.card{margin:0}
+  #pArq.cols{columns:2 380px}
+  #arqForm>.arq-res{grid-column:2;grid-row:1 / span 2;position:sticky;top:20px}
+  #arqForm>.card:nth-child(3){grid-column:1}
+}
+
 /* ---- Asistencia ---- */
 .jgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .jgrid>div{background:#F3F7F5;border-radius:12px;padding:8px 10px}.jgrid small{display:block;font-size:11.5px;color:var(--gris)}.jgrid b{font-size:15px;white-space:nowrap}
@@ -445,6 +458,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
           <div><label for="mfRes" style="margin-top:0">Resultado</label><select id="mfRes"><option value="">Todos</option><option value="faltante">Faltante</option><option value="sobrante">Sobrante</option><option value="cuadrada">Cuadrada</option><option value="sinventa">Sin venta</option><option value="pendiente">Datos pendientes</option></select></div>
           <div><label for="mfOrden" style="margin-top:0">Ordenar</label><select id="mfOrden"><option value="descuadre">Mayor descuadre</option><option value="reciente">Más reciente</option><option value="antiguo">Más antiguo</option></select></div>
         </div>
+        <div id="arqKpis"></div>
         <div id="arqMisResumen" class="muted" style="margin-top:10px"></div>
         <div id="arqMis" style="margin-top:6px"></div></div>
     </div>
@@ -581,7 +595,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229174457';
+  var V = '20261229174731';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -941,7 +955,7 @@ function pintarSugeridas() {
   if (!hoyT.length && !antes.length) { box.innerHTML = ''; return; }
   box.innerHTML = `<h2 style="color:#b54708">🧮 ${hoyT.length ? (hoyT.length > 1 ? 'Hoy te corresponde arquear estas cajas' : 'Hoy te corresponde arquear esta caja') : 'Arqueos pendientes'}</h2>
     ${hoyT.length ? `<p class="muted" style="margin:4px 0 6px">Eres el cajero responsable sugerido (mayor participación en reportes y valor, o responsable de la caja). Haz el arqueo cuando la caja cierre y antes de marcar tu salida. Si no se hace, el descuadre queda a tu cargo.</p>` : ''}
-    ${hoyT.map(x => { const tp = trEnviado(x); return `<div class="item" style="flex-wrap:wrap"><div><b>${esc(x.caja)}</b>${x.usuario_id ? ' · ' + esc(x.empresa) : ''}<span class="muted">${x.n ? x.n + ' movimiento' + (x.n > 1 ? 's' : '') + ' tuyos hoy' : 'Eres responsable de esta caja'}</span>
+    ${hoyT.map(x => { const tp = trEnviado(x); return `<div class="item" style="flex-wrap:wrap"><div><b>${esc(x.caja)}</b> <span class="st ${x.por_defecto ? 'ok' : 'inf'}" style="font-size:11.5px">${x.por_defecto ? 'Responsable asignado' : 'Responsable sugerido'}</span>${x.usuario_id ? ' · ' + esc(x.empresa) : ''}<span class="muted">${x.n ? x.n + ' movimiento' + (x.n > 1 ? 's' : '') + ' tuyos hoy' : 'Eres responsable de esta caja'}</span>
       ${tp ? `<div style="font-size:13px;margin-top:3px;color:#b54708">⏳ Le pediste a <b>${esc(tp.a)}</b> que haga este arqueo. Sigue a tu cargo hasta que lo acepte. <button class="link" data-trcan="${tp.id}">Cancelar</button></div>` : ''}</div>
       <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn peq" data-irarq="${x.empresa_id}|${x.usuario_id || ''}">Hacer arqueo</button>${tp ? '' : `<button class="btn peq sec" data-trasp="${x.empresa_id}|${x.usuario_id || ''}|${x.fecha}|${esc(x.caja)}">No me toca</button>`}</span></div>`; }).join('')}
     ${antes.length ? `<div class="muted" style="margin-top:6px"><b>Días anteriores sin arqueo:</b> ${antes.map(x => `${fechaCortaE(x.fecha)} · ${esc(x.caja)}${+x.descuadre ? ` (descuadre provisional ${COP(x.descuadre)})` : ''}`).join(', ')}. Mientras no se resuelva, cada uno queda como descuadre a tu cargo: parte de la base no devuelta y se ajusta cuando se reporten la venta, los movimientos y el conteo. Avísale al administrador para que los registre.</div>` : ''}`;
@@ -1940,6 +1954,12 @@ function detalleArqueo(r) {
     ${r.cuadrado_admin && r.ajuste_comentario ? `<div class="muted" style="margin-top:6px">💬 ${esc(r.ajuste_comentario)}</div>` : ''}
     ${+r.en_espera_total && !r.cuadrado_admin ? `<div class="aviso" style="background:#fffaeb;border-color:#fedf89;color:#b54708;margin-top:8px">⏳ Hay <b>${COP(r.en_espera_total)}</b> en movimientos pendientes (recogidas sin confirmar o Redeban sin foto) que no se cuentan todavía. Si se confirman, el resultado sería <b>${(p => p === 0 ? 'caja cuadrada' : (p < 0 ? 'faltante ' : 'sobrante ') + COP(Math.abs(p)))(dif + Number(r.en_espera_total))}</b>.</div>` : ''}
     ${r.base_validacion === 'pendiente' ? '<div class="aviso">La base inicial sugerida está pendiente de validación; el resultado puede cambiar.</div>' : ''}
+    ${dif !== 0 && !r.cuadrado_admin ? `<details class="mfil" style="margin-top:10px"><summary>¿Cómo revisar este descuadre?</summary><ul class="tips">
+      <li>Verifica que los pagos por <b>Nequi, Daviplata, Bancolombia y datáfono</b> estén todos reportados y con el valor correcto.</li>
+      <li>Revisa si hay <b>movimientos duplicados</b> o registrados dos veces.</li><li>Comprueba que las <b>recogidas</b> estén registradas y confirmadas por quien recibió.</li>
+      <li>Verifica <b>gastos y facturas</b> con su soporte.</li><li>Revisa si algún movimiento quedó registrado en <b>otra caja</b> o en otra fecha.</li>
+      <li>Si encuentras algo, regístralo o avísale al administrador: él revisa y decide.</li></ul>
+      <div class="muted" style="font-size:12px">Son ideas para revisar, no conclusiones sobre lo que pasó.</div></details>` : ''}
     ${dens.length ? `<div class="sub">Conteo</div>${dens.map(d => `<div class="tot"><span>${cont[d]} × ${COP(d)}</span><span>${COP(cont[d] * d)}</span></div>`).join('')}` : ''}`;
 }
 function corregirArqueo(r) {
@@ -2009,8 +2029,29 @@ const filaArq = (r, i) => {
 function filtrosActivos() { return ['mfFecha', 'mfCaja', 'mfRes'].filter(id => $(id).value).length + ($('mfOrden').value !== 'descuadre' ? 1 : 0); }
 function pintarToggleFiltros() { const ab = !$('mfBox').classList.contains('hidden'), n = filtrosActivos(); $('mfToggle').textContent = (ab ? 'Ocultar filtros ▴' : 'Filtros' + (n ? ' (' + n + ')' : '') + ' ▾'); }
 $('mfToggle').onclick = () => { $('mfBox').classList.toggle('hidden'); pintarToggleFiltros(); };
+// Indicadores personales: solo arqueos realizados y válidos (no cuentan los anulados, sin venta ni los que esperan datos)
+function pintarKpisArq() {
+  const box = $('arqKpis'); if (!box) return;
+  const V = misArq.filter(r => !r.anulado && !r.sin_venta && !(r.pendiente_datos && !r.sin_conteo) && !r.sin_conteo);
+  if (!V.length) { box.innerHTML = ''; return; }
+  const ex = V.filter(r => difDe(r) === 0), fa = V.filter(r => difDe(r) < 0), so = V.filter(r => difDe(r) > 0);
+  const sf = fa.reduce((t, r) => t - difDe(r), 0), ss = so.reduce((t, r) => t + difDe(r), 0), pct = Math.round(ex.length / V.length * 100);
+  const ord = [...V].sort((a, b) => (a.fecha + a.creado).localeCompare(b.fecha + b.creado)), ult = ord.slice(-6), ant = ord.slice(-12, -6);
+  const prom = a => a.length ? a.reduce((t, r) => t + Math.abs(difDe(r)), 0) / a.length : 0;
+  const ten = ant.length >= 3 ? (prom(ult) < prom(ant) * 0.9 ? ['ok', '↘ Mejorando'] : prom(ult) > prom(ant) * 1.1 ? ['mal', '↗ Aumentando'] : ['gris', '→ Estable']) : null;
+  const sinH = misArq.filter(r => !r.anulado && r.sin_conteo).length, desde = ord[0].fecha;
+  // Barras de los últimos 15 arqueos: rojo faltante, azul sobrante, verde exacto
+  const U = ord.slice(-15), mx = Math.max(...U.map(r => Math.abs(difDe(r))), 1), W = 300, H = 70, bw = W / U.length;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="g7" role="img" aria-label="Descuadre de tus últimos arqueos"><line x1="0" x2="${W}" y1="${H / 2}" y2="${H / 2}" stroke="#DCE5DF"/>${U.map((r, i) => { const d = difDe(r), h = Math.max(2, Math.abs(d) / mx * (H / 2 - 4));
+    return `<rect x="${(i * bw + bw * .2).toFixed(1)}" y="${(d > 0 ? H / 2 - h : d < 0 ? H / 2 : H / 2 - 1).toFixed(1)}" width="${(bw * .6).toFixed(1)}" height="${(d ? h : 2).toFixed(1)}" rx="2" fill="${d < 0 ? '#C52C2C' : d > 0 ? '#2563EB' : '#247D4D'}"><title>${fechaCortaE(r.fecha)} · ${esc(r.caja)}: ${d === 0 ? 'exacto' : (d < 0 ? 'faltante ' : 'sobrante ') + COP(Math.abs(d))}</title></rect>`; }).join('')}</svg>`;
+  const k = (t, v, sub, c) => `<div class="kpi ${c || ''}"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  box.innerHTML = `<div class="sub" style="margin-top:12px">Mis indicadores <span style="text-transform:none;font-weight:500">· desde ${fechaCortaE(desde)}</span></div>
+    <div class="kpis">${k('Arqueos realizados', V.length)}${k('Exactos', ex.length, pct + '% de precisión', 'mio')}${k('Con faltante', fa.length, COP(sf) + ' acumulado', 'mal')}${k('Con sobrante', so.length, COP(ss) + ' acumulado', 'azu')}
+      ${k('Diferencia neta', (ss - sf < 0 ? '−' : '') + COP(Math.abs(ss - sf)), 'Solo informativa')}${ten ? k('Tendencia', `<span class="st ${ten[0]}">${ten[1]}</span>`, 'últimos 6 frente a los 6 anteriores') : ''}${sinH ? k('Sin conteo', sinH, 'cuentan como descuadre', 'amb') : ''}</div>
+    ${U.length > 1 ? `<div class="muted" style="font-size:12px;margin-top:10px">Tus últimos ${U.length} arqueos (rojo faltante · azul sobrante · verde exacto)</div>${svg}` : ''}`;
+}
 function pintarMisArqueos() {
-  pintarToggleFiltros();
+  pintarToggleFiltros(); pintarKpisArq();
   const llenar = (id, opts, todos) => { const cur = $(id).value; $(id).innerHTML = `<option value="">${todos}</option>` + opts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join(''); if ([...$(id).options].some(o => o.value === cur)) $(id).value = cur; };
   llenar('mfFecha', [...new Set(misArq.map(r => r.fecha))].sort().reverse().map(f => [f, fechaCortaE(f)]), 'Todas');
   llenar('mfCaja', [...new Map(misArq.map(r => [claveCaja(r.empresa_id, r.usuario_id), r.caja + (multiEmpresa() ? ' · ' + r.empresa : '')])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'es', { numeric: true })), 'Todas');
@@ -2022,7 +2063,9 @@ function pintarMisArqueos() {
   const ok = rows.filter(r => (!r.pendiente_datos || r.sin_conteo) && !r.sin_venta), pend = rows.filter(r => r.pendiente_datos && !r.sin_conteo && !r.sin_venta);
   const falt = ok.filter(r => difDe(r) < 0).reduce((t, r) => t + difDe(r), 0), sobr = ok.filter(r => difDe(r) > 0).reduce((t, r) => t + difDe(r), 0);
   $('arqMisResumen').innerHTML = rows.length ? `${rows.length} arqueo${rows.length > 1 ? 's' : ''} · Faltantes <b style="color:var(--rojo)">${COP(Math.abs(falt))}</b> · Sobrantes <b style="color:#175cd3">${COP(sobr)}</b>${pend.length ? `<br><span style="font-size:13px">${pend.length} arqueo${pend.length > 1 ? 's' : ''} con datos pendientes (sin conteo o sin venta): no se suman hasta que el administrador los complete.</span>` : ''}` : '';
-  $('arqMis').innerHTML = rows.length ? rows.map((r, i) => filaArq(r, i)).join('') : `<p class="muted">${misArq.length ? 'No hay arqueos con esos filtros.' : 'Aún no tienes arqueos.'}</p>`;
+  const lim = pintarMisArqueos.lim || 10;
+  $('arqMis').innerHTML = rows.length ? rows.slice(0, lim).map((r, i) => filaArq(r, i)).join('') + (rows.length > lim ? `<button class="btn sec" id="arqMas" style="margin-top:10px">Ver ${Math.min(10, rows.length - lim)} más (${rows.length - lim} restantes)</button>` : '') : `<p class="muted">${misArq.length ? 'No hay arqueos con esos filtros.' : 'Aún no tienes arqueos.'}</p>`;
+  if ($('arqMas')) $('arqMas').onclick = () => { pintarMisArqueos.lim = lim + 10; pintarMisArqueos(); };
   $('arqMis').querySelectorAll('[data-m]').forEach(b => b.onclick = () => abrirDetalleArq(rows[Number(b.dataset.m)]));
 }
 ['mfFecha', 'mfCaja', 'mfRes', 'mfOrden'].forEach(id => $(id).onchange = pintarMisArqueos);
@@ -2125,7 +2168,8 @@ async function abrirArqueo(c) {
       <div class="tot final"><span>Efectivo contado</span><span id="arqContado">$ 0</span></div>
       <div class="error" id="arqErr"></div>
       <button class="btn" id="arqRevisar" style="margin-top:10px">Revisar y guardar</button>
-    </div>`;
+    </div>
+    <div class="card arq-res" id="arqRes"></div>`;
   $('arqLista').classList.add('hidden'); $('arqMisCard').classList.add('hidden'); $('arqForm').classList.remove('hidden'); window.scrollTo(0, 0);
   if ($('arqBase')) $('arqBase').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; });
   if ($('arqBaseToggle')) { enlazarMoneda($('arqForm')); $('arqBaseToggle').onclick = () => $('arqBaseCorr').classList.toggle('hidden'); }
@@ -2133,7 +2177,7 @@ async function abrirArqueo(c) {
   arqPos = { v: null, a: null };
   [['iArqPosV', 'v', 'boxArqPosV', 'Reporte de venta del POS'], ['iArqPosA', 'a', 'boxArqPosA', 'Arqueo hecho en el POS']].forEach(([id, k, box, n]) => $(id).addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { arqPos[k] = await reducir(f, 1400, 0.72); const u = URL.createObjectURL(arqPos[k]); $(box).innerHTML = `<img src="${u}" alt="${n}"><span>${n} · cambiar</span>`; $('arqErr').textContent = ''; }
+    try { arqPos[k] = await reducir(f, 1400, 0.72); const u = URL.createObjectURL(arqPos[k]); $(box).innerHTML = `<img src="${u}" alt="${n}"><span>${n} · cambiar</span>`; $('arqErr').textContent = ''; pintarResArq(); }
     catch { toast('No se pudo leer la foto. Intenta con otra.'); }
   }));
   $('arqVenta').addEventListener('input', e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; sumaPos(); });
@@ -2141,7 +2185,22 @@ async function abrirArqueo(c) {
     $('arqPosSuma').innerHTML = vt && e < 0 ? '<span style="color:var(--rojo)">Los otros medios suman más que la venta total: revisa los valores.</span>' : ''; };
   activarVentaPos($('arqPosBox'), sumaPos);
   $('arqForm').querySelectorAll('[data-den]').forEach(i => i.addEventListener('input', recalcular));
+  $('arqVenta').addEventListener('input', pintarResArq); arqPosCambio = pintarResArq;
   $('arqRevisar').onclick = revisarArqueo;
+  pintarResArq();
+}
+let arqPosCambio = null;
+// Resumen del arqueo mientras se diligencia: muestra lo que lleva y lo que falta. El resultado (faltante o sobrante) aparece al guardar, como siempre.
+function pintarResArq() {
+  const box = $('arqRes'); if (!box || !arq) return;
+  const d = arq.datos, venta = Number(($('arqVenta') || {}).value ? $('arqVenta').value.replace(/\D/g, '') : 0), cont = conteo().total, ok = x => x ? `<span class="st ok">${IC('ok')} Listo</span>` : '<span class="st pend">Falta</span>';
+  box.innerHTML = `<h2>Resumen del arqueo</h2><div class="muted" style="font-size:13px">${esc(arq.caja.nombre)} · ${fechaTxt(d.fecha)}</div>
+    <div class="resumen" style="margin-top:10px"><div><span>Base inicial</span><b>${d.sin_base ? ($('arqBase') && $('arqBase').value ? $('arqBase').value + ' (por validar)' : '—') : COP(d.base_inicial)}</b></div>
+      <div><span>Venta total</span><b>${venta ? COP(venta) : '—'}</b></div><div><span>Movimientos reportados</span><b>${COP(d.movimientos.total)}</b></div><div><span>Efectivo contado</span><b>${cont ? COP(cont) : '—'}</b></div></div>
+    <div style="margin-top:10px">
+      <div class="kv"><span>Foto del reporte de venta</span>${ok(arqPos.v)}</div><div class="kv"><span>Foto del arqueo del POS</span>${ok(arqPos.a)}</div>
+      <div class="kv"><span>Venta total</span>${ok(venta)}</div><div class="kv"><span>Conteo de efectivo</span>${ok(cont)}</div></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">Al guardar verás si la caja quedó cuadrada, con faltante o con sobrante.</p>`;
 }
 function conteo() {
   const c = {}; let total = 0;
@@ -2150,7 +2209,7 @@ function conteo() {
 }
 function recalcular() {
   $('arqForm').querySelectorAll('[data-den]').forEach(i => { $('arqForm').querySelector(`[data-st="${i.dataset.den}"]`).textContent = COP((Math.max(0, Math.floor(Number(i.value) || 0))) * Number(i.dataset.den)); });
-  $('arqContado').textContent = COP(conteo().total);
+  $('arqContado').textContent = COP(conteo().total); pintarResArq();
 }
 function formBaseHTML(idV, idM) {
   return `<label for="${idV}">Base inicial correcta</label><input id="${idV}" class="valor" inputmode="numeric" placeholder="$ 0" data-moneda>
@@ -2496,6 +2555,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229174457"></script>
+<script src="portal.js?v=20261229174731"></script>
 </body>
 </html>
