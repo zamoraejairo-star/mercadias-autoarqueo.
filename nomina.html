@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229151542"></script>
-<script src="nomina-web.js?v=20261229151542"></script>
+<script src="recargos.js?v=20261229151801"></script>
+<script src="nomina-web.js?v=20261229151801"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1681,7 +1681,8 @@ function sheetAdv(id, concept) {
       const amt = num($("#aAmt", b).value); if (!amt) { $("#aErr", b).textContent = "Escribe el valor del adelanto."; return; }
       const d = $("#aDate", b).value || t, con = $("#aCon", b).value;
       info();
-      if (amt > info.avail) { $("#aErr", b).textContent = "No se puede adelantar más de lo devengado: el disponible es " + money(info.avail) + "."; return; }
+      // El administrador puede registrar por encima del disponible (queda como saldo en contra del empleado); solo se pide confirmar
+      if (amt > info.avail && !confirm("Este adelanto (" + money(amt) + ") supera el disponible (" + money(info.avail) + ").\n\nLa diferencia de " + money(amt - Math.max(0, info.avail)) + " quedará como saldo en contra del empleado en su liquidación.\n\n¿Registrarlo de todas formas?")) return;
       const p = { id: uid(), empId: id, kind: "adelanto", concept: con, period: d.slice(0, 7), date: d, amount: amt, method: $("#aMet", b).value, note: $("#aNote", b).value.trim(), ...srcPart(b, "aSrc", e) };
       persist("pays", p); toast("Adelanto registrado"); offerWA(id, MSG.adv(e, p), "Adelanto registrado");
     };
