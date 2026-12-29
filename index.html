@@ -243,6 +243,15 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   .cols{columns:3 320px}
 }
 @media (min-width:1500px){ .cols{columns:3 360px} }
+/* ---- Desprendible ---- */
+.dm-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dm-neto{font-size:36px;font-weight:800;color:var(--verde);letter-spacing:-.02em;margin:2px 0 4px}
+.dm-cols{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+.dm-h{display:flex;justify-content:space-between;font-weight:700;padding:8px 10px;background:#F3F7F5;border-radius:10px;margin-bottom:2px}
+.desp-main{background:linear-gradient(160deg,#fff 60%,#EEF7F1)}
+#despLista .item .v{white-space:nowrap}
+@media (min-width:768px){ #despMain,#despPrest{column-span:all} .dm-cols{grid-template-columns:1fr 1fr} }
+
 /* ---- Autoarqueo ---- */
 .kpi.azu{background:var(--azulc);border-color:#C9DAFB}.kpi.azu b{color:var(--azul)}
 .tips{margin:4px 0 8px;padding-left:20px;font-size:14px;line-height:1.5}
@@ -466,7 +475,9 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
     <!-- DESPRENDIBLE DE NÓMINA -->
     <div id="pDesp" class="hidden cols">
       <div id="despDir" class="hidden"></div>
-      <div class="card"><h2>Mis desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
+      <div class="card desp-main hidden" id="despMain"></div>
+      <div class="card hidden" id="despPrest"></div>
+      <div class="card"><h2>Historial de desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
       <div class="card hidden" id="despVer"></div>
       <div class="card" id="despAdel"></div>
       <div class="card hidden" id="despPagRep"></div>
@@ -595,7 +606,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229174731';
+  var V = '20261229174926';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1552,8 +1563,12 @@ async function cargarDesp() {
   if (!esEmp()) $('despAdel').classList.add('hidden');
   try {
     despData = (await rpc('desp_mis', { p_token: token })).sort((a, b) => b.periodo.slice(0, 7).localeCompare(a.periodo.slice(0, 7)) || a.periodo.length - b.periodo.length);
-    $('despLista').innerHTML = despData.length ? despData.map((d, i) => `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${d.periodo.endsWith('-L') ? '📄 ' + esc(d.datos.title || 'Liquidación') + ' · ' : ''}${esc(mesTxt(d.periodo))}</b><span class="muted">${d.periodo.endsWith('-L') ? '' : 'Salario del mes · '}${d.datos.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}</span></div><b>${COP(d.datos.neto)}</b></div>`).join('')
+    // Historial organizado por año
+    let anio = '';
+    $('despLista').innerHTML = despData.length ? despData.map((d, i) => { const y = d.periodo.slice(0, 4), L = d.periodo.endsWith('-L'), x = d.datos || {}, h = y !== anio ? `<div class="sub">${y}</div>` : ''; anio = y;
+        return h + `<div class="item" style="cursor:pointer" data-dsp="${i}"><div><b>${L ? IC('file') + ' ' + esc(x.title || 'Liquidación de prestaciones') : esc(mesTxt(d.periodo).replace(/^\w/, c => c.toUpperCase()))}</b><span class="muted">${L ? esc(mesTxt(d.periodo.slice(0, 7))) + ' · ' : 'Salario del mes · '}${x.borrador ? 'Borrador · causado a la fecha' : 'Cerrado'}${x.pagado ? ' · pagado ' + COP(x.pagado) : ''}</span></div><div class="v">${COP(x.neto)} <span class="muted">${IC('chev')}</span></div></div>`; }).join('')
       : '<p class="muted">Aún no hay desprendibles disponibles para ti.</p>';
+    pintarDespMain();
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
   if (esEmp()) { cargarAdel(); cargarPagRep(); } else $('despPagRep').classList.add('hidden');
@@ -1603,6 +1618,40 @@ function cuentasHTML(c, titulo) {
     ${ln('Devengado', c.devengado)}${ln('Descuentos de ley y otros', c.descuentos, 1)}${ln('Adelantos', c.adelantos, 1)}${ln('Descuadres de caja', c.descuadres, 1)}${ln('Pagos de nómina recibidos', c.pagos, 1)}
     ${ln(c.saldo < 0 ? 'Saldo a deber' : 'Saldo a cobrar', Math.abs(c.saldo), 0, 1)}
     ${lista('Adelantos recibidos', c.adelantosL)}${lista('Pagos de nómina recibidos', c.pagosL)}</div>`;
+}
+// ---- Panel de finanzas laborales: el desprendible del mes y las prestaciones, con los mismos valores del desprendible ----
+function gruposDesp(x) { const G = []; (x.blocks || []).forEach(b => (b.groups || []).forEach(g => G.push(g))); return G; }
+function pintarDespMain() {
+  const box = $('despMain'), pb = $('despPrest');
+  const m = despData.find(d => !d.periodo.endsWith('-L')), lq = despData.find(d => d.periodo.endsWith('-L'));
+  box.classList.toggle('hidden', !m); pb.classList.toggle('hidden', !lq);
+  if (m) {
+    const x = m.datos || {}, G = gruposDesp(x), dev = G.filter(g => !g.neg), ded = G.filter(g => g.neg), c = x.cuentas;
+    const tot = gs => gs.reduce((a, g) => a + g.items.reduce((t, l) => t + l.amt, 0), 0);
+    const lista = (gs, neg) => gs.flatMap(g => g.items).map(l => `<div class="kv"><span>${esc(l.label)}${l.detail ? `<br><span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''}</span><b>${neg ? '−' : ''}${COP(l.amt)}</b></div>`).join('') || '<p class="muted" style="font-size:13px">—</p>';
+    const est = x.borrador ? ['pend', 'Borrador · causado a la fecha'] : x.pagado && Number(x.pagado) >= Number(x.neto) ? ['ok', 'Pagado'] : ['ok', 'Mes cerrado'];
+    box.innerHTML = `<div class="dm-top"><div><small class="muted">${esc(mesTxt(m.periodo).replace(/^\w/, ch => ch.toUpperCase()))}${x.company ? ' · ' + esc(x.company) : ''}</small>
+        <div class="dm-neto">${COP(x.neto)}</div><span class="st ${est[0]}">${est[1]}</span> <span class="muted" style="font-size:12.5px">Neto del desprendible${x.borrador ? (x.causadoA ? ' al ' + fechaCortaE(x.causadoA) : '') + ' · se actualiza solo' : ''}</span></div>
+        <button class="btn sec peq" id="dmVer">Ver desprendible completo</button></div>
+      <div class="dm-cols"><div><div class="dm-h"><span>Devengado</span><b>${COP(tot(dev))}</b></div>${lista(dev)}</div>
+        <div><div class="dm-h"><span>Deducciones y adelantos</span><b>−${COP(tot(ded))}</b></div>${lista(ded, true)}</div></div>
+      ${c ? `<div class="kpis" style="margin-top:12px">
+        <div class="kpi"><small>Pagos recibidos del mes</small><b>${COP(c.pagos)}</b></div>
+        <div class="kpi mio"><small>Saldo pendiente de pago</small><b>${COP(Math.max(0, c.saldo || 0))}</b><span>${x.borrador ? 'A la fecha; puede cambiar' : 'Del mes'}</span></div>
+        ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Faltantes y sobrantes del mes</span></div>` : ''}</div>` : ''}
+      ${x.borrador ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Es un borrador: los valores son lo causado hasta hoy y no son un pago definitivo.</p>' : ''}`;
+    $('dmVer').onclick = () => verDesp(m);
+  }
+  if (lq) {
+    const x = lq.datos || {}, G = gruposDesp(x);
+    const est = x.pagado && Number(x.pagado) >= Number(x.neto) ? ['ok', 'Pagada'] : x.borrador ? ['pend', 'Borrador'] : ['inf', 'Liquidada · por pagar'];
+    pb.innerHTML = `<div class="top"><div><h2>${esc(x.title || 'Prestaciones sociales')}</h2><div class="muted" style="font-size:13px">${esc(mesTxt(lq.periodo.slice(0, 7)))}${(x.info || []).find(r => /periodo/i.test(r[0])) ? ' · ' + esc((x.info || []).find(r => /periodo/i.test(r[0]))[1]) : ''}</div></div><span class="st ${est[0]}">${est[1]}</span></div>
+      ${G.map(g => `<div class="dm-h" style="margin-top:10px"><span>${esc(g.name || (g.neg ? 'Deducciones' : 'Prestaciones'))}</span><b>${g.neg ? '−' : ''}${COP(g.items.reduce((t, l) => t + l.amt, 0))}</b></div>${g.items.map(l => `<div class="kv"><span>${esc(l.label)}${l.detail ? `<br><span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''}</span><b>${g.neg ? '−' : ''}${COP(l.amt)}</b></div>`).join('')}`).join('')}
+      <div class="kv" style="font-size:16px;margin-top:6px"><b>Neto de la liquidación</b><b>${COP(x.neto)}</b></div>${x.pagado ? `<div class="kv"><span>Pagado</span><b>${COP(x.pagado)}</b></div>` : ''}
+      <p class="muted" style="font-size:12.5px;margin:8px 0 0">Las prestaciones no son dinero disponible para pedir como adelanto. Se pagan según la liquidación.</p>
+      <button class="btn sec peq" id="dpVer" style="margin-top:8px">Ver liquidación completa</button>`;
+    $('dpVer').onclick = () => verDesp(lq);
+  }
 }
 function verDesp(d) {
   const x = d.datos, box = $('despVer');
@@ -2555,6 +2604,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229174731"></script>
+<script src="portal.js?v=20261229174926"></script>
 </body>
 </html>
