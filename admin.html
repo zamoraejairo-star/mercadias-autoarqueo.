@@ -103,6 +103,8 @@ body.enPanel #side{display:flex}
 #side .subside{display:flex;flex-direction:column;gap:1px;margin:0 0 4px 14px;padding-left:10px;border-left:2px solid #ffffff33}
 #side .subside .tab{padding:7px 10px;font-size:14px;font-weight:500;opacity:.9}
 #side .subside .tab.on{background:#ffffff26;color:#fff;font-weight:700;opacity:1}
+
+@media (max-width:700px){.chips{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -231,7 +233,7 @@ body.enPanel #side{display:flex}
   <!-- ASISTENCIAS -->
   <div id="tAsis" class="hidden">
     <div class="card">
-      <div class="top"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center"><button class="btn peq sec" id="aDescanso">😴 Marcar descanso</button><button class="btn peq sec" id="aJornada">✅ Marcar jornada ordinaria</button><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
+      <div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="aRangos"></div><span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn peq sec" id="aDescanso">😴 Marcar descanso</button><button class="btn peq sec" id="aJornada">✅ Marcar jornada ordinaria</button><button class="btn peq sec" id="aNueva">＋ Registro manual</button><button class="btn peq sec" id="aToggle">Filtros ▾</button></span></div>
       <div class="muted" id="aResumenF" style="margin-top:6px"></div>
       <div id="aPanel" class="hidden">
         <div class="filtros" style="margin-top:10px">
@@ -334,7 +336,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229113919';
+  var V = '20261229131140';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -364,7 +366,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229113919"></script>
+<script src="recargos.js?v=20261229131140"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
