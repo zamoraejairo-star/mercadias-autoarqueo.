@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229003640';
+  var V = '20261229003808';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1928,7 +1928,7 @@ window.addEventListener('resize', () => { if (TOUR_I >= 0) pintarTour(); });
 <div class="overlay hidden" id="ovAviso" style="align-items:center;z-index:60;backdrop-filter:blur(4px)"><div class="sheet" style="border-radius:22px;max-width:440px;margin:16px" id="avBox"></div></div>
 <!-- BOTÓN FLOTANTE: reportar una falla o sugerir una mejora (con captura de pantalla) -->
 <button id="fbBtn" class="hidden" type="button" title="¿Algo no funciona o tienes una idea? Cuéntanos" aria-label="Reportar o sugerir"
-  style="position:fixed;right:0;top:58%;z-index:9;width:40px;height:44px;border-radius:22px 0 0 22px;border:0;background:rgba(31,111,67,.82);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 3px 12px #0003;font-size:19px;line-height:44px;padding:0 0 0 6px;cursor:pointer;touch-action:none">💬</button>
+  style="position:fixed;right:0;top:58%;z-index:9;width:52px;height:56px;border-radius:28px 0 0 28px;border:0;background:rgba(31,111,67,.85);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 3px 12px #0003;font-size:26px;line-height:56px;padding:0 0 0 8px;cursor:pointer;touch-action:none">💬</button>
 <style>@keyframes fbHola{0%,100%{transform:translateX(0)}30%{transform:translateX(-10px)}60%{transform:translateX(0)}80%{transform:translateX(-5px)}}#fbBtn.hola{animation:fbHola 1.2s ease 2}</style>
 <div class="overlay hidden" id="ovRep" style="z-index:61"><div class="sheet" id="repBox"></div></div>
 <script>
