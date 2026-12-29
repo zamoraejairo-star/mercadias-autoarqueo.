@@ -73,7 +73,7 @@ function nomPost() {
   // Si registras a mano los descuadres de un mes en la nómina, ese valor manda.
   S.cuadres = (S.cuadres || []).filter(c => !c._virt);
   const cuW = {};
-  // Todos los descuadres se suman al mes; los del mes en curso se descuentan el último día del mes (ver cuDiferido en la nómina)
+  // Todos los descuadres se suman al mes y se descuentan de inmediato (ver cuDiferido en la nómina)
   (WEB.descuadres || []).forEach(d => { const k = d.empleado_id + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: d.empleado_id, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
     if (+d.fecha.slice(8, 10) <= 15) x.q1 += +d.valor; else x.q2 += +d.valor; x.n++; });
   Object.entries(cuW).forEach(([k, x]) => { if (S.cuadres.some(c => c.id === k)) return;
