@@ -222,10 +222,10 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
     <!-- DESPRENDIBLE DE NÓMINA -->
     <div id="pDesp" class="hidden">
       <div id="despDir" class="hidden"></div>
-      <div class="card" id="despAdel"></div>
-      <div class="card hidden" id="despPagRep"></div>
       <div class="card"><h2>Mis desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
       <div class="card hidden" id="despVer"></div>
+      <div class="card" id="despAdel"></div>
+      <div class="card hidden" id="despPagRep"></div>
     </div>
   </section>
 </div>
@@ -342,7 +342,7 @@ input:focus{outline:none;border-color:var(--verde2);box-shadow:0 0 0 3px #166534
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228193119';
+  var V = '20261228193448';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1137,8 +1137,8 @@ async function cargarPagRep() {
   try { L = await rpc('desp_mis_pagos_rep', { p_token: token }); } catch (e) { box.classList.add('hidden'); return; }
   const hoyB = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10), EST = { pendiente: ['pendiente', 'Por confirmar'], aprobado: ['ok', 'Confirmado'], rechazado: ['rechazada', 'No confirmado'], cancelado: ['', 'Cancelado'] };
   box.classList.remove('hidden');
-  box.innerHTML = `<h2>💵 Reportar un pago recibido</h2>
-    <p class="muted" style="margin:4px 0 8px">Si un directivo te dio un adelanto o un pago de nómina y no aparece aquí arriba, repórtalo. El administrador lo confirma y queda en tus cuentas.</p>
+  box.innerHTML = `<h2>💵 ¿Te pagaron algo que no aparece?</h2>
+    <p class="muted" style="margin:4px 0 8px">Si un directivo te dio un adelanto o un pago y no está en tu desprendible, repórtalo aquí.</p>
     <button class="btn sec" id="prAbrir">＋ Reportar pago recibido</button>
     <div id="prForm" class="hidden">
       <label>¿Qué recibiste?</label><div class="chips"><button type="button" class="chip on" data-prt="adelanto">Adelanto</button><button type="button" class="chip" data-prt="nomina">Pago de nómina</button></div>
@@ -1195,15 +1195,19 @@ async function cargarAdel() {
   let r; try { r = await rpc('desp_disponible', { p_token: token }); } catch (e) { box.innerHTML = ''; box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
   const EST = { pendiente: ['Por autorizar', 'pendiente'], autorizada: ['Autorizado · por entregar', 'ok'], entregada: ['Entregado', 'ok'], aprobada: ['Entregado', 'ok'], rechazada: ['Rechazado', 'rechazado'], cancelada: ['Cancelado', ''] };
-  box.innerHTML = `<h2>Solicitar adelanto</h2>
-    <p class="muted" style="margin:4px 0 8px">Solo del mes en curso (${esc(mesTxt(r.mes))}). Puedes pedir hasta lo que tienes disponible por cobrar.</p>
-    ${r.detalle ? cuentasHTML(r.detalle, 'Cómo se calcula tu disponible') + (r.pendiente ? `<div class="linea"><span>Solicitudes de adelanto sin entregar</span><span>−${COP(r.pendiente)}</span></div>` : '') : ''}
-    <div class="resumen" style="margin-top:10px"><div><span>Disponible para adelanto</span><b>${COP(r.disponible)}</b></div>${r.pendiente && !r.detalle ? `<div><span>En solicitudes sin entregar</span><b>${COP(r.pendiente)}</b></div>` : ''}${r.calculado_en ? `<div><span>Calculado</span><b>${fechaCortaE(String(r.calculado_en).slice(0, 10))} ${hora(r.calculado_en)}</b></div>` : ''}</div>
-    ${r.puede_pedir === false ? `<p class="muted">🔒 Para pedir adelantos necesitas <b>3 estrellas</b>. Tienes ${r.estrellas}. Toca "Más información" junto a tus estrellas para ver cómo subir.</p>` : r.disponible >= 1000 ? `<label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
+  const dt = r.detalle, ln = (k, v, neg, b) => `<div class="linea"${b ? ' style="font-weight:700"' : ''}><span>${k}</span><span>${neg && v ? '−' : ''}${COP(v)}</span></div>`;
+  box.innerHTML = `<h2>💰 Adelanto de ${esc(mesTxt(r.mes).split(' de ')[0])}</h2>
+    <div class="linea" style="font-size:18px;margin-top:6px"><span>Puedes pedir hasta</span><b>${COP(r.disponible)}</b></div>
+    ${dt ? `<details style="margin-top:4px"><summary class="muted" style="cursor:pointer;font-size:14px">Ver cómo se calcula</summary>
+      ${ln('Ganado en el mes', dt.devengado)}${ln('Descuentos de ley y otros', dt.descuentos, 1)}${ln('Adelantos ya recibidos', dt.adelantos, 1)}${ln('Descuadres de caja', dt.descuadres, 1)}${ln('Pagos de nómina ya recibidos', dt.pagos, 1)}${r.pendiente ? ln('Solicitudes sin entregar', r.pendiente, 1) : ''}${ln('Disponible', r.disponible, 0, 1)}
+      <p class="muted" style="font-size:12px;margin:4px 0 0">El detalle de cada adelanto y pago está en tu desprendible del mes.</p></details>` : ''}
+    ${r.puede_pedir === false ? `<p class="muted">🔒 Para pedir adelantos necesitas <b>3 estrellas</b>. Tienes ${r.estrellas}.</p>` : r.disponible >= 1000 ? `<button class="btn" id="adAbrir" style="margin-top:10px">Solicitar adelanto</button>
+      <div id="adForm" class="hidden"><label for="adValor">Valor</label><input id="adValor" inputmode="numeric" placeholder="$ 0">
       <label for="adNota">Motivo (opcional)</label><input id="adNota" maxlength="300">
-      <p class="error" id="adErr"></p><button class="btn" id="adPedir">Solicitar adelanto</button>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
+      <p class="error" id="adErr"></p><button class="btn" id="adPedir">Enviar solicitud</button></div>` : '<p class="muted">No tienes saldo disponible para pedir un adelanto en este momento.</p>'}
     ${r.solicitudes.length ? `<h3 style="margin:14px 0 4px">Mis solicitudes</h3>${r.solicitudes.map(s => `<div class="linea"><span>${fechaCortaE(String(s.creado).slice(0, 10))} · ${COP(s.valor)}${s.nota ? `<br><span class="muted" style="font-size:12px">${esc(s.nota)}</span>` : ''}${s.respuesta ? `<br><span class="muted" style="font-size:12px">Respuesta: ${esc(s.respuesta)}</span>` : ''}</span>
       <span><span class="badge ${(EST[s.estado] || [])[1] || ''}">${(EST[s.estado] || [s.estado])[0]}</span>${s.estado === 'pendiente' ? ` <button class="link" data-adcan="${s.id}">Cancelar</button>` : ''}</span></div>`).join('')}` : ''}`;
+  if ($('adAbrir')) $('adAbrir').onclick = () => { $('adForm').classList.remove('hidden'); $('adAbrir').classList.add('hidden'); $('adValor').focus(); };
   if ($('adValor')) {
     $('adValor').oninput = () => { const v = $('adValor').value.replace(/\D/g, '').slice(0, 10); $('adValor').value = v ? COP(v) : ''; };
     $('adPedir').onclick = async () => {
