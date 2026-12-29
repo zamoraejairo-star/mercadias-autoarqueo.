@@ -326,7 +326,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261228194022';
+  var V = '20261228225505';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -356,7 +356,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261228194022"></script>
+<script src="recargos.js?v=20261228225505"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -947,6 +947,7 @@ async function abrirArqRapido(ref) {
     <div class="error" id="arErr"></div>
     <div class="fila" style="flex-wrap:wrap"><button class="btn sec" id="arSinVenta">Sin venta</button>${a && a.conteo_auto ? '<button class="btn sec" id="arAutoOff" title="El efectivo queda fijo en el valor actual">Quitar conteo automático</button>' : '<button class="btn sec" id="arAuto" title="Sin conteo: el efectivo se ajusta solo para que el arqueo cuadre en $0, también si luego cambian los movimientos">Conteo automático</button>'}<span style="flex:1"></span><button class="btn sec" id="arCancelar">Cancelar</button><button class="btn" id="arGuardar" data-enter-guardar>Guardar${cola ? ' y seguir' : ''}</button></div>`, true);
   const m = $('modal');
+  const num = id => $(id) && $(id).value ? Number($(id).value.replace(/\D/g, '')) : null;
   const sumaPos = () => { const vt = num('arVenta') || 0, e = efectivoPos($('arPosBox'), vt);
     $('arPosSuma').innerHTML = vt && e < 0 ? '<span style="color:var(--rojo)">Los otros medios suman más que la venta: revisa los valores.</span>' : ''; };
   $('arVenta').addEventListener('input', () => setTimeout(sumaPos, 0));
@@ -956,7 +957,6 @@ async function abrirArqRapido(ref) {
   const pintarModo = () => { m.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('on', b.dataset.modo === modo)); $('arGDen').classList.toggle('hidden', modo !== 'den'); $('arGTot').classList.toggle('hidden', modo !== 'total'); };
   m.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { modo = b.dataset.modo; try { localStorage.setItem('adm-modo-conteo', modo); } catch (e) { } pintarModo(); res(); (modo === 'total' ? $('arTotal') : m.querySelector('[data-k]')).focus(); });
   ['arVenta', 'arBase', 'arTotal', 'arRetTot'].forEach(id => { if ($(id)) $(id).oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; res(); }; });
-  const num = id => $(id) && $(id).value ? Number($(id).value.replace(/\D/g, '')) : null;
   const res = () => {
     const k = leerConteo(m), venta = num('arVenta') || 0, b = baseInput ? (num('arBase') || 0) : base, esp = b + venta - movs;
     const cont = modo === 'total' ? (num('arTotal') || 0) : k.tb + k.tr, ret = modo === 'total' ? (num('arRetTot') || 0) : k.tr, d = cont - esp;
