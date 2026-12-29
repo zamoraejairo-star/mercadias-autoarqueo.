@@ -337,7 +337,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229144644';
+  var V = '20261229151542';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -367,7 +367,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229144644"></script>
+<script src="recargos.js?v=20261229151542"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -1318,7 +1318,11 @@ function pintarHist() {
   </table></div></div>`;
   const resumen = kpis(rows) + (rd !== rh ? porDia : '') + `<div class="grid2">${tablaGrupo('Por tipo', agrupar(v, 'tipo'))}${tablaGrupo('Por usuario', agrupar(v, 'usuario'))}
     ${tablaGrupo('Por reportante', agrupar(v, 'reportante'))}${tablaGrupo('Entregas por quien recibió', agrupar(v.filter(r => r.receptor), 'receptor'))}${tablaGrupo('Por empresa que cobra', agrupar(v.filter(r => r.proveedor), 'proveedor'))}</div>`;
-  $('histContenido').innerHTML = (vista === 'detalle' ? kpis(rows) : resumen) + (vista === 'resumen' ? '' : tablaDetalle(rows, rd !== rh));
+  // Deja a la vista qué filtros están aplicados y cuántos movimientos quedan del total del periodo
+  const fx = [['hEmpresa', 'Empresa'], ['hUsuario', 'Usuario'], ['hTipo', 'Tipo'], ['hRep', 'Reportante'], ['hVerif', 'Verificación']].filter(([id]) => $(id).value).map(([id, l]) => `<b>${esc($(id).selectedOptions[0] ? $(id).selectedOptions[0].text : '')}</b>`);
+  const aviso = fx.length ? `<div class="alerta" style="margin-bottom:10px"><span>🔎 Filtrando por ${fx.join(' · ')}: <b>${rows.length}</b> de ${histRows.length} movimientos del periodo.</span><button class="btn peq sec" id="hQuitarF2">Quitar filtros</button></div>` : '';
+  $('histContenido').innerHTML = aviso + (vista === 'detalle' ? kpis(rows) : resumen) + (vista === 'resumen' ? '' : tablaDetalle(rows, rd !== rh));
+  if ($('hQuitarF2')) $('hQuitarF2').onclick = () => $('hLimpiar') ? $('hLimpiar').click() : null;
   enlazarAcciones($('histContenido'), cargarHist, histRows);
 }
 $('hEmpresa').onchange = () => { FM.empresa = $('hEmpresa').value; if (FM.usuario && !E.usuarios_pos.some(u => u.id === FM.usuario && (!FM.empresa || u.empresa_id === FM.empresa))) FM.usuario = ''; guardarF('mov', FM); aplicarUIMov(); pintarHist(); };
