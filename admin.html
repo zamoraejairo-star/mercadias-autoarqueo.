@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229164553';
+  var V = '20261229164943';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229164553"></script>
-<script defer src="ventas.js?v=20261229164553"></script>
+<script src="recargos.js?v=20261229164943"></script>
+<script defer src="ventas.js?v=20261229164943"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2734,11 +2734,10 @@ async function pintarDespMeses() {
     <div class="chips" style="margin:4px 0 10px">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-dmes="${m}">${mn(m)}${pub(m) ? ` <span class="muted" style="font-size:11px">· ${pub(m)} publ.</span>` : ''}</button>`).join('')}</div>
     <div class="scroll"><table><tr><th>Empleado</th><th class="n">Neto</th><th>Estado y acciones</th></tr>
     ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}`; return `<tr>
-      <td><b>${esc(x.empleado)}</b>${liqDe(x) ? `<div style="font-size:12px">＋ 📄 Liquidación ${COP(liqDe(x).neto)} <button class="link" data-dver="${x.empleado_id}|${x.periodo}-L">ver</button> <span class="muted">(se publica junto con el salario)</span></div>` : ''}${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
+      <td><b>${esc(x.empleado)}</b>${liqDe(x) ? `<div style="font-size:12px">＋ 📄 Liquidación ${COP(liqDe(x).neto)} <button class="link" data-dver="${x.empleado_id}|${x.periodo}-L">ver</button> <span class="muted">(también visible para el empleado)</span></div>` : ''}${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
       <td class="n" style="white-space:nowrap"><b style="color:${Number(x.neto) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(x.neto)}</b>${x.borrador ? '<div class="muted" style="font-size:12px">borrador</div>' : ''}</td>
-      <td>${x.publicado ? `<span class="badge ok">Publicado</span>${x.cambios ? '<span style="font-size:12px;color:var(--ambar)"> · hay cambios sin publicar</span>' : ''}` : '<span class="badge">Sin publicar</span>'}
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn peq sec" data-dver="${k}">Ver</button>
-        ${x.publicado ? `${x.cambios ? `<button class="btn peq" data-dpub="${k}">Publicar cambios</button>` : ''}<button class="btn peq sec" data-dqui="${k}">Ocultar</button>` : `<button class="btn peq" data-dpub="${k}">Publicar</button>`}</div></td></tr>`; }).join('')}</table></div>`;
+      <td><span class="badge ok">El empleado lo ve en tiempo real</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn peq sec" data-dver="${k}">Ver</button></div></td></tr>`; }).join('')}</table></div>`;
   const par = k => { const [emp, per] = k.split('|'); return { p_emp: emp, p_periodo: per }; };
   $('despMeses').querySelectorAll('[data-dmes]').forEach(b => b.onclick = () => { $('despMeses').dataset.mes = b.dataset.dmes; pintarDespMeses(); });
   $('despMeses').querySelectorAll('[data-dver]').forEach(b => b.onclick = () => verDespAdmin(par(b.dataset.dver)));
