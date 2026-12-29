@@ -171,6 +171,7 @@ body.enPanel #side{display:flex}
     <div class="card hidden" id="iniKanti" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniConf"></div>
     <div class="card hidden" id="iniAdel"></div>
+    <div class="card hidden" id="iniDcom"></div>
     <div class="card hidden" id="iniBuzon" style="border-left:4px solid var(--verde)"></div>
     <div class="card hidden" id="iniPagRep" style="border-left:4px solid var(--ambar)"></div>
     <div class="card hidden" id="iniVentas"></div>
@@ -336,7 +337,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229131140';
+  var V = '20261229144644';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -366,7 +367,7 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261229131140"></script>
+<script src="recargos.js?v=20261229144644"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -595,7 +596,7 @@ function pintarKanti() {
 }
 async function cargarInicio() {
   try { pendArq = await rpc('arq_admin_pendientes', { p_desde: DESDE_ARQ, p_hasta: sumar(E.hoy, -1) }); } catch (e) { pendArq = []; }
-  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniBuzon(); pintarIniPagRep(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
+  pintarIniArq(); pintarIniNom(); pintarIniDesc(); pintarIniMovs(); pintarIniVentas(); pintarIniBases(); pintarIniAdel(); pintarIniDcom(); pintarIniBuzon(); pintarIniPagRep(); pintarIniConf(); pintarIniKanti(); pintarIniRecog();
 }
 
 // Entregas por confirmar (recogidas, adelantos): no suman en el arqueo hasta que quien recibe o el admin confirme
@@ -678,6 +679,15 @@ async function pintarIniAdel() {
   box.querySelectorAll('[data-adno]').forEach(b => b.onclick = () => { const r = prompt('Motivo del rechazo (lo verá el empleado; opcional):', ''); if (r === null) return; ir('nom_admin_autorizar_adelanto', { p_id: Number(b.dataset.adno), p_autorizar: false, p_respuesta: r }, 'Solicitud rechazada'); });
   box.querySelectorAll('[data-adent]').forEach(b => b.onclick = () => { const x = sol.find(y => y.id === Number(b.dataset.adent)); if (!confirm(`¿Confirmas que entregaste ${COP(x.valor)} a ${x.empleado}? Queda como adelanto de salario de este mes en la nómina.`)) return;
     ir('nom_admin_entregar_adelanto', { p_id: x.id, p_medio: box.querySelector(`[data-admed="${x.id}"]`).value }, 'Entrega registrada'); });
+}
+// Comentarios que cada empleado escribe sobre su mayor descuadre antes de marcar entrada
+async function pintarIniDcom() {
+  let L = []; try { L = await rpc('adm_descuadre_comentarios', { p_dias: 1 }); } catch (e) { }
+  const box = $('iniDcom'); box.classList.toggle('hidden', !L.length); if (!L.length) return;
+  box.innerHTML = `<h2>💬 Comentarios sobre descuadres <span class="muted">últimas 24 h · ${L.length}</span></h2>
+    <p class="muted" style="margin:4px 0 8px">Antes de marcar entrada, cada empleado comenta su mayor descuadre histórico.</p>
+    ${L.map(c => `<div style="padding:6px 0;border-top:1px solid #eef2ef;font-size:14px"><b>${esc(c.empleado)}</b> · <span style="color:${Number(c.diferencia) < 0 ? 'var(--rojo)' : 'inherit'};font-weight:700">${Number(c.diferencia) < 0 ? 'faltante' : 'sobrante'} ${COP(Math.abs(c.diferencia || 0))}</span> <span class="muted">(${esc(c.caja || '')} · ${c.fecha_arqueo ? fechaCorta(c.fecha_arqueo) : ''})</span> <span class="muted" style="font-size:12px">· ${hora(c.creado)}</span>
+      <div>“${esc(c.comentario)}”</div></div>`).join('')}`;
 }
 // ---- Buzón (reportes y sugerencias con captura) y avisos ----
 const REP_T = { falla: '🐞 Falla', mejora: '💡 Idea', solicitud: '🙋 Solicitud', otro: 'Otro' }, REP_E = { nuevo: 'Nuevo', visto: 'Visto', en_proceso: 'En proceso', resuelto: 'Resuelto' };
