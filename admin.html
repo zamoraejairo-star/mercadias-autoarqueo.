@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230134012';
+  var V = '20261230182900';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230134012"></script>
-<script defer src="ventas.js?v=20261230134012"></script>
+<script src="recargos.js?v=20261230182900"></script>
+<script defer src="ventas.js?v=20261230182900"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -881,7 +881,7 @@ async function pintarIniMovs() {
   const chip = (d, c, confirmada) => `<span class="chip" style="display:inline-flex;align-items:center;gap:6px;margin:2px;cursor:default">${esc(c.caja)}${E.empresas.length > 1 && c.empresa ? ` <span class="muted" style="font-size:11px">${esc(c.empresa.split(' ')[0])}</span>` : ''}
     <button class="btn peq ${confirmada ? 'sec' : 'sec'}" style="padding:2px 8px;font-size:12px" data-sm="${d.fecha}|${c.empresa_id}|${c.usuario_id || ''}|${confirmada ? 0 : 1}" title="${confirmada ? 'Volver a ponerla en la alerta' : 'Confirmar que no tuvo movimientos'}">${confirmada ? '↩︎ Deshacer' : 'No tuvo'}</button></span>`;
   box.innerHTML = `<h2>Días sin movimientos <span class="muted">${n} caja${n === 1 ? '' : 's'}-día</span></h2>
-    <p class="muted" style="margin:4px 0 8px">Estas cajas no tienen ningún movimiento ese día. Pega el texto con los movimientos del día, o toca <b>"No tuvo"</b> en la caja para confirmar que no hubo movimientos (se puede deshacer).</p>
+    <p class="muted" style="margin:4px 0 8px">Estas cajas no tienen ningún movimiento ese día. Pega el texto con los movimientos del día, o toca <b>"No tuvo"</b> en la caja para confirmar que no hubo movimientos (se puede deshacer). <b>Desde el 30 de diciembre</b>, si la caja tenía base, "No tuvo" no la exime del arqueo: el responsable igual debe contar y devolver la base; mientras no lo haga, la base cuenta como faltante.</p>
     ${n ? `<div style="max-height:320px;overflow:auto">${pend.map((d, i) => `<div style="padding:6px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:13px;min-width:120px">${fechaCorta(d.fecha)}</b>
       <span style="flex:1">${d.cajas.map(c => chip(d, c, false)).join('')}</span><button class="btn peq sec" data-movdia="${i}">📝 Pegar movimientos</button></div>`).join('')}</div>` : '<p class="muted">No quedan cajas pendientes.</p>'}
     ${nc ? `<button class="btn peq sec" id="smVerConf" style="margin-top:8px">${abierto ? '▾' : '▸'} Confirmadas sin movimientos (${nc})</button>
