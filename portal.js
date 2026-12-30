@@ -128,7 +128,8 @@
       else if (j && j.entrada) L.push({ e: 'done', t: 'Registrar entrada', s: 'Completado · ' + hora(j.entrada) });
       else if (asis) L.push({ e: 'pend', t: 'Registrar entrada', s: 'Marca tu entrada al llegar', a: ir('pAsis', '#asisAcciones') });
       if (cfg.req_caja && j && j.entrada && !j.salida && CB && (CB.cajas || []).length) {
-        if (CB.declarada) L.push({ e: CB.declarada.coincide === false ? 'val' : 'done', t: 'Declarar base de caja', s: (CB.declarada.coincide === false ? 'Novedad reportada · ' : 'Completado · ') + COP(CB.declarada.base) });
+        if (!CB.declarada && store.get('sinCaja_' + cfg.hoy)) L.push({ e: 'done', t: 'Caja de hoy', s: 'Trabajas sin caja · si vas a usar una, confirma su base', a: () => { store.del('sinCaja_' + cfg.hoy); irA('pAsis'); setTimeout(() => pedirCajaBase(true), 200); } });
+        else if (CB.declarada) L.push({ e: CB.declarada.coincide === false ? 'val' : 'done', t: 'Declarar base de caja', s: (CB.declarada.coincide === false ? 'Novedad reportada · ' : 'Completado · ') + COP(CB.declarada.base) });
         else L.push({ e: 'pend', t: 'Declarar base de caja', s: 'Confirma tu caja y la base de hoy', a: () => { irA('pAsis'); setTimeout(() => pedirCajaBase(true), 200); } });
       }
       if (j && j.pendientes && Object.keys(j.pendientes).length) L.push({ e: 'val', t: 'Marcación por validar', s: 'El administrador debe validar una de tus horas', a: ir('pAsis', '#asisLineas') });
