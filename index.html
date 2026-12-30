@@ -623,7 +623,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230100846';
+  var V = '20261230101026';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1409,7 +1409,7 @@ $('bConfirmar').onclick = async () => {
     toast(r.motivo_validacion === 'sin_foto' ? '✓ Registrado sin foto: queda por validar del administrador y no suma en el arqueo hasta que lo valide.' : r.motivo_validacion === 'post_arqueo' ? '✓ Registrado. Esta caja ya fue arqueada: el arqueo se actualizó y el movimiento queda pendiente de validación del administrador.'
       : r.validacion ? '✓ Registrado. Queda pendiente de validación.' : `✓ Movimiento registrado a las ${hora(r.creado)}`);
     cargarHoy(); if (r.validacion) cargarAtrasados();
-  } catch (e) { if (token) { $('cErr').textContent = msgError(e); if (String(e && e.message).includes('FALTA_CAJA_BASE')) { store.del('sinCaja_' + cfg.hoy); pedirCajaBase(true); } } }
+  } catch (e) { if (token) $('cErr').textContent = msgError(e); }
   finally { b.disabled = false; b.textContent = 'Confirmar'; }
 };
 
@@ -2050,7 +2050,7 @@ async function pedirCajaBase(forzar) {
           : `<button class="btn" id="obSi" style="margin-top:6px">✅ Sí, hay ${COP(c0.base_sistema)}</button><button class="btn sec" id="obOtro" style="margin-top:8px">Hay otro valor (reportar novedad)</button>`}`
       : '<p class="muted" style="margin-top:10px">Elige la caja para ver su base.</p><div class="error" id="obErr"></div>'}
       <button class="btn sec" id="obNo" style="margin-top:12px">Omitir por ahora</button>
-      <p class="muted" style="font-size:13px;margin-top:8px;text-align:center">Si más tarde te toca usar una caja, la eliges desde Asistencia${cfg.req_caja ? ' antes de reportar movimientos en ella' : ''}.</p>`;
+      <p class="muted" style="font-size:13px;margin-top:8px;text-align:center">Puedes reportar tus movimientos todo el día. Si más tarde te toca usar una caja, la eliges desde Asistencia.</p>`;
     $('obCajas').querySelectorAll('[data-obc]').forEach(b => b.onclick = () => { selC = b.dataset.obc; otro = false; pintar(); });
     if ($('obBase')) { $('obBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; }; $('obBase').focus(); }
     if ($('obOtro')) $('obOtro').onclick = () => { otro = true; pintar(); };
@@ -2710,6 +2710,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261230100846"></script>
+<script src="portal.js?v=20261230101026"></script>
 </body>
 </html>
