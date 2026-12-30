@@ -69,7 +69,7 @@ function nomPost() {
   autoPerfiles();
   try { if (typeof autoProvCero === 'function') autoProvCero(); } catch (e) { }
   S.days = S.days.filter(d => !d._virt); S.pays = S.pays.filter(p => !p._virt);
-  // Descuadres de los arqueos del aplicativo: suma de valores absolutos por empleado y mes (1.ª y 2.ª quincena).
+  // Descuadres de los arqueos del aplicativo: solo faltantes, por empleado y mes (1.ª y 2.ª quincena). Los sobrantes no se descuentan.
   // Si registras a mano los descuadres de un mes en la nómina, ese valor manda.
   S.cuadres = (S.cuadres || []).filter(c => !c._virt);
   const cuW = {};

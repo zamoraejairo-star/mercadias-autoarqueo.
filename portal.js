@@ -215,7 +215,7 @@
         <div style="font-size:18px;font-weight:800;margin:2px 0 8px">${hoyT.map(x => esc(x.caja)).join(', ')}${(cfg.empresas || []).length > 1 ? ` · ${esc(hoyT[0].empresa)}` : ''}</div>
         <button class="btn" id="iniArq">${IC('calc')} Realizar arqueo${hoyT.length === 1 ? ' de caja ' + esc(hoyT[0].caja) : ''}</button></div>` : '';
     const res = d ? `<div class="ph" style="margin-top:2px"><b style="flex:1">Mis resultados del mes</b><button class="link" data-ir="pArq" style="font-size:13px">Ver detalle ›</button></div>
-        <div class="fs"><div class="f"><small>Faltantes (${d.n_faltantes || 0})</small><b>${COP(d.faltantes)}</b></div><div class="s"><small>Sobrantes (${d.n_sobrantes || 0})</small><b>${COP(d.sobrantes)}</b></div></div>
+        <div class="fs"><div class="f"><small>Faltantes (${d.n_faltantes || 0})</small><b>${COP(d.faltantes)}</b></div><div class="s"><small>Sobrantes (${d.n_sobrantes || 0})</small><b>${COP(d.sobrantes)}</b></div></div><div class="muted" style="font-size:12px">De tu nómina solo se descuentan los faltantes${+d.pendientes ? ' y los arqueos sin hacer' : ''}; los sobrantes no.</div>
         ${+d.pendientes ? `<div class="kv"><span>Arqueos sin hacer o sin conteo (${d.n_pendientes})</span><b>${COP(d.pendientes)}</b></div>` : ''}` : (INI.t ? '' : '<div class="skel"></div><div class="skel" style="width:60%"></div>');
     return { h: `<div class="mc">${cab('calc', 'Autoarqueo', 'Realiza el arqueo de tu caja y consulta tu historial.', kpi, 'pArq')}${caja}${res}
       ${!hoyT.length ? `<button class="btn sec" data-ir="pArq">Ir a Autoarqueo</button>` : ''}</div>`,

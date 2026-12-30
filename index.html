@@ -606,7 +606,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229181240';
+  var V = '20261229215207';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1641,7 +1641,7 @@ function pintarDespMain() {
       ${c ? `<div class="kpis" style="margin-top:12px">
         <div class="kpi"><small>Pagos recibidos del mes</small><b>${COP(c.pagos)}</b></div>
         <div class="kpi mio"><small>Saldo pendiente de pago</small><b>${COP(Math.max(0, c.saldo || 0))}</b><span>${x.borrador ? 'A la fecha; puede cambiar' : 'Del mes'}</span></div>
-        ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Faltantes y sobrantes del mes</span></div>` : ''}</div>` : ''}
+        ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Faltantes del mes (los sobrantes no se descuentan)</span></div>` : ''}</div>` : ''}
       ${x.borrador ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Es un borrador: los valores son lo causado hasta hoy y no son un pago definitivo.</p>' : ''}`;
     $('dmVer').onclick = () => verDesp(m);
   }
@@ -2544,9 +2544,9 @@ async function mostrarDescuadres() {
   const mes = mesTxt(r.mes).split(' de ')[0];
   await new Promise(res => {
     $('avBox').innerHTML = `<div style="font-size:12px;font-weight:800;color:#c0392b;letter-spacing:.4px;text-transform:uppercase">🧮 Tus descuadres de ${esc(mes)}</div>
-      <h2 style="margin:6px 0 2px;font-size:30px;color:#c0392b">${COP(r.total)}</h2><p class="muted" style="margin:0 0 10px">Se descuentan de tu nómina y de tu disponible para adelantos.</p>
+      <h2 style="margin:6px 0 2px;font-size:30px;color:#c0392b">${COP(r.total)}</h2><p class="muted" style="margin:0 0 10px">Se descuentan de tu nómina y de tu disponible para adelantos. Solo se descuentan los faltantes; los sobrantes no.</p>
       <div class="linea"><span>🔻 Faltantes <span class="muted">(${r.n_faltantes} arqueo${+r.n_faltantes === 1 ? '' : 's'})</span></span><b>${COP(r.faltantes)}</b></div>
-      <div class="linea"><span>🔺 Sobrantes <span class="muted">(${r.n_sobrantes} arqueo${+r.n_sobrantes === 1 ? '' : 's'})</span></span><b>${COP(r.sobrantes)}</b></div>
+      <div class="linea"><span>🔺 Sobrantes <span class="muted">(${r.n_sobrantes} arqueo${+r.n_sobrantes === 1 ? '' : 's'} · no se descuentan)</span></span><b style="color:var(--gris)">${COP(r.sobrantes)}</b></div>
       ${+r.pendientes ? `<div class="linea"><span>⏳ Arqueos sin hacer o sin conteo <span class="muted">(${r.n_pendientes})</span></span><b>${COP(r.pendientes)}</b></div>` : ''}
       <p style="font-size:14px;line-height:1.5;margin:12px 0">Para bajarlos: haz tus arqueos pendientes, reporta todos tus movimientos y reclama los "Movimientos sin reportante" que sean tuyos.</p>
       <div style="height:6px;background:#e9eeeb;border-radius:3px;overflow:hidden;margin-bottom:8px"><div id="descBar" style="height:100%;width:0;background:#1f6f43;transition:width 5s linear"></div></div>
@@ -2634,6 +2634,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229181240"></script>
+<script src="portal.js?v=20261229215207"></script>
 </body>
 </html>
