@@ -377,7 +377,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230010218';
+  var V = '20261230020311';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +407,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230010218"></script>
-<script defer src="ventas.js?v=20261230010218"></script>
+<script src="recargos.js?v=20261230020311"></script>
+<script defer src="ventas.js?v=20261230020311"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -712,7 +712,7 @@ async function pintarIniAdel() {
   box.innerHTML = `<h2>Solicitudes de adelanto <span class="muted">${sol.length}</span></h2>
     <p class="muted" style="margin:4px 0 8px">Las de salario son del mes en curso; las de liquidación, de la liquidación de prestaciones del mes. Cada una indica si es para hoy o para un día programado. Primero autoriza; cuando entregues el dinero, marca "Entregado" y queda registrado en la nómina como adelanto de salario.</p>
     ${sol.map(x => `<div style="padding:8px 0;border-top:1px solid #eef2ef;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b>${x.estrellas ? ` <span style="color:#e0a100">${'★'.repeat(x.estrellas)}</span>` : ''}${x.estrellas >= 4 ? ' <span class="badge ok">Prioridad</span>' : ''} · <b>${COP(x.valor)}</b>${x.tipo === 'liquidacion' ? ' <span class="badge" style="background:#eaf1fe;color:#2563eb">De liquidación</span>' : ''} ${x.para_fecha ? `<span class="badge ${x.para_fecha <= x.hoy ? 'pendiente' : ''}">${x.para_fecha === x.hoy ? 'Para hoy' : x.para_fecha < x.hoy ? 'Era para el ' + fechaCorta(x.para_fecha) : 'Para el ' + fechaCorta(x.para_fecha)}</span> ` : ''}<span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
+      <span style="flex:1;min-width:200px"><b>${esc(x.empleado)}</b>${x.estrellas ? ` <span style="color:#e0a100">${'★'.repeat(x.estrellas)}</span>` : ''}${x.estrellas >= 4 ? ' <span class="badge ok">Prioridad</span>' : ''} · <b>${COP(x.valor)}</b>${x.empresa ? ` <span class="badge">${esc(x.empresa)}</span>` : ''}${x.tipo === 'liquidacion' ? ' <span class="badge" style="background:#eaf1fe;color:#2563eb">De liquidación</span>' : ''} ${x.para_fecha ? `<span class="badge ${x.para_fecha <= x.hoy ? 'pendiente' : ''}">${x.para_fecha === x.hoy ? 'Para hoy' : x.para_fecha < x.hoy ? 'Era para el ' + fechaCorta(x.para_fecha) : 'Para el ' + fechaCorta(x.para_fecha)}</span> ` : ''}<span class="badge ${x.estado === 'autorizada' ? 'ok' : 'pendiente'}">${x.estado === 'autorizada' ? 'Autorizado · por entregar' : 'Por autorizar'}</span>
         <br><span class="muted" style="font-size:12px">${fechaCorta(String(x.creado).slice(0, 10))} ${hora(x.creado)}${x.nota ? ' · ' + esc(x.nota) : ''}${x.disponible != null ? ' · disponible ' + COP(x.disponible) : ''}${x.otro_mes ? ' · <span style="color:var(--rojo)">de un mes anterior: solo se puede rechazar</span>' : ''}</span></span>
       ${x.estado === 'pendiente' ? `${x.otro_mes ? '' : `<button class="btn peq" data-adok="${x.id}">Autorizar</button>`} <button class="btn peq rojo" data-adno="${x.id}">Rechazar</button>`
         : `<select data-admed="${x.id}" style="padding:6px 8px">${MED.map(m => `<option>${m}</option>`).join('')}</select> <button class="btn peq" data-adent="${x.id}">Entregado</button> <button class="btn peq sec" data-adno="${x.id}">Rechazar</button>`}</div>`).join('')}`;
@@ -2738,7 +2738,8 @@ async function pintarDespMeses() {
   if (!L.length) { $('despMeses').innerHTML = '<p class="muted">Aún no hay desprendibles preparados. Toca "Recalcular desde la nómina".</p>'; return; }
   const meses = [...new Set(L.map(x => x.periodo.slice(0, 7)))].sort().reverse();
   let mes = $('despMeses').dataset.mes; if (!meses.includes(mes)) mes = meses[0];
-  const filas = L.filter(x => x.periodo === mes), liqDe = x => L.find(y => y.empleado_id === x.empleado_id && y.periodo === x.periodo + '-L');
+  const filas = L.filter(x => x.periodo === mes), liqDe = x => L.find(y => y.empleado_id === x.empleado_id && (y.contrato || '') === (x.contrato || '') && y.periodo === x.periodo + '-L');
+  const multi = id => new Set(L.filter(y => y.empleado_id === id).map(y => y.contrato || '')).size > 1;
   const pub = m => L.filter(x => x.periodo.slice(0, 7) === m && x.publicado).length;
   let est = null; try { est = await rpc('nom_auto_estado'); } catch (e) { }
   const hace = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
@@ -2747,16 +2748,16 @@ async function pintarDespMeses() {
   $('despMeses').innerHTML = estH + `<label style="margin-top:4px">Mes</label>
     <div class="chips" style="margin:4px 0 10px">${meses.map(m => `<button class="chip ${m === mes ? 'on' : ''}" data-dmes="${m}">${mn(m)}${pub(m) ? ` <span class="muted" style="font-size:11px">· ${pub(m)} publ.</span>` : ''}</button>`).join('')}</div>
     <div class="scroll"><table><tr><th>Empleado</th><th class="n">Neto</th><th>Estado y acciones</th></tr>
-    ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}`; return `<tr>
-      <td><b>${esc(x.empleado)}</b>${liqDe(x) ? `<div style="font-size:12px">＋ 📄 Liquidación ${COP(liqDe(x).neto)} <button class="link" data-dver="${x.empleado_id}|${x.periodo}-L">ver</button> <span class="muted">(también visible para el empleado)</span></div>` : ''}${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
+    ${filas.map(x => { const k = `${x.empleado_id}|${x.periodo}|${x.contrato || ''}`; return `<tr>
+      <td><b>${esc(x.empleado)}</b>${multi(x.empleado_id) ? ` <span class="badge">${esc(x.empresa || 'Contrato')}</span>` : ''}${liqDe(x) ? `<div style="font-size:12px">＋ 📄 Liquidación ${COP(liqDe(x).neto)} <button class="link" data-dver="${x.empleado_id}|${x.periodo}-L|${x.contrato || ''}">ver</button> <span class="muted">(también visible para el empleado)</span></div>` : ''}${x.modulo === 'no' ? '<div class="muted" style="font-size:12px">Módulo oculto en su ficha</div>' : ''}</td>
       <td class="n" style="white-space:nowrap"><b style="color:${Number(x.neto) < 0 ? 'var(--rojo)' : 'inherit'}">${COP(x.neto)}</b>${x.borrador ? '<div class="muted" style="font-size:12px">borrador</div>' : ''}</td>
       <td><span class="badge ok">El empleado lo ve en tiempo real</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn peq sec" data-dver="${k}">Ver</button></div></td></tr>`; }).join('')}</table></div>`;
-  const par = k => { const [emp, per] = k.split('|'); return { p_emp: emp, p_periodo: per }; };
+  const par = k => { const [emp, per, ctr] = k.split('|'); return { p_emp: emp, p_periodo: per, p_contrato: ctr || '' }; };
   $('despMeses').querySelectorAll('[data-dmes]').forEach(b => b.onclick = () => { $('despMeses').dataset.mes = b.dataset.dmes; pintarDespMeses(); });
   $('despMeses').querySelectorAll('[data-dver]').forEach(b => b.onclick = () => verDespAdmin(par(b.dataset.dver)));
-  $('despMeses').querySelectorAll('[data-dpub]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dpub), p_publicar: true }); toast('Desprendible publicado'); pintarDespMeses(); } catch (e) { toast(e.message); b.disabled = false; } });
-  $('despMeses').querySelectorAll('[data-dqui]').forEach(b => b.onclick = async () => { if (!confirm('¿Ocultar este desprendible al empleado?')) return; try { await rpc('nom_admin_desp_publicar', { ...par(b.dataset.dqui), p_publicar: false }); toast('Desprendible oculto'); pintarDespMeses(); } catch (e) { toast(e.message); } });
+  $('despMeses').querySelectorAll('[data-dpub]').forEach(b => b.onclick = async () => { b.disabled = true; try { await rpc('nom_admin_desp_publicar', { p_emp: par(b.dataset.dpub).p_emp, p_periodo: par(b.dataset.dpub).p_periodo, p_publicar: true }); toast('Desprendible publicado'); pintarDespMeses(); } catch (e) { toast(e.message); b.disabled = false; } });
+  $('despMeses').querySelectorAll('[data-dqui]').forEach(b => b.onclick = async () => { if (!confirm('¿Ocultar este desprendible al empleado?')) return; try { await rpc('nom_admin_desp_publicar', { p_emp: par(b.dataset.dqui).p_emp, p_periodo: par(b.dataset.dqui).p_periodo, p_publicar: false }); toast('Desprendible oculto'); pintarDespMeses(); } catch (e) { toast(e.message); } });
 }
 async function verDespAdmin(k) {
   let r; try { r = await rpc('nom_admin_desp_ver', k); } catch (e) { toast(e.message); return; }

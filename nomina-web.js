@@ -47,6 +47,14 @@ async function webRecargar() {
   nomPost(); toast("Datos actualizados");
 }
 
+/* ---- Contratos con varias empresas: cada contrato es una ficha propia ligada a la persona (personId) ---- */
+const personaDe = e => (e && e.personId) || (e && e.id);
+// Lo que pasa en una empresa va al contrato con esa empresa; si no tiene contrato con ella, al principal
+function contratoPara(pid, empresa) {
+  const up = s => String(s || "").trim().toUpperCase(), c = S.employees.find(e => e.personId === pid && !e.retiredOn && empresa && up(e.company) === up(empresa));
+  return c ? c.id : pid;
+}
+const marcasDe = e => (WEB.marcas || []).filter(m => m.empleado_id === personaDe(e) && contratoPara(m.empleado_id, m.empresa) === e.id);
 /* ---- marcas → días y horas ---- */
 const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7, dayHrs2026: e.dayHrs2026 || 9 });
 // Un solo aplicativo: todo empleado activo del aplicativo tiene su ficha de nómina. Si falta, se crea sola con sus datos
@@ -74,7 +82,7 @@ function nomPost() {
   S.cuadres = (S.cuadres || []).filter(c => !c._virt);
   const cuW = {};
   // Todos los descuadres se suman al mes y se descuentan de inmediato (ver cuDiferido en la nómina)
-  (WEB.descuadres || []).forEach(d => { const k = d.empleado_id + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: d.empleado_id, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
+  (WEB.descuadres || []).forEach(d => { const eid = contratoPara(d.empleado_id, d.empresa), k = eid + "_" + d.fecha.slice(0, 7), x = cuW[k] = cuW[k] || { empId: eid, ym: d.fecha.slice(0, 7), q1: 0, q2: 0, n: 0 };
     if (+d.fecha.slice(8, 10) <= 15) x.q1 += +d.valor; else x.q2 += +d.valor; x.n++; });
   Object.entries(cuW).forEach(([k, x]) => { if (S.cuadres.some(c => c.id === k)) return;
     S.cuadres.push({ id: k, empId: x.empId, ym: x.ym, amount: x.q1 + x.q2, q1: x.q1, q2: x.q2, n: x.n, at: new Date().toISOString(), _virt: true, _web: true }); });
@@ -82,10 +90,10 @@ function nomPost() {
   const ids = new Set(S.employees.map(e => e.id));
   S.employees.forEach(e => {
     if (!isLabor(e)) return;
-    const calc = Recargos.calcular(WEB.marcas.filter(m => m.empleado_id === e.id), perfilDe(e), MARCAS_DESDE);
+    const mE = marcasDe(e), calc = Recargos.calcular(mE, perfilDe(e), MARCAS_DESDE);
     Object.entries(calc).forEach(([d, r]) => {
       const id = dayKey(e.id, d), en = S.days.find(x => x.id === id);
-      const m = WEB.marcas.find(x => x.empleado_id === e.id && x.fecha === d);
+      const m = mE.find(x => x.fecha === d);
       r.pendMarca = !!(m && m.pendientes && Object.keys(m.pendientes).length);
       // 2026: si trabajó menos que su jornada ordinaria de la ficha, las horas que faltan se descuentan solas
       const neg = d <= "2026-12-31" && !r.libre && !r.pendMarca && +r.tot > 0 ? Math.max(0, Math.round((jornadaDia(e, d) - +r.tot) * 100) / 100) : 0;
@@ -107,20 +115,20 @@ function nomPost() {
   const hoyW = new Date(Date.now() - 5 * 3600e3), hoyS = hoyW.toISOString().slice(0, 10), tarde = hoyW.getUTCHours() >= 21;
   S.employees.forEach(e => {
     if (!isLabor(e)) return;
-    const w = WEB.empleados.find(x => x.id === e.id);
+    const w = WEB.empleados.find(x => x.id === personaDe(e));
     if (!w || ((w.modulos || {}).asis || "editar") !== "editar") return;
     let d = [MARCAS_DESDE, (w.creado || "").slice(0, 10), e.hire || ""].sort().pop();
     for (; d < hoyS || (d === hoyS && tarde); d = addDays(d, 1)) {
       if (e.retiredOn && d > e.retiredOn) break;
       const id = dayKey(e.id, d);
       if (S.days.some(x => x.id === id)) continue;
-      if (WEB.marcas.some(m => m.empleado_id === e.id && m.fecha === d)) continue;
-      S.days.push({ id, empId: e.id, date: d, kind: "rest", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: (WEB.descansos || []).some(x => x.empleado_id === e.id && x.fecha === d) ? "El empleado declaró descanso · por confirmar en Asistencias" : "Sin marcas en el aplicativo · por confirmar en Asistencias", _virt: true, _sinMarca: true });
+      if (WEB.marcas.some(m => m.empleado_id === personaDe(e) && m.fecha === d)) continue;
+      S.days.push({ id, empId: e.id, date: d, kind: "rest", confirmed: true, hed: 0, hen: 0, rn: 0, hd: 0, hneg: 0, note: (WEB.descansos || []).some(x => x.empleado_id === personaDe(e) && x.fecha === d) ? "El empleado declaró descanso · por confirmar en Asistencias" : "Sin marcas en el aplicativo · por confirmar en Asistencias", _virt: true, _sinMarca: true });
     }
   });
   WEB.adelantos.forEach(a => {
     if (!ids.has(a.empleado_id) || a.verificacion === "rechazado") return;
-    S.pays.push({ id: "mov-" + a.id, empId: a.empleado_id, kind: "adelanto", concept: "salario", amount: +a.valor, date: a.fecha, period: a.fecha.slice(0, 7), method: "Efectivo", src: "caja",
+    S.pays.push({ id: "mov-" + a.id, empId: contratoPara(a.empleado_id, a.empresa), kind: "adelanto", concept: "salario", amount: +a.valor, date: a.fecha, period: a.fecha.slice(0, 7), method: "Efectivo", src: "caja",
       note: "Movimiento #" + a.id + " · " + a.empresa + (a.reportante ? " · lo registró " + a.reportante : "") + (a.verificacion === "por_verificar" ? " · falta que el empleado confirme" : ""), _virt: true });
   });
   render();
@@ -155,7 +163,8 @@ async function nomSyncInt() {
     const web = new Set(WEB.empleados.map(x => x.id));
     const desp = [], disp = [];
     S.employees.forEach(e => {
-      if (!web.has(e.id) || !e.hire) return;
+      if (!web.has(personaDe(e)) || !e.hire) return;
+      const per = personaDe(e), ctr = per === e.id ? "" : e.id;
       meses.forEach(ym => {
         if (ym > ymHoy || e.hire.slice(0, 7) > ym || (e.retiredOn && e.retiredOn.slice(0, 7) < ym)) return;
         const fin = S.liqs.find(l => l.empId === e.id && l.type === "final" && l.period === ym), men = S.liqs.find(l => l.empId === e.id && l.type === "mensual" && l.period === ym);
@@ -164,17 +173,17 @@ async function nomSyncInt() {
         if (liq === null) liq = fin;
         else if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: e.id, period: ym, date: hoyS, days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
         const d = slipModel(liq);
-        desp.push({ empleado_id: e.id, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
+        desp.push({ empleado_id: per, contrato: ctr, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
           neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null,
           cuentas: (q => ({ devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo) }))(saldoInfo(e, ym)), ...movsMes(e, ym) } });
         // Desprendible de liquidación: el mes en que termina un periodo de prestaciones (diciembre, aniversario o fin de contrato), o la liquidación de contrato
-        const liqD = fin && !men ? null : despLiquidacion(e, ym, fin || null, hoyS); if (liqD) desp.push({ empleado_id: e.id, periodo: ym + "-L", datos: liqD });
+        const liqD = fin && !men ? null : despLiquidacion(e, ym, fin || null, hoyS); if (liqD) desp.push({ empleado_id: per, contrato: ctr, periodo: ym + "-L", datos: liqD });
       });
       // Disponible para adelanto (mes en curso)
       if (!e.retiredOn && activeIn(e, ymHoy)) {
         // Saldo a cobrar del mes a hoy: devengado − descuentos − adelantos − descuadres − pagos de nómina
         const q = saldoInfo(e, ymHoy);
-        disp.push({ empleado_id: e.id, valor: Math.max(0, Math.round(q.saldo)), detalle: { devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo), ...movsMes(e, ymHoy) } });
+        disp.push({ empleado_id: per, contrato: ctr, valor: Math.max(0, Math.round(q.saldo)), detalle: { devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo), ...movsMes(e, ymHoy) } });
       }
     });
     if (desp.length) await sbc.rpc("nom_admin_desp_guardar", { p: desp });

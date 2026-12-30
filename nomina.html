@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230010218"></script>
-<script src="nomina-web.js?v=20261230010218"></script>
+<script src="recargos.js?v=20261230020311"></script>
+<script src="nomina-web.js?v=20261230020311"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -640,7 +640,7 @@ const METHODS = ["Efectivo", "Nequi", "Daviplata", "Transferencia", "Cheque"];
 const MOTIVOS = ["Terminación del contrato a término fijo", "Renuncia", "Mutuo acuerdo", "Despido con justa causa", "Despido sin justa causa", "Terminación de obra o labor"];
 
 /* ---------- reglas de negocio ---------- */
-const fullName = e => [e.nombre, e.apellido].filter(Boolean).join(" ");
+const fullName = e => [e.nombre, e.apellido].filter(Boolean).join(" ") + (e && e.personId ? " · " + (e.company || "otro contrato") : "");
 const initials = e => ((e.nombre || "?")[0] + ((e.apellido || "")[0] || (e.nombre || "").split(" ")[1]?.[0] || "")).toUpperCase();
 const empById = id => S.employees.find(e => e.id === id);
 const isLabor = e => !!mod(e).att; /* lleva asistencia */
@@ -1421,7 +1421,32 @@ function drawEmpleados() {
 function sheetEmpMore(id) {
   const e = empById(id); if (!e) return;
   const b = (act, l, ic, x = "") => `<button class="lrow" data-act="${act}" data-id="${id}" ${x}><span>${ico(ic, 18)} ${l}</span><b>›</b></button>`;
-  openSheet(fullName(e), `<div class="row-list">${b("adv", "Registrar adelanto", "adv")}${b("liq", "Liquidar el mes", "liq", `data-ym="${ymNow()}"`)}${b("nov-add", "Agregar bono, comisión o descuento", "plus")}${b("edit-emp", "Editar ficha", "file")}${b("deuda", "Saldo a deber", "pay")}</div>`);
+  openSheet(fullName(e), `<div class="row-list">${b("adv", "Registrar adelanto", "adv")}${b("liq", "Liquidar el mes", "liq", `data-ym="${ymNow()}"`)}${b("nov-add", "Agregar bono, comisión o descuento", "plus")}${b("edit-emp", "Editar ficha", "file")}${b("deuda", "Saldo a deber", "pay")}${e.personId ? "" : b("contrato-add", "Agregar contrato con otra empresa", "plus")}</div>
+    ${(() => { const otros = S.employees.filter(x => x.id !== e.id && ((x.personId || x.id) === (e.personId || e.id))); return otros.length ? `<p class="hint" style="margin-top:10px">Otros contratos de esta persona: ${otros.map(x => esc(x.company || "Sin empresa") + (x.retiredOn ? " (retirado)" : "")).join(", ")}. Cada contrato tiene su ficha, salario, jornada, liquidación y desprendible.</p>` : ""; })()}`);
+}
+// Un mismo empleado con contrato en otra empresa: se crea una ficha aparte, ligada a la persona
+function sheetContrato(id) {
+  const e = empById(id); if (!e || e.personId) return;
+  const ya = S.employees.filter(x => (x.personId || x.id) === e.id && !x.retiredOn).map(x => x.company);
+  const libres = (S.companies || []).filter(c => !ya.includes(c));
+  if (!libres.length) { toast("Esta persona ya tiene contrato con todas las empresas."); return; }
+  openSheet("Nuevo contrato · " + fullName(e), `<p class="hint">Queda como un contrato aparte: su propio salario, jornada, liquidación y desprendible. La asistencia, los faltantes de caja y los adelantos de esa empresa se cargan a este contrato.</p>
+    <label>Empresa<select id="ncCo">${libres.map(c => `<option>${esc(c)}</option>`).join("")}</select></label>
+    <label>Cargo<input id="ncCargo" value="${esc(e.cargo || "")}"></label>
+    <label>Salario mensual<input id="ncSal" inputmode="numeric" placeholder="$ 0"></label>
+    <label>Fecha de ingreso<input id="ncHire" type="date" value="${today()}"></label>
+    <label>Horas ordinarias por día (2026)<input id="ncHrs" inputmode="decimal" value="${e.dayHrs2026 || 9}"></label>
+    <div class="btns"><button class="btn primary" id="ncOk">Crear contrato</button></div>`);
+  $("#ncOk").onclick = () => {
+    const co = $("#ncCo").value, sal = +String($("#ncSal").value).replace(/\D/g, ""), hire = $("#ncHire").value;
+    if (!hire) { toast("Falta la fecha de ingreso."); return; }
+    const slug = String(co).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "").toLowerCase() || "empresa";
+    const base = { ...e }; ["photo", "createdAt", "pendDatos", "retiredOn", "notes", "_virt"].forEach(k => delete base[k]);
+    persist("employees", { ...base, id: e.id + "~" + slug, personId: e.id, company: co, cargo: $("#ncCargo").value.trim() || e.cargo || "", salary: sal, hire, cStart: hire, cEnd: "",
+      dayHrs2026: +String($("#ncHrs").value).replace(",", ".") || 9, vacTaken: 0, pendDatos: !sal,
+      notes: "Contrato con " + co + " de " + fullName(e) + " (creado el " + today() + ").", createdAt: new Date().toISOString() });
+    closeSheet(); toast("Contrato con " + co + " creado"); render();
+  };
 }
 
 
@@ -3207,6 +3232,7 @@ document.addEventListener("click", ev => {
     case "adm-edit": sheetAdm(id); break;
     case "nov-del": confirmSheet("¿Eliminar esta novedad?", "Se quita del mes y cambia la liquidación del empleado.", "Eliminar", () => { remove("adjs", id, true); render(); }); break;
     case "emp-more": sheetEmpMore(id); break;
+    case "contrato-add": sheetContrato(id); break;
     case "p-clear": F.pfrom = ""; F.pto = ""; render(); break;
     case "cochip": F.co = v || ""; render(); break;
     case "np-adv": { const i = $("#npE").value; closeSheet(); sheetAdv(i); break; }
