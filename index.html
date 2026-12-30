@@ -243,6 +243,20 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
   .cols{columns:3 320px}
 }
 @media (min-width:1500px){ .cols{columns:3 360px} }
+/* ---- Asistencia por mes ---- */
+.amnav{display:flex;gap:8px;align-items:center;margin-top:8px}.amnav select{flex:1;padding:10px 12px}.amnav .btn{width:44px;flex:none;font-size:20px;padding:0}
+.amcal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:12px}
+.amh{text-align:center;font-size:11.5px;font-weight:700;color:var(--gris)}
+.amc{aspect-ratio:1/1;min-height:40px;border-radius:10px;border:1px solid var(--borde);background:#fff;font:inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;padding:2px;color:var(--texto)}
+.amc span{font-size:13px;font-weight:700;line-height:1}.amc small{font-size:10px;line-height:1;opacity:.9}
+.am-t{background:#247D4D;border-color:#247D4D;color:#fff}.am-t.am-i{background:#C18B28;border-color:#C18B28}
+.am-ta{background:#CFE5D7;border-color:#CFE5D7;color:#154F32}.am-ta.am-i{background:#F3E3BE;border-color:#F3E3BE;color:#6b4a0c}
+.am-d{background:#EEF2EF;color:var(--gris)}.am-s{background:#fff;border:2px dashed #C52C2C;color:#C52C2C}
+.am-n{background:transparent;border-color:transparent;color:#B9C4BD;cursor:default}.am-hoy{box-shadow:0 0 0 2px var(--verde) inset}
+.amley{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:var(--gris)}
+.amley i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:5px;vertical-align:-1px;border:1px solid var(--borde)}
+.amley i.am-s{border:2px dashed #C52C2C}.amley i.am-t{border-color:#247D4D}.amley i.am-t.am-i{border-color:#C18B28}
+
 /* ---- Desprendible ---- */
 .dm-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .dm-neto{font-size:36px;font-weight:800;color:var(--verde);letter-spacing:-.02em;margin:2px 0 4px}
@@ -445,6 +459,9 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
       </div>
       <div class="card"><h2>Línea de tiempo del día</h2><div id="asisLineas" class="tline" style="margin-top:10px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
       <div class="card"><h2>Últimos 7 días</h2><div id="asis7" class="muted" style="margin-top:6px">Cargando…</div></div>
+      <div class="card" id="cardAsisMes"><div class="top"><h2>Mi asistencia por mes</h2></div>
+        <div class="amnav"><button class="btn sec peq" id="amPrev" aria-label="Mes anterior">‹</button><select id="amSel" aria-label="Mes"></select><button class="btn sec peq" id="amNext" aria-label="Mes siguiente">›</button></div>
+        <div id="asisMes" class="muted" style="margin-top:8px">Cargando…</div></div>
       <div class="card"><h2>Mis registros recientes</h2><div id="asisHist" class="muted" style="margin-top:6px">Cargando…</div></div>
       </div>
     </div>
@@ -606,7 +623,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261229215207';
+  var V = '20261230010218';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1755,7 +1772,7 @@ async function cargarAsis() {
   $('asisReloj').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Bogota' });
   try { asis = await rpc('asis_estado', { p_token: token }); pintarAsis(); }
   catch (e) { if (token) $('asisErr').textContent = msgError(e); }
-  cargarAsis7();
+  cargarAsis7(); cargarAsisMes();
   if (marcaAsis()) rpc('asis_cajas_entrada', { p_token: token }).then(x => { CB = x; pintarAvisoBase(); }).catch(() => {});
   try {
     const h = await rpc('asis_mis', { p_token: token });
@@ -1765,6 +1782,51 @@ async function cargarAsis() {
 }
 
 // Resumen de los últimos 7 días y último día descansado
+// ---- Asistencia por mes: resumen de cada mes y calendario del mes elegido ----
+let AM = null, amMes = null;
+const hTxtM = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' m'; };
+const AM_EST = { trabajo: ['Trabajado', 'am-t'], jornada_admin: ['Trabajado (registrado por el administrador)', 'am-ta'], descanso: ['Descanso', 'am-d'], descanso_admin: ['Descanso (marcado por el administrador)', 'am-d'],
+  sin_marcar: ['Sin marcar', 'am-s'], sin_registro: ['Sin registro en el aplicativo', 'am-n'], antes: ['Antes de tu ingreso', 'am-n'], futuro: ['', 'am-n'], hoy: ['Hoy', 'am-h'] };
+async function cargarAsisMes(ym) {
+  const box = $('asisMes'); if (!box) return;
+  try { AM = await rpc('asis_meses', { p_token: token, p_ym: ym || amMes || null }); } catch (e) { box.textContent = msgError(e); return; }
+  amMes = AM.mes;
+  const meses = (AM.meses || []).filter(m => m.trabajados || m.descansos || m.sin_marcar || m.ym === AM.mes);
+  const cap = t => t.replace(/^\w/, c => c.toUpperCase());
+  $('amSel').innerHTML = meses.map(m => `<option value="${m.ym}" ${m.ym === AM.mes ? 'selected' : ''}>${cap(mesTxt(m.ym))}</option>`).join('');
+  const i = meses.findIndex(m => m.ym === AM.mes);
+  $('amPrev').disabled = i < 0 || i >= meses.length - 1; $('amNext').disabled = i <= 0;
+  $('amSel').onchange = () => cargarAsisMes($('amSel').value);
+  $('amPrev').onclick = () => { if (meses[i + 1]) cargarAsisMes(meses[i + 1].ym); };
+  $('amNext').onclick = () => { if (meses[i - 1]) cargarAsisMes(meses[i - 1].ym); };
+  const m = (AM.meses || []).find(x => x.ym === AM.mes) || {}, ref = +AM.ref || 0, D = AM.dias || [];
+  const k = (t, v, sub, c) => `<div class="kpi ${c || ''}"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
+  const prom = m.con_horas ? m.horas / m.con_horas : 0;
+  // Calendario (semana de lunes a domingo)
+  const pad = (new Date(AM.mes + '-01T12:00:00').getDay() + 6) % 7;
+  const cel = d => { const e = AM_EST[d.estado] || [d.estado, 'am-o'], h = +d.horas || 0, inc = (d.estado === 'trabajo' && d.salida || d.estado === 'jornada_admin') && h > 0 && ref && h < ref - 0.017;
+    return `<button type="button" class="amc ${e[1]} ${inc ? 'am-i' : ''} ${d.fecha === AM.hoy ? 'am-hoy' : ''}" data-amd="${d.fecha}" title="${esc(e[0])}"><span>${+d.fecha.slice(8)}</span>${h ? `<small>${decTxt(h)}</small>` : d.estado === 'descanso' || d.estado === 'descanso_admin' ? '<small>desc.</small>' : d.estado === 'sin_marcar' ? '<small>!</small>' : ''}</button>`; };
+  box.classList.remove('muted');
+  box.innerHTML = `<div class="kpis">${k('Días trabajados', m.trabajados || 0)}${k('Descansos', m.descansos || 0)}${k('Horas registradas', m.horas ? hTxtM(+m.horas) : '—', m.horas ? decTxt(+m.horas) + ' h en ' + m.con_horas + ' día' + (m.con_horas === 1 ? '' : 's') : '')}
+      ${k('Promedio diario', prom ? hTxtM(prom) : '—', prom ? decTxt(prom) + ' h · referencia ' + String(ref).replace('.', ',') + ' h' : '')}${m.completas || m.incompletas ? k('Jornadas completas', m.completas, m.incompletas ? m.incompletas + ' incompleta' + (m.incompletas > 1 ? 's' : '') : '') : ''}${m.sin_marcar ? k('Días sin marcar', m.sin_marcar, '', 'mal') : ''}</div>
+    <div class="amcal"><div class="amh">L</div><div class="amh">M</div><div class="amh">M</div><div class="amh">J</div><div class="amh">V</div><div class="amh">S</div><div class="amh">D</div>${'<div></div>'.repeat(pad)}${D.map(cel).join('')}</div>
+    <div class="amley"><span><i class="am-t"></i>Trabajado</span><span><i class="am-t am-i"></i>Menos de ${String(ref).replace('.', ',')} h</span><span><i class="am-ta"></i>Registrado por el administrador</span><span><i class="am-d"></i>Descanso</span><span><i class="am-s"></i>Sin marcar</span></div>
+    ${meses.length > 1 ? `<details class="mfil" style="margin-top:12px"${matchMedia('(min-width:1024px)').matches ? ' open' : ''}><summary>Resumen de todos los meses</summary>
+      <table class="tl" style="font-size:12.5px"><tr><th>Mes</th><th class="n">Trab.</th><th class="n">Desc.</th><th class="n">Horas</th><th class="n">Prom.</th></tr>
+      ${meses.map(x => `<tr data-amm="${x.ym}" style="cursor:pointer${x.ym === AM.mes ? ';background:var(--claro)' : ''}"><td style="white-space:normal">${cap(mesTxt(x.ym)).replace(' de ', ' ')}${x.sin_marcar ? `<br><span class="st mal" style="font-size:11px">${x.sin_marcar} sin marcar</span>` : ''}</td><td class="n">${x.trabajados}</td><td class="n">${x.descansos}</td><td class="n">${+x.horas ? decTxt(+x.horas) : '—'}</td><td class="n">${x.con_horas ? decTxt(x.horas / x.con_horas) : '—'}</td></tr>`).join('')}</table>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Las horas salen de tus marcaciones del aplicativo y de las jornadas con hora que registró el administrador. Los meses anteriores al aplicativo pueden no tener horas.</p></details>` : ''}`;
+  box.querySelectorAll('[data-amm]').forEach(r => r.onclick = () => cargarAsisMes(r.dataset.amm));
+  box.querySelectorAll('[data-amd]').forEach(b => b.onclick = () => {
+    const d = D.find(x => x.fecha === b.dataset.amd), e = AM_EST[d.estado] || [d.estado], h = +d.horas || 0;
+    if (d.estado === 'futuro' || d.estado === 'antes') return;
+    $('avBox').innerHTML = `<div class="top"><h2 style="margin:0">${esc(fechaTxt(d.fecha))}</h2><button class="link" id="amX">Cerrar</button></div>
+      <div style="margin-top:8px"><span class="st ${d.estado === 'sin_marcar' ? 'mal' : /descanso/.test(d.estado) ? 'gris' : 'ok'}">${esc(e[0] || d.estado)}</span>${d.pendiente ? ' <span class="st inf">Marcación por validar</span>' : ''}${d.manual ? ' <span class="st pend">Ajustada</span>' : ''}</div>
+      <div style="margin-top:8px">${d.entrada ? `<div class="kv"><span>Entrada</span><b>${hora(d.entrada)}</b></div>` : ''}${d.salida ? `<div class="kv"><span>Salida</span><b>${hora(d.salida)}</b></div>` : ''}
+      ${h ? `<div class="kv"><span>Horas trabajadas</span><b>${hTxtM(h)} · ${decTxt(h)} h</b></div>${ref ? `<div class="kv"><span>Frente a tu referencia (${String(ref).replace('.', ',')} h)</span><b>${h - ref >= 0 ? '+' : '−'}${decTxt(Math.abs(h - ref))} h</b></div>` : ''}` : ''}</div>
+      ${d.estado === 'sin_marcar' ? '<p class="muted" style="font-size:13px">Ese día no quedó marcada asistencia ni descanso. Si trabajaste o descansaste, avísale al administrador.</p>' : ''}`;
+    $('ovAviso').classList.remove('hidden'); $('amX').onclick = () => $('ovAviso').classList.add('hidden');
+  });
+}
 async function cargarAsis7() {
   try {
     const r = await rpc('asis_resumen', { p_token: token });
@@ -2634,6 +2696,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261229215207"></script>
+<script src="portal.js?v=20261230010218"></script>
 </body>
 </html>
