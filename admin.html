@@ -141,6 +141,17 @@ body.enPanel #side{display:flex}
 .vsk{height:86px;border-radius:14px;background:linear-gradient(90deg,#eef2ef 25%,#f7f9f8 50%,#eef2ef 75%);background-size:200% 100%;animation:vsk 1.2s infinite}@keyframes vsk{to{background-position:-200% 0}}
 .vpng{position:fixed;left:-9999px;top:0;width:720px;background:#fff;padding:24px;border-radius:16px;font-family:inherit}
 @media (max-width:700px){.vbtns{margin-left:0}.vkv{font-size:19px}.vk{grid-template-columns:repeat(2,minmax(0,1fr))}.vrng{flex-wrap:wrap}.vrng input{width:128px}.vtable{display:block;overflow-x:auto;white-space:nowrap}.vkpi{min-width:0;overflow:hidden}}
+
+/* Celular: el encabezado con el menú (☰) queda siempre visible y nada se sale a lo ancho */
+html,body{overflow-x:clip;max-width:100%}
+#nomFrame{width:1px!important;min-width:100%;max-width:100%}
+@media (max-width:900px){
+  #vPanel>.top{position:sticky;top:0;z-index:40;background:var(--fondo,#f3f6f4);margin:-8px -16px 0;padding:10px 16px 8px;flex-wrap:nowrap;gap:8px;box-shadow:0 1px 0 #00000010}
+  #vPanel>.top h1{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  #vPanel>.top #adminEmail{display:none}
+  #vPanel>.top .btn{padding:8px 10px}
+  #bRefrescar{font-size:0}#bRefrescar::before{content:"↻";font-size:18px}
+}
 </style>
 </head>
 <body>
@@ -377,7 +388,7 @@ body.enPanel #side{display:flex}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230182900';
+  var V = '20261230184845';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -407,8 +418,8 @@ body.enPanel #side{display:flex}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230182900"></script>
-<script defer src="ventas.js?v=20261230182900"></script>
+<script src="recargos.js?v=20261230184845"></script>
+<script defer src="ventas.js?v=20261230184845"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -530,7 +541,20 @@ async function limpiarFotos() {
 // ---- Tabs ----
 const SUBMOV = ['hoy', 'hist', 'val', 'sol', 'kanti'];
 let tabActual = 'inicio', subMov = 'hist';
+function ajustarNomFrame() {
+  const f = $('nomFrame'); if (!f || !f.offsetParent) return;
+  const top = f.getBoundingClientRect().top + window.scrollY, alto = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+  const hdr = document.querySelector('#vPanel>.top'), hh = hdr && getComputedStyle(hdr).position === 'sticky' ? hdr.offsetHeight : 0;
+  f.style.minHeight = '0';
+  f.style.height = Math.max(420, Math.round(alto - Math.max(hh, top - window.scrollY > 0 ? top - window.scrollY : hh) - 6)) + 'px';
+  // Si aún sobra página (márgenes de abajo), se recorta para que la página no se desplace y el menú no se pierda
+  const sobra = document.documentElement.scrollHeight - Math.ceil(alto);
+  if (sobra > 0) f.style.height = Math.max(420, f.offsetHeight - sobra - 2) + 'px';
+}
+['resize', 'orientationchange'].forEach(ev => window.addEventListener(ev, () => setTimeout(ajustarNomFrame, 120)));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(ajustarNomFrame, 120));
 function irTab(nombre) {
+  setTimeout(ajustarNomFrame, 60);
   if (SEL) { SEL.clear(); pintarBarSel(); }
   if (nombre === 'hoy') nombre = 'hist';
   tabActual = nombre;
