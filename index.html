@@ -459,6 +459,10 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
       </div>
       <div class="card"><h2>Línea de tiempo del día</h2><div id="asisLineas" class="tline" style="margin-top:10px"></div><div id="asisTotal" class="muted" style="margin-top:8px"></div></div>
       <div class="card"><h2>Últimos 7 días</h2><div id="asis7" class="muted" style="margin-top:6px">Cargando…</div></div>
+      <div class="card hidden" id="ovManana" style="border-color:#CFE5D7;background:var(--claro)"><h2 style="margin:0 0 4px" id="omTitulo">¿Mañana trabajas?</h2>
+        <p class="muted" style="margin:0 0 12px" id="omTxt"></p>
+        <div class="fila" style="margin-top:0"><button class="btn" id="omSi">✅ Sí, mañana trabajo</button><button class="btn sec" id="omNo">😴 Mañana descanso</button></div>
+        <p class="muted" style="font-size:13px;margin:10px 0 0">Si eliges descanso, queda registrado y mañana no tienes que entrar a la app. Si al final sí vas a trabajar, solo marca tu entrada normal.</p></div>
       <div class="card" id="cardAsisMes"><div class="top"><h2>Mi asistencia por mes</h2></div>
         <div class="amnav"><button class="btn sec peq" id="amPrev" aria-label="Mes anterior">‹</button><select id="amSel" aria-label="Mes"></select><button class="btn sec peq" id="amNext" aria-label="Mes siguiente">›</button></div>
         <div id="asisMes" class="muted" style="margin-top:8px">Cargando…</div></div>
@@ -477,6 +481,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
         <div id="cajas" style="margin-top:12px"></div>
       </div>
       <div id="arqForm" class="hidden"></div>
+      <div class="card hidden" id="cardDesc"></div>
       <div class="card" id="arqMisCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Mis arqueos</h2><button type="button" class="link" id="mfToggle" style="background:none;border:0;cursor:pointer;color:var(--verde);font-weight:600;font-size:15px;padding:4px 0">Filtros ▾</button></div>
         <div id="mfBox" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
           <div><label for="mfFecha" style="margin-top:0">Fecha</label><select id="mfFecha"></select></div>
@@ -570,14 +575,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 </div>
 
 <!-- VER DÍA AUTORIZADO -->
-<div class="overlay hidden" id="ovManana">
-  <div class="sheet"><h1 style="margin:0 0 4px" id="omTitulo">¿Mañana trabajas?</h1>
-    <p class="muted" style="margin:0 0 12px" id="omTxt"></p>
-    <button class="btn grande" id="omSi">✅ Sí, mañana trabajo</button>
-    <button class="btn grande sec" id="omNo" style="margin-top:10px">😴 Mañana descanso</button>
-    <p class="muted" style="font-size:13px;margin:12px 0 0">Si eliges descanso, queda registrado y mañana no tienes que entrar a la app. Si al final sí vas a trabajar, solo marca tu entrada normal.</p>
-  </div>
-</div>
+
 <div class="overlay hidden" id="ovBase">
   <div class="sheet"><h1 style="margin:0 0 4px">Caja y base de hoy</h1>
     <p class="muted" style="margin:0 0 8px">Confirma qué caja vas a usar hoy y si está la base con la que quedó en el último conteo.</p>
@@ -623,7 +621,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230101026';
+  var V = '20261230134012';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -799,7 +797,8 @@ async function iniciar() {
     try { const sp = localStorage.getItem('emp_panel'), bp = sp && document.querySelector(`#nav button[data-p="${sp}"]`); if (bp && sp !== panel && !bp.classList.contains('hidden')) bp.click(); } catch (e) { }
     cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarTraspasos().then(cargarMisPend);
     if (panel === 'pAsis') { if (esDir()) cargarAsisDir(); if (esEmp()) cargarAsis(); } if (panel === 'pArq') cargarCajas(); if (panel === 'pDesp') cargarDesp();
-    (typeof mostrarAvisos === 'function' ? mostrarAvisos() : Promise.resolve()).then(() => { try { if (token && !sessionStorage.getItem('tour_' + token)) { sessionStorage.setItem('tour_' + token, '1'); setTimeout(() => iniciarTour(true), 400); } } catch (e) { } });
+    // Al entrar, la única ventana que puede salir es la de avisos sin leer. El tour queda en el botón de ayuda.
+    if (typeof mostrarAvisos === 'function') mostrarAvisos();
     if ($('fbBtn')) { $('fbBtn').classList.remove('hidden'); setTimeout(() => { $('fbBtn').classList.add('hola'); setTimeout(() => $('fbBtn').classList.remove('hola'), 3000); }, 1500); }
   } catch (e) { if (!token) return; vista('vLogin'); $('lErr').textContent = msgError(e); }
 }
@@ -1910,6 +1909,7 @@ function pintarAsis() {
   const fotos = (j && j.fotos) || {};
   $('asisLineas').querySelectorAll('.linea').forEach((el, i) => { const k = (marcados[i] || [])[0]; el.classList.add('tl-' + (k || 'x')); if (k && fotos[k]) el.querySelector('span').insertAdjacentHTML('beforeend', ` <span class="muted" title="Marcación con foto">${IC('cam')}</span>`); });
   pintarJornada();
+  if (j && j.salida && j.fecha === cfg.hoy) preguntarManana(); else if ($('ovManana')) $('ovManana').classList.add('hidden');
 }
 // ---- Panel de la jornada: estado, cronómetro (se detiene en los recesos), recesos y progreso frente a la jornada de referencia ----
 const hmTxt = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') + ' min'; };
@@ -1942,7 +1942,7 @@ async function marcar(ev, b) {
   $('asisErr').textContent = '';
   const emps = cfg.empresas;
   if (ev === 'entrada' && emps.length > 1 && !sel.asisEmp) { $('asisErr').textContent = 'Elige la empresa.'; return; }
-  if (ev === 'entrada' && !(await comentarDescuadre())) return;
+
   const nombre = EVENTOS.find(e => e[0] === ev)[1];
   let horaManual = null;
   if ($('chkOtraHora').checked) {
@@ -1957,8 +1957,8 @@ async function marcar(ev, b) {
   const conFoto = fotoAsis(), pidePos = conFoto && ev === 'salida' && requierePos();
   if (ev === 'salida' && cfg.req_arqueo && misPend.some(x => x.hoy)) {
     const h = misPend.filter(x => x.hoy);
-    alert('Antes de marcar la salida haz el arqueo de: ' + h.map(x => x.caja).join(', ') + '.\n\nSi crees que no te corresponde, en Autoarqueo toca "No me toca" y sugiere quién debe hacerlo. Podrás salir cuando esa persona lo acepte.');
-    const b = document.querySelector('#nav button[data-p="pArq"]'); if (b) b.click(); return;
+    $('asisErr').textContent = 'Antes de marcar la salida haz el arqueo de: ' + h.map(x => x.caja).join(', ') + '. Si no te corresponde, en Autoarqueo toca "No me toca" y sugiere quién debe hacerlo.';
+    toast('Primero haz el arqueo de ' + h.map(x => x.caja).join(', ')); return;
   }
   if (ev === 'salida' && !confirm(!conFoto ? '¿Registrar tu salida definitiva?' : pidePos ? '¿Registrar tu salida definitiva? Primero sube las fotos del reporte de venta y del arqueo del POS, y luego tu foto.' : '¿Registrar tu salida definitiva? Ahora toma tu foto.')) return;
   marcaPend = { ev, b, horaManual, nombre, empresa: ev === 'entrada' ? (emps.length > 1 ? sel.asisEmp : (emps[0] || {}).id || null) : null };
@@ -2006,8 +2006,8 @@ async function enviarMarca(mp, f) {
     toast(`✓ ${nombre}: ${hora(r[ev])}${r.pendientes && r.pendientes[ev] ? ' (por validar)' : ''}`);
     $('chkOtraHora').checked = false; $('gOtraHora').classList.add('hidden');
     cargarAsis();
-    if (ev === 'entrada' && typeof misPend !== 'undefined' && misPend.some(x => !x.hoy)) alert('✓ Entrada registrada.\n\n⚠️ Tienes arqueos pendientes de días anteriores. Hazlos en Autoarqueo cuanto antes: mientras no estén, cuentan como descuadre.');
-    if (ev === 'entrada') pedirCajaBase();
+    if (false) alert('✓ Entrada registrada.\n\n⚠️ Tienes arqueos pendientes de días anteriores. Hazlos en Autoarqueo cuanto antes: mientras no estén, cuentan como descuadre.');
+    if (ev === 'entrada') { try { CB = await rpc('asis_cajas_entrada', { p_token: token }); } catch (e) { } pintarAvisoBase(); }
     if (ev === 'salida') preguntarManana();
   } catch (e) { if (token) { $('asisErr').textContent = msgError(e); b.disabled = false; b.textContent = txt; cargarAsis(); } }
 }
@@ -2029,6 +2029,7 @@ async function preguntarManana() {
   };
   $('omSi').onclick = () => resp(true); $('omNo').onclick = () => resp(false);
   $('ovManana').classList.remove('hidden');
+  if (!st.respuesta || preguntarManana.ver) { } else $('ovManana').classList.add('hidden');
 }
 
 // ---- Al marcar entrada: confirmar la caja que usará hoy y declarar la base de inicio ----
@@ -2081,10 +2082,9 @@ function pintarAvisoBase() {
   const box = $('avisoBase'); if (!box) return;
   const j = asis && asis.jornada, falta = CB && CB.cajas.length && !CB.declarada && j && j.entrada && !j.salida && !store.get('sinCaja_' + cfg.hoy);
   box.classList.toggle('hidden', !falta && !(CB && CB.declarada));
-  if (falta && cfg.req_caja && $('ovBase').classList.contains('hidden') && !pintarAvisoBase.abierto) { pintarAvisoBase.abierto = true; setTimeout(() => pedirCajaBase(true), 300); }
   const sinC = CB && CB.cajas.length && !CB.declarada && store.get('sinCaja_' + cfg.hoy);
   if (sinC) box.classList.remove('hidden');
-  if (falta) { box.innerHTML = `💵 Aún no confirmas la caja y la base de inicio de hoy. <button class="btn peq" id="abConf" style="margin-top:8px">Confirmar ahora</button>`; $('abConf').onclick = () => pedirCajaBase(true); }
+  if (falta) { box.innerHTML = `💵 Si hoy vas a usar una caja, confírmala con su base de inicio. <button class="btn peq" id="abConf" style="margin-top:8px">Elegir caja</button>`; $('abConf').onclick = () => pedirCajaBase(true); }
   else if (sinC) { box.innerHTML = `💵 Aún no eliges caja hoy (omitido por ahora). <button class="btn peq" id="abConf" style="margin-top:8px">Elegir caja</button>`; $('abConf').onclick = () => { store.del('sinCaja_' + cfg.hoy); pedirCajaBase(true); }; }
   else if (CB && CB.declarada) { const c = CB.cajas.find(x => x.usuario_id === CB.declarada.usuario_id); box.innerHTML = `💵 Caja de hoy: <b>${esc(c ? c.caja : '')}</b> · base declarada <b>${COP(CB.declarada.base)}</b> ${CB.declarada.coincide ? '✅' : '⚠️ no coincide con el último conteo'}`; }
 }
@@ -2271,6 +2271,7 @@ function pintarSeleccion() {
 $('aqFecha').onchange = () => { pintarSelectores(); pintarSeleccion(); };
 $('aqCaja').onchange = pintarSeleccion;
 async function cargarCajas() {
+  if (typeof pintarCardDesc === 'function') pintarCardDesc();
   $('arqForm').classList.add('hidden'); $('arqLista').classList.remove('hidden'); $('arqMisCard').classList.remove('hidden');
   try {
     let est; [cajasHoy, misArq, est] = await Promise.all([rpc('arq_cajas', { p_token: token }), rpc('arq_mis', { p_token: token }), rpc('asis_estado', { p_token: token }).catch(() => null)]);
@@ -2611,6 +2612,29 @@ const avImg = a => a.imagen && /^data:image\//.test(a.imagen) ? `<img src="${a.i
 function pintarAvNum() { const n = AVISOS.filter(a => !a.leido).length; $('avNum').textContent = n; $('avNum').classList.toggle('hidden', !n);
   const m = $('nvAvNum'); if (m) { m.textContent = n; m.classList.toggle('hidden', !n); } pintarInicioLuego(); }
 // Resumen de descuadres del mes: ventana emergente al entrar, máximo una vez cada 3 horas; se puede omitir después de 5 segundos
+// Descuadres del mes y el mayor descuadre (con comentario opcional): en Autoarqueo, sin ventanas emergentes
+async function pintarCardDesc() {
+  const box = $('cardDesc'); if (!box || !puede('arq') && mod('arq') !== 'ver') return;
+  let r, m; try { [r, m] = await Promise.all([rpc('desc_resumen', { p_token: token }), rpc('asis_mayor_descuadre', { p_token: token }).catch(() => null)]); } catch (e) { return; }
+  if (!r || !(+r.faltantes || +r.sobrantes || +r.pendientes)) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const mes = mesTxt(r.mes).split(' de ')[0], d = m && m.hay ? Number(m.diferencia) : 0;
+  box.innerHTML = `<h2>🧮 Mis descuadres de ${esc(mes)}</h2>
+    <div class="kpis"><div class="kpi mal"><small>Se descuentan de tu nómina</small><b>${COP(r.total)}</b></div><div class="kpi"><small>Faltantes (${r.n_faltantes})</small><b style="color:var(--rojo)">${COP(r.faltantes)}</b></div>
+      <div class="kpi azu"><small>Sobrantes (${r.n_sobrantes}) · no se descuentan</small><b>${COP(r.sobrantes)}</b></div>${+r.pendientes ? `<div class="kpi amb"><small>Arqueos sin hacer o sin conteo (${r.n_pendientes})</small><b>${COP(r.pendientes)}</b></div>` : ''}</div>
+    <p class="muted" style="font-size:13px;margin:10px 0 0">Para bajarlos: haz tus arqueos pendientes, reporta todos tus movimientos y reclama los "Movimientos sin reportante" que sean tuyos.</p>
+    ${m && m.hay ? `<details class="mfil" style="margin-top:10px"${m.comentado_hoy ? '' : ' open'}><summary>Tu mayor descuadre: ${d < 0 ? 'faltante' : 'sobrante'} de ${COP(Math.abs(d))} · ${esc(m.caja)} · ${fechaCortaE(m.fecha)}</summary>
+      <div class="linea"><span>Base inicial</span><span>${COP(m.base)}</span></div><div class="linea"><span>+ Venta</span><span>${COP(m.venta)}</span></div><div class="linea"><span>− Movimientos</span><span>${COP(m.movimientos)}</span></div>
+      <div class="linea"><span>= Debía haber</span><b>${COP(m.esperado)}</b></div><div class="linea"><span>Se contó</span><b>${COP(m.contado)}</b></div>
+      ${m.ultimo_comentario ? `<p class="muted" style="font-size:13px;margin:8px 0 0">Tu último comentario (${fechaCortaE(m.ultimo_comentario.fecha)}): “${esc(m.ultimo_comentario.comentario)}”</p>` : ''}
+      ${m.comentado_hoy ? '<p class="muted" style="font-size:13px">✓ Ya comentaste hoy.</p>' : `<label for="dcTxt">¿Quieres comentar algo sobre este descuadre? (opcional)</label><textarea id="dcTxt" rows="3" maxlength="1000" style="width:100%;font:inherit;padding:10px;border:1px solid #d7dfda;border-radius:12px" placeholder="¿Lo encontraste? ¿Qué pudo pasar?"></textarea>
+      <button class="btn sec" id="dcOk" style="margin-top:8px">Enviar comentario al administrador</button>`}</details>` : ''}`;
+  if ($('dcOk')) $('dcOk').onclick = async () => {
+    const t = $('dcTxt').value.trim(); if (t.length < 10) { toast('Escribe un comentario un poco más completo.'); return; }
+    $('dcOk').disabled = true;
+    try { await rpc('asis_comentar_descuadre', { p_token: token, p_arqueo: m.arqueo_id, p_comentario: t }); toast('✓ Comentario enviado'); pintarCardDesc(); } catch (e) { toast(msgError(e)); $('dcOk').disabled = false; }
+  };
+}
 async function mostrarDescuadres() {
   let r; try { r = await rpc('desc_resumen', { p_token: token }); } catch (e) { return; }
   if (!r || !(+r.total > 0)) return;
@@ -2635,7 +2659,6 @@ async function mostrarDescuadres() {
   $('ovAviso').classList.add('hidden');
 }
 async function mostrarAvisos() {
-  await mostrarDescuadres();
   try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { return; }
   pintarAvNum();
   const q = AVISOS.filter(a => !a.leido).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
@@ -2651,8 +2674,6 @@ async function mostrarAvisos() {
   }
   $('ovAviso').classList.add('hidden');
 }
-// Si la app queda abierta, vuelve a mostrar el resumen de descuadres cuando pasen 3 horas
-setInterval(() => { if (token && $('ovAviso').classList.contains('hidden') && $('ovRep').classList.contains('hidden')) mostrarDescuadres(); }, 10 * 60e3);
 $('bAvisos').onclick = async () => {
   try { AVISOS = await rpc('avisos_mis', { p_token: token }); } catch (e) { }
   pintarAvNum();
@@ -2710,6 +2731,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261230101026"></script>
+<script src="portal.js?v=20261230134012"></script>
 </body>
 </html>
