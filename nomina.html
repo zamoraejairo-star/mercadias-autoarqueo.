@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230020311"></script>
-<script src="nomina-web.js?v=20261230020311"></script>
+<script src="recargos.js?v=20261230020322"></script>
+<script src="nomina-web.js?v=20261230020322"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1428,7 +1428,7 @@ function sheetEmpMore(id) {
 function sheetContrato(id) {
   const e = empById(id); if (!e || e.personId) return;
   const ya = S.employees.filter(x => (x.personId || x.id) === e.id && !x.retiredOn).map(x => x.company);
-  const libres = (S.companies || []).filter(c => !ya.includes(c));
+  const libres = (cfg().companies || []).filter(c => !ya.includes(c));
   if (!libres.length) { toast("Esta persona ya tiene contrato con todas las empresas."); return; }
   openSheet("Nuevo contrato · " + fullName(e), `<p class="hint">Queda como un contrato aparte: su propio salario, jornada, liquidación y desprendible. La asistencia, los faltantes de caja y los adelantos de esa empresa se cargan a este contrato.</p>
     <label>Empresa<select id="ncCo">${libres.map(c => `<option>${esc(c)}</option>`).join("")}</select></label>
