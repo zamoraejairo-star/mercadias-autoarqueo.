@@ -623,7 +623,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230100721';
+  var V = '20261230100846';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -2049,8 +2049,8 @@ async function pedirCajaBase(forzar) {
         ${otro ? `<button class="btn" id="obOk" style="margin-top:10px">Reportar este valor</button><button class="btn sec" id="obVolver" style="margin-top:8px">Cancelar, sí hay ${COP(c0.base_sistema)}</button>`
           : `<button class="btn" id="obSi" style="margin-top:6px">✅ Sí, hay ${COP(c0.base_sistema)}</button><button class="btn sec" id="obOtro" style="margin-top:8px">Hay otro valor (reportar novedad)</button>`}`
       : '<p class="muted" style="margin-top:10px">Elige la caja para ver su base.</p><div class="error" id="obErr"></div>'}
-      <button class="btn sec" id="obNo" style="margin-top:12px">Hoy no voy a usar caja</button>
-      ${cfg.req_caja ? '<p class="muted" style="font-size:13px;margin-top:8px;text-align:center">Puedes trabajar sin caja. Si más tarde vas a reportar movimientos en una caja, primero confirma su base.</p>' : ''}`;
+      <button class="btn sec" id="obNo" style="margin-top:12px">Omitir por ahora</button>
+      <p class="muted" style="font-size:13px;margin-top:8px;text-align:center">Si más tarde te toca usar una caja, la eliges desde Asistencia${cfg.req_caja ? ' antes de reportar movimientos en ella' : ''}.</p>`;
     $('obCajas').querySelectorAll('[data-obc]').forEach(b => b.onclick = () => { selC = b.dataset.obc; otro = false; pintar(); });
     if ($('obBase')) { $('obBase').oninput = e => { const v = e.target.value.replace(/\D/g, '').slice(0, 12); e.target.value = v ? COP(v) : ''; }; $('obBase').focus(); }
     if ($('obOtro')) $('obOtro').onclick = () => { otro = true; pintar(); };
@@ -2085,7 +2085,7 @@ function pintarAvisoBase() {
   const sinC = CB && CB.cajas.length && !CB.declarada && store.get('sinCaja_' + cfg.hoy);
   if (sinC) box.classList.remove('hidden');
   if (falta) { box.innerHTML = `💵 Aún no confirmas la caja y la base de inicio de hoy. <button class="btn peq" id="abConf" style="margin-top:8px">Confirmar ahora</button>`; $('abConf').onclick = () => pedirCajaBase(true); }
-  else if (sinC) { box.innerHTML = `💵 Hoy estás trabajando <b>sin caja</b>. <button class="link" id="abConf">Voy a usar una caja</button>`; $('abConf').onclick = () => { store.del('sinCaja_' + cfg.hoy); pedirCajaBase(true); }; }
+  else if (sinC) { box.innerHTML = `💵 Aún no eliges caja hoy (omitido por ahora). <button class="btn peq" id="abConf" style="margin-top:8px">Elegir caja</button>`; $('abConf').onclick = () => { store.del('sinCaja_' + cfg.hoy); pedirCajaBase(true); }; }
   else if (CB && CB.declarada) { const c = CB.cajas.find(x => x.usuario_id === CB.declarada.usuario_id); box.innerHTML = `💵 Caja de hoy: <b>${esc(c ? c.caja : '')}</b> · base declarada <b>${COP(CB.declarada.base)}</b> ${CB.declarada.coincide ? '✅' : '⚠️ no coincide con el último conteo'}`; }
 }
 // ---- Autoarqueo ----
@@ -2710,6 +2710,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261230100721"></script>
+<script src="portal.js?v=20261230100846"></script>
 </body>
 </html>
