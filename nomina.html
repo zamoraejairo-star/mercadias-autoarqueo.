@@ -552,8 +552,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261230020322"></script>
-<script src="nomina-web.js?v=20261230020322"></script>
+<script src="recargos.js?v=20261230020654"></script>
+<script src="nomina-web.js?v=20261230020654"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1433,16 +1433,28 @@ function sheetContrato(id) {
   openSheet("Nuevo contrato · " + fullName(e), `<p class="hint">Queda como un contrato aparte: su propio salario, jornada, liquidación y desprendible. La asistencia, los faltantes de caja y los adelantos de esa empresa se cargan a este contrato.</p>
     <label>Empresa<select id="ncCo">${libres.map(c => `<option>${esc(c)}</option>`).join("")}</select></label>
     <label>Cargo<input id="ncCargo" value="${esc(e.cargo || "")}"></label>
+    <label>Tipo de contrato<select id="ncType">${optList(CTYPES, e.ctype || "indefinido")}</select></label>
+    <p class="hint" id="ncHint">${esc(mod({ ctype: e.ctype || "indefinido" }).h)}</p>
     <label>Salario mensual<input id="ncSal" inputmode="numeric" placeholder="$ 0"></label>
     <label>Fecha de ingreso<input id="ncHire" type="date" value="${today()}"></label>
+    <label>Termina (vacío si es indefinido)<input id="ncEnd" type="date"></label>
+    <label class="opt"><input type="checkbox" id="ncAportes" ${mod({ ctype: e.ctype || "indefinido" }).ded ? "checked" : ""}><span class="o-l">Descontar salud y pensión del empleado</span></label>
     <label>Horas ordinarias por día (2026)<input id="ncHrs" inputmode="decimal" value="${e.dayHrs2026 || 9}"></label>
     <div class="btns"><button class="btn primary" id="ncOk">Crear contrato</button></div>`);
+  // Al cambiar el tipo: explicación, apoyo de sostenimiento (aprendices) y aportes, igual que en la ficha
+  $("#ncType").onchange = () => {
+    const m = mod({ ctype: $("#ncType").value }), c = cfg();
+    $("#ncHint").textContent = m.h || "";
+    if (m.apoyo && !String($("#ncSal").value).replace(/\D/g, "")) $("#ncSal").value = Math.round(c.smmlv * c[m.apoyo] / 100);
+    $("#ncAportes").checked = !!m.ded;
+    if (m.ind || $("#ncType").value === "indefinido") $("#ncEnd").value = "";
+  };
   $("#ncOk").onclick = () => {
     const co = $("#ncCo").value, sal = +String($("#ncSal").value).replace(/\D/g, ""), hire = $("#ncHire").value;
     if (!hire) { toast("Falta la fecha de ingreso."); return; }
     const slug = String(co).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "").toLowerCase() || "empresa";
     const base = { ...e }; ["photo", "createdAt", "pendDatos", "retiredOn", "notes", "_virt"].forEach(k => delete base[k]);
-    persist("employees", { ...base, id: e.id + "~" + slug, personId: e.id, company: co, cargo: $("#ncCargo").value.trim() || e.cargo || "", salary: sal, hire, cStart: hire, cEnd: "",
+    persist("employees", { ...base, id: e.id + "~" + slug, personId: e.id, company: co, cargo: $("#ncCargo").value.trim() || e.cargo || "", ctype: $("#ncType").value, aportes: $("#ncAportes").checked, salary: sal, hire, cStart: hire, cEnd: $("#ncEnd").value || "",
       dayHrs2026: +String($("#ncHrs").value).replace(",", ".") || 9, vacTaken: 0, pendDatos: !sal,
       notes: "Contrato con " + co + " de " + fullName(e) + " (creado el " + today() + ").", createdAt: new Date().toISOString() });
     closeSheet(); toast("Contrato con " + co + " creado"); render();
