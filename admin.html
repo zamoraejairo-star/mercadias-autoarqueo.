@@ -152,6 +152,31 @@ html,body{overflow-x:clip;max-width:100%}
   #vPanel>.top .btn{padding:8px 10px}
   #bRefrescar{font-size:0}#bRefrescar::before{content:"↻";font-size:18px}
 }
+
+/* Celular: las tablas anchas se muestran como tarjetas (sin desplazarse a la derecha) */
+@media (max-width:700px){
+  table.tc,table.tc>tbody,table.tc>thead{display:block;width:100%}
+  table.tc tr.tch{display:none}
+  table.tc>tbody>tr,table.tc>tr{display:block;border:1px solid var(--borde,#e4e9e6);border-radius:12px;padding:6px 12px;margin:0 0 10px;background:#fff}
+  table.tc>tbody>tr>td,table.tc>tr>td{display:block;border:0;padding:5px 0;text-align:right;white-space:normal;overflow-wrap:anywhere;min-width:0}
+  table.tc>tbody>tr>td::after,table.tc>tr>td::after{content:"";display:block;clear:both}
+  table.tc>tbody>tr>td::before,table.tc>tr>td::before{content:attr(data-l);float:left;max-width:42%;margin-right:12px;text-align:left;color:var(--gris,#667085);font-size:12px;font-weight:600;white-space:normal;line-height:1.9}
+  table.tc>tbody>tr>td.sinl,table.tc>tr>td.sinl{text-align:left}
+  table.tc>tbody>tr>td.sinl::before,table.tc>tr>td.sinl::before{display:none}
+  table.tc>tbody>tr>td:empty,table.tc>tr>td:empty{display:none}
+  table.tc td .btn{white-space:nowrap}
+  table.tc td .btn{margin:3px 0 3px 6px}
+  .scroll:has(>table.tc){overflow:visible}
+  table.tc td{white-space:normal!important}
+  .vtabs{flex-wrap:wrap;overflow:visible}
+  /* Cajas del día (arqueos): cada caja como tarjeta de dos columnas */
+  #qCajas table,#qCajas tbody{display:block;width:100%}
+  #qCajas tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;border:1px solid var(--borde,#e4e9e6);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:#fff}
+  #qCajas td{display:block;border:0;padding:0;min-width:0;text-align:left!important;white-space:normal!important}
+  #qCajas td:first-child,#qCajas td:nth-child(2){grid-column:1/-1}
+  #qCajas select.inl,#qCajas input.inl{width:100%!important;box-sizing:border-box}
+  #qCajas .scroll{overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -388,7 +413,7 @@ html,body{overflow-x:clip;max-width:100%}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261231220737';
+  var V = '20270101055219';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -418,8 +443,8 @@ html,body{overflow-x:clip;max-width:100%}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20261231220737"></script>
-<script defer src="ventas.js?v=20261231220737"></script>
+<script src="recargos.js?v=20270101055219"></script>
+<script defer src="ventas.js?v=20270101055219"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2901,6 +2926,32 @@ sb.auth.onAuthStateChange((ev) => {
   if (ev === 'PASSWORD_RECOVERY') { enRecuperacion = true; clearInterval(timer); mostrar('vClave'); }
 });
 if (enRecuperacion) mostrar('vClave'); else entrar();
+
+// Celular: etiqueta cada celda con el título de su columna para mostrar las tablas como tarjetas
+function tarjetizar() {
+  document.querySelectorAll('table:not([data-tc])').forEach(t => {
+    t.dataset.tc = '1';
+    if (t.closest('table table')) return;
+    const filas = [...t.rows];
+    const h = filas.find(r => r.cells.length && [...r.cells].every(c => c.tagName === 'TH'));
+    if (!h || h.cells.length < 4) return;
+    const tit = [];
+    [...h.cells].forEach(c => { for (let i = 0; i < (c.colSpan || 1); i++) tit.push(c.textContent.trim()); });
+    h.classList.add('tch'); t.classList.add('tc');
+    filas.forEach(r => {
+      if (r === h) return;
+      let k = 0;
+      [...r.cells].forEach(c => {
+        const l = (c.colSpan || 1) > 1 ? '' : (tit[k] || '');
+        c.setAttribute('data-l', l);
+        if (!l) c.classList.add('sinl');
+        k += c.colSpan || 1;
+      });
+    });
+  });
+}
+let tcPend = false;
+new MutationObserver(() => { if (!tcPend) { tcPend = true; requestAnimationFrame(() => { tcPend = false; tarjetizar(); }); } }).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>
