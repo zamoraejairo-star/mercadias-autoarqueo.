@@ -621,7 +621,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20261230184845';
+  var V = '20261231220737';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -824,7 +824,8 @@ function avisoSolo(k) {
 // Quien marca asistencia solo ve Movimientos dentro de su jornada (con entrada, sin receso ni salida)
 const marcaAsis = () => !!cfg && esEmp() && mod('asis') === 'editar';
 const enJornada = () => { const j = asis && asis.jornada; return !!(j && j.entrada && !j.salida && !(j.sal_r1 && !j.lle_r1) && !(j.sal_r2 && !j.lle_r2)); };
-const movBloqueado = () => marcaAsis() && !!asis && !enJornada();
+// Los movimientos se pueden reportar a cualquier hora, también fuera de la jornada
+const movBloqueado = () => false;
 function aplicarModulos() {
   const vis = Object.keys(PANEL_MOD).filter(p => mod(PANEL_MOD[p]) !== 'no' && !(p === 'pMov' && movBloqueado()));
   const aviso = $('avisoJornada');
@@ -2731,6 +2732,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20261230184845"></script>
+<script src="portal.js?v=20261231220737"></script>
 </body>
 </html>
