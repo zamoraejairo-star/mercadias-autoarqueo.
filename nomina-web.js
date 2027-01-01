@@ -56,7 +56,8 @@ function contratoPara(pid, empresa) {
 }
 const marcasDe = e => (WEB.marcas || []).filter(m => m.empleado_id === personaDe(e) && contratoPara(m.empleado_id, m.empresa) === e.id);
 /* ---- marcas → días y horas ---- */
-const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7, dayHrs2026: e.dayHrs2026 || 9 });
+const horasPorAnio = e => Object.fromEntries(Object.entries(e.anios || {}).filter(([, v]) => v && +v.dayHrs).map(([k, v]) => [k, +v.dayHrs]));
+const perfilDe = e => ({ restDow: e.restDow || [0], weekHrs: e.weekHrs || 42, dayHrs: e.dayHrs || 7, dayHrs2026: e.dayHrs2026 || 9, dayHrsY: horasPorAnio(e) });
 // Un solo aplicativo: todo empleado activo del aplicativo tiene su ficha de nómina. Si falta, se crea sola con sus datos
 // (salario en $0 y "datos por completar" hasta que se llenen salario, contrato y fecha de ingreso).
 let autoPerfHecho = false;

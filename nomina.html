@@ -562,8 +562,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270101055219"></script>
-<script src="nomina-web.js?v=20270101055219"></script>
+<script src="recargos.js?v=20270101135718"></script>
+<script src="nomina-web.js?v=20270101135718"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -612,8 +612,65 @@ function days360(a, b) {
 }
 
 /* ---------- parámetros ---------- */
-const DEF = { id: "main", companies: ["MERCADÍAS", "VET MI REBAÑO", "ATHLETICX"], smmlv: 1750905, aux: 249095, auxTope: 2, pSalud: 4, pPension: 4, pInteres: 12, year: 2026, ctrlFrom: "2026-11-01", hoursFrom: "", aprLect: 75, aprProd: 100, intMin: 13, intIbc: 70 };
-const cfg = () => ({ ...DEF, ...(S.settings.find(x => x.id === "main") || {}) });
+const DEF = { id: "main", companies: ["MERCADÍAS", "VET MI REBAÑO", "ATHLETICX"], smmlv: 1750905, aux: 249095, auxTope: 2, pSalud: 4, pPension: 4, pInteres: 12, year: 2026, ctrlFrom: "2026-11-01", hoursFrom: "", aprLect: 75, aprProd: 100, intMin: 13, intIbc: 70, years: { "2027": { smmlv: 1927746, aux: 294254 } } };
+/* Valores legales por año: el año base (2026) usa los campos principales; los siguientes, "years". Y_CTX = año que se está liquidando. */
+let Y_CTX = 0;
+function valAnio(b, y) {
+  if (!y || y <= +b.year) return { smmlv: +b.smmlv, aux: +b.aux };
+  let best = null, by = 0;
+  Object.entries(b.years || {}).forEach(([k, v]) => { if (+k <= y && +k > by && v && +v.smmlv) { best = v; by = +k; } });
+  return best ? { smmlv: +best.smmlv, aux: +best.aux || +b.aux } : { smmlv: +b.smmlv, aux: +b.aux };
+}
+const cfg = () => {
+  const b = { ...DEF, ...(S.settings.find(x => x.id === "main") || {}) };
+  b.years = { ...DEF.years, ...(b.years || {}) };
+  if (Y_CTX && Y_CTX !== +b.year) { const v = valAnio(b, Y_CTX); b.smmlv = v.smmlv; b.aux = v.aux; }
+  return b;
+};
+const cfgBase = () => { const p = Y_CTX; Y_CTX = 0; try { return cfg(); } finally { Y_CTX = p; } };
+const smmlvY = y => valAnio(cfgBase(), y).smmlv;
+const anioActual = () => +today().slice(0, 4);
+/* Salario y jornada de una ficha (o contrato) por año. anios[y] = { salary, dayHrs, min }.
+   Sin valor para un año: el año base (2026 o el de ingreso) usa el salario de la ficha; los siguientes heredan el del año anterior
+   y, si ganaba el mínimo o menos (medio tiempo, aprendices), suben en la misma proporción que el mínimo. */
+const anioBase = e => Math.max(+cfgBase().year || 2026, +String(e.hire || "").slice(0, 4) || 0);
+function salOf(e, y) {
+  e = (e && e._src) || e; if (!e) return 0;
+  const a = (e.anios || {})[y];
+  if (a && (a.min || a.salary != null && a.salary !== "")) return a.min ? smmlvY(y) : (+a.salary || 0);
+  if (!y || y <= anioBase(e)) return +e.salary || 0;
+  const p = salOf(e, y - 1), m = mod(e), s0 = smmlvY(y - 1), s1 = smmlvY(y);
+  if ((m.lab || m.apoyo) && p > 0 && p <= s0 + 1) return Math.round(p * s1 / s0);
+  return p;
+}
+function origenSal(e, y) {
+  e = (e && e._src) || e; const a = (e.anios || {})[y];
+  if (a && a.min) return "Salario mínimo " + y;
+  if (a && a.salary != null && a.salary !== "") return "Editado a mano";
+  if (y <= anioBase(e)) return "Salario de la ficha";
+  const p = salOf(e, y - 1);
+  return (mod(e).lab || mod(e).apoyo) && p > 0 && p <= smmlvY(y - 1) + 1 ? "Automático: subió con el mínimo" : "Automático: igual al año anterior";
+}
+function hrsOf(e, y) {
+  e = (e && e._src) || e; const a = ((e && e.anios) || {})[y];
+  if (a && +a.dayHrs) return +a.dayHrs;
+  return y <= 2026 ? (+e.dayHrs2026 || 9) : (+e.dayHrs || 9);
+}
+const ef = (e, y) => !e || !y ? e : e._y === y ? e : { ...(e._src || e), _src: e._src || e, _y: y, salary: salOf(e, y) };
+function conAnio(fn, i) {
+  return function (...a) {
+    const e = a[0], v = a[i], y = typeof v === "number" ? v : +String(v || "").slice(0, 4);
+    if (!e || typeof e !== "object" || !(y > 1900)) return fn.apply(this, a);
+    const p = Y_CTX; Y_CTX = y; a[0] = ef(e, y);
+    try { return fn.apply(this, a); } finally { Y_CTX = p; }
+  };
+}
+/* Cada cálculo de un periodo usa el salario, la jornada, el mínimo y el auxilio de ese año */
+monthCalc = conAnio(monthCalc, 1); attend = conAnio(attend, 1); cuDiferido = conAnio(cuDiferido, 1); accr = conAnio(accr, 1);
+prima1 = conAnio(prima1, 1); primaExc = conAnio(primaExc, 1); missingAtt = conAnio(missingAtt, 1); annualAus = conAnio(annualAus, 1);
+finalCalc = conAnio(finalCalc, 1); monthRow = conAnio(monthRow, 1); calcWeek = conAnio(calcWeek, 1); refreshWeek = conAnio(refreshWeek, 1);
+dayAmts = conAnio(dayAmts, 2); monthProj = conAnio(monthProj, 1); reportModel = conAnio(reportModel, 1);
+provCalc = (f => function (asOf) { const p = Y_CTX; Y_CTX = +String(asOf).slice(0, 4); try { return f.apply(this, arguments); } finally { Y_CTX = p; } })(provCalc);
 /* Modalidades de vinculación. lab: contrato de trabajo · att: lleva asistencia · aux: auxilio de transporte · prest: full | vac | none
    ded: se descuenta salud/pensión al trabajador · ibc: fracción del salario que es base de cotización · cu: descuadres de caja · ind: sin fecha final es "indefinido" */
 const MODS = {
@@ -641,6 +698,7 @@ function modCheck(k, start, end, sal) {
 }
 /* aporte mensual estimado del contratista de prestación de servicios */
 function ssServ(e) {
+  if (!e._y) e = ef(e, anioActual());
   const c = cfg(), ibc = Math.min(Math.max(e.salary * 0.4, c.smmlv), 25 * c.smmlv);
   return { ibc: Math.round(ibc), salud: Math.round(ibc * 0.125), pen: Math.round(ibc * 0.16) };
 }
@@ -765,7 +823,7 @@ function pieces(t) {
 }
 /* Semana lunes–domingo: ordinarias hasta 9 h/día y 42 h/semana; lo demás es extra (diurna o nocturna) */
 /* Jornada diaria: en 2026 la acordada por directivas (9 h, o la de "Jornada 2026" en la ficha); después, la del perfil */
-const jornadaDia = (e, d) => d <= "2026-12-31" ? (+e.dayHrs2026 || 9) : (+e.dayHrs || 9);
+const jornadaDia = (e, d) => hrsOf(e, +String(d).slice(0, 4));
 function calcWeek(e, date, ov) {
   const mon = addDays(date, -((parse(date).getDay() + 6) % 7)), res = {}; let ord = 0;
   for (let i = 0; i < 7; i++) {
@@ -1210,6 +1268,7 @@ function onWriteErr(e) {
 }
 function queue(path, fn) { queues[path] = (queues[path] || Promise.resolve()).then(fn).catch(onWriteErr); }
 function persist(col, obj, quiet) {
+  if (col === "employees" && obj && obj._src) { const { _src, _y, ...r } = obj; obj = { ...r, salary: _src.salary }; }
   if (obj && obj._virt && col === "pays") { toast("Este adelanto viene de Movimientos: edítalo o anúlalo en el panel de movimientos."); render(); return; }
   const arr = S[col], i = arr.findIndex(x => x.id === obj.id);
   if (i >= 0) arr[i] = obj; else arr.push(obj);
@@ -1369,7 +1428,7 @@ function filteredEmps() {
   const by = {
     name: (a, b) => norm(fullName(a)).localeCompare(norm(fullName(b))),
     end: (a, b) => (a.cEnd || "9999").localeCompare(b.cEnd || "9999"),
-    salary: (a, b) => b.salary - a.salary,
+    salary: (a, b) => salOf(b, anioActual()) - salOf(a, anioActual()),
     new: (a, b) => (b.hire || "").localeCompare(a.hire || ""),
     owedMore: (a, b) => empBal(b).fav - empBal(a).fav || norm(fullName(a)).localeCompare(norm(fullName(b))),
     owedLess: (a, b) => empBal(a).fav - empBal(b).fav || norm(fullName(a)).localeCompare(norm(fullName(b)))
@@ -1387,7 +1446,7 @@ function empCard(e) {
     </div>
     ${(() => { const d = deudaOf(e); return d.saldo ? `<button class="lrow" data-act="deuda" data-id="${e.id}" style="margin:0 0 8px;padding:6px 10px"><span style="color:var(--bad);font-weight:700">Saldo a deber</span><b>${sgnMoney(-d.saldo)}</b></button>` : ""; })()}
     <dl class="meta">
-      <div><dt>Salario</dt><dd>${money(e.salary)}</dd></div>
+      <div><dt>Salario</dt><dd>${money(salOf(e, anioActual()))}</dd></div>
       <div><dt>Contrato</dt><dd>${e.cEnd ? fmtD(e.cEnd) : "Indefinido"}</dd></div>
       <div><dt>Por pagar ${MES[+ym.slice(5) - 1]}</dt><dd>${e.retiredOn && e.retiredOn < monthBounds(ym).start ? "—" : sgnMoney(owes)}</dd></div>
     </dl>
@@ -1407,7 +1466,7 @@ function empCard2(e, wide) {
   const d = deudaOf(e), gone = e.retiredOn && e.retiredOn < monthBounds(ym).start;
   return `<article class="ec ${wide ? "wide" : ""}">
     <div class="ec-h click" data-act="detail" data-id="${e.id}"><div class="avatar">${esc(initials(e))}</div><div class="minfo"><div class="mname">${esc(fullName(e))}</div><div class="msub">${esc(e.cargo || "Sin cargo")}</div></div>${wide ? "" : stChip(e)}</div>
-    <dl class="ec-m"><div><dt>Salario</dt><dd>${money(e.salary)}</dd></div><div><dt>Fin de contrato</dt><dd>${e.cEnd ? fmtD(e.cEnd) : "Indefinido"}</dd></div><div><dt>Por pagar · ${MES[+ym.slice(5) - 1].toLowerCase().slice(0, 3)}</dt><dd>${gone ? "—" : sgnMoney(owes)}</dd></div></dl>
+    <dl class="ec-m"><div><dt>Salario ${anioActual()}</dt><dd>${money(salOf(e, anioActual()))}</dd></div><div><dt>Fin de contrato</dt><dd>${e.cEnd ? fmtD(e.cEnd) : "Indefinido"}</dd></div><div><dt>Por pagar · ${MES[+ym.slice(5) - 1].toLowerCase().slice(0, 3)}</dt><dd>${gone ? "—" : sgnMoney(owes)}</dd></div></dl>
     ${d.saldo ? `<button class="lrow ec-d" data-act="deuda" data-id="${e.id}"><span style="color:var(--bad);font-weight:700">Saldo a deber</span><b>${sgnMoney(-d.saldo)}</b></button>` : ""}
     <div class="ec-a"><button class="act" data-act="detail" data-id="${e.id}">${ico("file")}Ver ficha</button><button class="act wa" data-act="wa-free" data-id="${e.id}">${ico("msg")}Mensaje</button><button class="act" data-act="emp-more" data-id="${e.id}" aria-label="Más acciones"><b style="font-size:20px;line-height:1">⋯</b></button></div></article>`;
 }
@@ -1646,12 +1705,17 @@ function sheetDetail(id) {
     ${mod(e).ss ? (() => { const q = ssServ(e), ym = ymNow(), ok = (e.ssOk || {})[ym]; return `<button class="lrow" data-act="ssok" data-id="${id}" style="margin:10px 0 0;border:1px solid var(--${ok ? "ok" : "bad"})"><span>Seguridad social del contratista · ${monthLabel(ym)}<small>${ok ? "Pago verificado ✔ · toca para desmarcar" : "Pendiente de verificar · toca al revisar su planilla"} · base ${money(q.ibc)} · salud ${money(q.salud)} + pensión ${money(q.pen)} + ARL</small></span><b>${ok ? "Al día" : "Verificar"}</b></button>`; })() : ""}
     <h3 class="sub">Ficha</h3><div class="row-list">
       ${row("Código de empleado", esc(e.code || "Se asigna al generar el carnet"))}${row("Cédula", esc(e.doc || "—"))}${row("WhatsApp", e.phone ? "+57 " + esc(e.phone) : "—")}${row("Correo", esc(e.email || "—"))}${e.rh ? row("RH", esc(e.rh)) : ""}${row("Cargo", esc(e.cargo || "—"))}
-      ${row("Salario mensual", money(e.salary))}${row("Ingreso", fmtD(e.hire))}${row("Contrato actual", fmtD(e.cStart) + " → " + (e.cEnd ? fmtD(e.cEnd) : "indefinido"))}
+      ${row("Salario mensual " + anioActual(), money(salOf(e, anioActual())))}${row("Ingreso", fmtD(e.hire))}${row("Contrato actual", fmtD(e.cStart) + " → " + (e.cEnd ? fmtD(e.cEnd) : "indefinido"))}
       ${e.retiredOn ? row("Retiro", fmtD(e.retiredOn) + (e.retireReason ? " · " + esc(e.retireReason) : "")) : ""}
       ${row("Descanso semanal", (e.restDow || [0]).map(d => DOWN[d]).join(", ") || "Ninguno")}${row("Jornada semanal", (e.weekHrs || 42) + " h")}${row("Horas ordinarias por día", (e.dayHrs || 7) + " h")}${row("Horario base", schedText(e.sched))}${row("Descuadre de caja", hasCu(e) ? "Acumulado mensual (se actualiza al registrar el día)" : "No aplica")}${row("Descansos extra permitidos/mes", String(e.restAllow || 0))}${row("Auxilio de transporte", hasAux(e) ? money(c.aux) : "No aplica")}${row("Salud y pensión", hasDed(e) ? (e.pensionado ? "Solo salud (pensionado)" : "Se descuentan" + (ibcF(e) < 1 ? " sobre el " + Math.round(ibcF(e) * 100) + " % del salario" : "")) : "No se descuentan")}
       ${e.bank || e.account ? row("Pago", esc([e.bank, e.account].filter(Boolean).join(" · "))) : ""}
       ${e.eps ? row("EPS", esc(e.eps)) : ""}${e.pension ? row("Pensión", esc(e.pension)) : ""}${e.caja ? row("Caja", esc(e.caja)) : ""}${e.fces ? row("Fondo de cesantías", esc(e.fces)) : ""}
       ${e.notes ? row("Notas", esc(e.notes)) : ""}</div>
+    ${(() => {
+      const y0 = anioBase(e), y1 = Math.max(y0, anioActual() + (today().slice(5, 7) === "12" ? 1 : 0)), ys = [];
+      for (let y = y1; y >= Math.min(y0, anioActual()); y--) ys.push(y);
+      return `<h3 class="sub">Salario y jornada por año</h3><p class="hint" style="margin:0 0 6px">Cada año se liquida con su propio salario, jornada, mínimo y auxilio. Toca un año para editarlo.</p><div class="row-list">${ys.map(y => `<button class="lrow" data-act="anio" data-id="${id}" data-y="${y}"><span>${y} · ${money(salOf(e, y))} · ${hrsOf(e, y)} h/día<small>${esc(origenSal(e, y))}</small></span><b>›</b></button>`).join("")}</div>`;
+    })()}
 
     ${(() => {
       if (!e.hire) return "";
@@ -1673,12 +1737,40 @@ function sheetDetail(id) {
 }
 
 /* renovar contrato */
+function sheetAnio(id, y) {
+  const e = empById(id); if (!e) return;
+  const a = (e.anios || {})[y] || {}, smin = smmlvY(y), base = y <= anioBase(e);
+  openSheet("Salario y jornada " + y + " · " + fullName(e), `<form id="f"><p class="hint">Aplica a todos los meses de ${y} de esta ficha${e.personId ? " (este contrato)" : ""}: salario, horas extra, auxilio, seguridad social y prestaciones. Salario mínimo ${y}: <b>${money(smin)}</b>.</p>
+    <label class="opt"><input type="checkbox" id="aMin" ${a.min ? "checked" : ""}><span class="o-l">Gana el salario mínimo de ${y}</span></label>
+    <div class="row2"><label class="fld"><span>Salario mensual ${y}</span><div class="pfx"><i>$</i><input id="aSal" inputmode="numeric" value="${Math.round(salOf(e, y))}"></div></label>
+    <label class="fld"><span>Horas ordinarias por día ${y}</span><input id="aHrs" inputmode="decimal" value="${hrsOf(e, y)}"></label></div>
+    <p class="hint">Ahora: ${esc(origenSal(e, y))}.${base ? "" : " Si no lo editas, el salario se hereda del año anterior y, si ganaba el mínimo o menos, sube en la misma proporción que el mínimo."}${y <= 2026 ? " En 2026 las horas después de la jornada se pagan como extra a tarifa ordinaria." : ""}</p>
+    <div class="btns"><button class="btn primary" type="submit">Guardar ${y}</button>${!base && (e.anios || {})[y] ? `<button class="btn" type="button" id="aAuto">Volver a automático</button>` : ""}</div></form>`, b => {
+    digitsOnly($("#aSal", b));
+    const sync = () => { const m = $("#aMin", b).checked; $("#aSal", b).disabled = m; if (m) $("#aSal", b).value = Math.round(smin); };
+    $("#aMin", b).onchange = sync; sync();
+    const auto = $("#aAuto", b);
+    if (auto) auto.onclick = () => { const an = { ...(e.anios || {}) }; delete an[y]; persist("employees", { ...e, anios: an }); closeSheet(); toast("El año " + y + " vuelve a calcularse solo"); };
+    $("#f", b).onsubmit = ev => {
+      ev.preventDefault();
+      const min = $("#aMin", b).checked, sal = min ? smin : num($("#aSal", b).value), hrs = Number(String($("#aHrs", b).value).replace(",", "."));
+      if (!sal) { toast("Escribe el salario de " + y + "."); return; }
+      if (!(hrs >= 1 && hrs <= 12)) { toast("Las horas por día deben estar entre 1 y 12."); return; }
+      const mc = modCheck(e.ctype, y + "-01-01", "", sal); if (mc) { toast(mc); return; }
+      const an = { ...(e.anios || {}), [y]: { salary: sal, dayHrs: hrs, ...(min ? { min: true } : {}) } };
+      const o = { ...e, anios: an };
+      if (base) o.salary = sal; // el año base también queda como salario de la ficha
+      if (y <= 2026) o.dayHrs2026 = hrs;
+      persist("employees", o); closeSheet(); toast("Guardado: " + y + " · " + money(sal) + " · " + hrs + " h/día");
+    };
+  });
+}
 function sheetRenew(id) {
   const e = empById(id); if (!e) return;
   const start = e.cEnd ? addDays(e.cEnd, 1) : today();
   openSheet("Renovar contrato", `<form id="f"><p class="hint">Se guarda el contrato actual en el historial y la ficha pasa a los datos nuevos. La fecha de ingreso (${fmtD(e.hire)}) no cambia.</p>
     <div class="row2"><label class="fld"><span>Tipo</span><select id="rType">${optList(CTYPES, e.ctype)}</select></label>
-    <label class="fld"><span>Salario mensual</span><div class="pfx"><i>$</i><input id="rSal" inputmode="numeric" value="${e.salary}"></div></label></div>
+    <label class="fld"><span>Salario mensual</span><div class="pfx"><i>$</i><input id="rSal" inputmode="numeric" value="${Math.round(salOf(e, +start.slice(0, 4)))}"></div></label></div>
     <div class="row2"><label class="fld"><span>Inicia</span><input type="date" id="rS" value="${start}"></label>
     <label class="fld"><span>Termina (vacío = indefinido)</span><input type="date" id="rE"></label></div>
     <div class="btns"><button class="btn primary" type="submit">Renovar contrato</button></div></form>`, b => {
@@ -1687,6 +1779,7 @@ function sheetRenew(id) {
       ev.preventDefault();
       const mc2 = modCheck($("#rType", b).value, $("#rS", b).value || start, $("#rE", b).value || "", num($("#rSal", b).value) || e.salary); if (mc2) { toast(mc2); return; }
       const ee = { ...e, history: [...(e.history || []), { ctype: e.ctype, cStart: e.cStart, cEnd: e.cEnd, salary: e.salary }], ctype: $("#rType", b).value, salary: num($("#rSal", b).value) || e.salary, cStart: $("#rS", b).value || start, cEnd: $("#rE", b).value || "" };
+      { const sy = +ee.cStart.slice(0, 4), ns = ee.salary; if (sy > anioBase(e)) { ee.salary = e.salary; ee.anios = { ...(e.anios || {}), [sy]: { ...((e.anios || {})[sy] || {}), salary: ns } }; delete ee.anios[sy].min; } }
       persist("employees", ee); closeSheet(); toast("Contrato renovado");
     };
   });
@@ -1796,13 +1889,13 @@ function monthProj(e, ym) {
 }
 function closeLiq(e, ym) {
   const m = monthCalc(e, ym), id = uid();
-  const liq = { id, type: "mensual", empId: e.id, period: ym, date: today(), closedAt: new Date().toISOString(), days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) };
+  const liq = { id, type: "mensual", empId: e.id, period: ym, date: today(), closedAt: new Date().toISOString(), days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e, ym) };
   persist("liqs", liq, true);
   m.lines.filter(l => l.payId).forEach(l => { const p = S.pays.find(x => x.id === l.payId); if (p) persist("pays", { ...p, liqId: id }, true); });
   S.pays.filter(p => p.empId === e.id && p.kind === "nomina" && p.period === ym && !p.liqId).forEach(p => persist("pays", { ...p, liqId: id }, true));
   render(); return liq;
 }
-const snapOf = e => ({ name: fullName(e), company: e.company, cargo: e.cargo, doc: e.doc, salary: e.salary, hire: e.hire, ctype: e.ctype });
+const snapOf = (e, ym) => ({ name: fullName(e), company: e.company, cargo: e.cargo, doc: e.doc, salary: ym ? salOf(e, +String(ym).slice(0, 4)) : salOf(e, anioActual()), hire: e.hire, ctype: e.ctype });
 
 /* novedad (extra / bono / descuento) */
 function sheetAdj(id, ym, type, editId) {
@@ -1938,7 +2031,7 @@ function quinModel(liq) {
   return { blocks, summary, unsplit, paidTot: paid, note: unsplit ? "Descuadres del mes sin dividir por quincena: " + money(unsplit) + " (incluidos en el total deducido)." : "" };
 }
 function slipModel(liq) {
-  const e = empById(liq.empId) || {}, s = { ...snapOf(e), ...(liq.snap || {}) };
+  const e = empById(liq.empId) || {}, s = { ...snapOf(e, liq.period), ...(liq.snap || {}) };
   const fin = liq.type === "final", paid = liqPaid(liq);
   const info = [["Empleado", s.name], ["Cédula", s.doc || "—"], ["Cargo", s.cargo || "—"]];
   if (fin) info.push(["Ingreso", fmtD(liq.hire || s.hire)], ["Terminación", fmtD(liq.endDate)], ["Motivo", liq.motivo || "—"], ["Días laborados", String(liq.daysTotal || "—")]);
@@ -2040,7 +2133,7 @@ function sheetSlip(id, ym) {
   const e = empById(id); if (!e) return;
   let liq = S.liqs.find(l => l.empId === id && l.type === "final" && l.period === ym) || S.liqs.find(l => l.empId === id && l.type === "mensual" && l.period === ym);
   let draft = false;
-  if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: id, period: ym, date: today(), days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e) }; draft = true; }
+  if (!liq) { const m = monthCalc(e, ym); liq = { id: "draft", type: "mensual", empId: id, period: ym, date: today(), days: m.days, lines: m.lines, dev: m.dev, ded: m.ded, neto: m.neto, snap: snapOf(e, ym) }; draft = true; }
   const d = slipModel(liq), li = (l, neg) => `<tr><td>${esc(l.label)}${l.detail ? `<br><small>${esc(l.detail)}</small>` : ""}</td><td class="n">${neg ? "-" : ""}${money(l.amt)}</td></tr>`;
   openSheet(d.title, `${draft ? '<p class="hint">Borrador: la liquidación sigue abierta. Ciérrala para fijar los valores.</p>' : ""}
     <div class="paper"><div class="pco">${esc(d.company)}</div><h3>${esc(d.title)}</h3>
@@ -2111,7 +2204,7 @@ function sheetCal(id, ym) {
     cells += `<button class="${cls}" ${ok ? `data-act="day-edit" data-ret="cal" data-id="${id}" data-date="${date}"` : "disabled"}><b>${d}</b><small>${lbl}${m.hs ? (lbl ? " " : "") + "+" + +m.hs.toFixed(2) + "h" : ""}</small></button>`;
   }
   const row = (k, v) => `<div class="li"><span>${k}</span><b>${v}</b></div>`;
-  const absAmt = Math.round(e.salary / 30 * at.absDays);
+  const absAmt = Math.round(salOf(e, +String(ym).slice(0, 4)) / 30 * at.absDays);
   const nv = empNav(id, ym);
   openSheet("Asistencia · " + fullName(e), `
     <div class="inl" style="align-items:center;justify-content:space-between;margin-bottom:8px"><button class="btn sm" data-act="cal" data-id="${nv.prev.id}" data-ym="${ym}" aria-label="Empleado anterior">‹ ${esc(nv.prev.nombre || fullName(nv.prev))}</button><span class="muted" style="font-size:13px">Empleado ${nv.pos} de ${nv.n}</span><button class="btn sm" data-act="cal" data-id="${nv.next.id}" data-ym="${ym}" aria-label="Empleado siguiente">${esc(nv.next.nombre || fullName(nv.next))} ›</button></div>
@@ -2167,7 +2260,7 @@ function weekExtrasOther(id, date) {
 function sheetDayEdit(id, date, ret) {
   const e = empById(id); if (!e) return;
   if (date > today()) { toast("Un día futuro no se puede registrar: queda Sin registrar"); return; }
-  const ctx = dayCtx(e, date), en = entryOf(id, date) || {}, hv = hourVal(e.salary, date), pd = ctx.off ? pDom(date) : 0;
+  const ctx = dayCtx(e, date), en = entryOf(id, date) || {}, hv = hourVal(salOf(e, +String(date).slice(0, 4)), date), pd = ctx.off ? pDom(date) : 0;
   let kind = en.kind || defKind(e, date);
   const tm = timeMode(e, date), t0 = tm ? (timesOf(e, date) || { in: "", out: "", b: [] }) : null;
   const v = { hneg: en.hneg || 0, hed: en.hed || 0, hen: en.hen || 0, rn: en.rn || 0, hd: en.hd != null ? en.hd : 7 };
@@ -2799,8 +2892,8 @@ function provCalc(asOf) {
         }
         if (false) { const z = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += Math.max(0, z.ces - ad("cesantias")); r.int31 += Math.max(0, z.int - ad("intereses")); r.pri31 += Math.max(0, z.pri - ad("prima")); r.vac31 += Math.max(0, z.vac - ad("vacaciones")); }
       }
-      const base = e.salary + (hasAux(e) ? c.aux : 0);
-      const dE = (base - (hasDed(e) ? dedBase(e, e.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30; r.daily += dE;
+      const eY = ef(e, +asOf.slice(0, 4)), base = eY.salary + (hasAux(eY) ? c.aux : 0);
+      const dE = (base - (hasDed(eY) ? dedBase(eY, eY.salary) * (c.pSalud + (e.pensionado ? 0 : c.pPension)) / 100 : 0)) / 30; r.daily += dE;
       r.det.push({ e, nom: r.nom - d0.nom, lq: r.ces - d0.ces, ex31: (r.ces31 - d0.ces31) - (r.ces - d0.ces), dia: dE });
     });
     r.diaBase = r.daily;
@@ -2943,7 +3036,9 @@ function drawAjustes() {
     <div class="card"><h3>Vista de la aplicación</h3><p class="cap">Automática elige según el tamaño de la pantalla. También puedes fijarla tú.</p>
       <div class="vseg">${[["auto", "Automática"], ["mobile", "Celular"], ["desk", "Computador"]].map(([k, l]) => `<button type="button" data-act="view" data-v="${k}" aria-pressed="${viewPref === k}">${l}</button>`).join("")}</div></div>
     <div class="card"><h3>Valores legales ${c.year}</h3><p class="cap">Según los decretos 1469 y 1470 de 2025. Verifícalos y actualízalos cada año.</p>
-      <div class="row2">${f("sSmmlv", "Salario mínimo", c.smmlv)}${f("sAux", "Auxilio de transporte", c.aux)}</div>
+      <div class="row2">${f("sSmmlv", "Salario mínimo " + c.year, c.smmlv)}${f("sAux", "Auxilio de transporte " + c.year, c.aux)}</div>
+      ${(() => { const ys = new Set(Object.keys(c.years || {}).map(Number).filter(y => y > +c.year)); ys.add(anioActual() + 1); return [...ys].sort().map(y => { const v = (c.years || {})[y] || {}; return `<div class="row2">${f("sYm_" + y, "Salario mínimo " + y, v.smmlv || "")}${f("sYa_" + y, "Auxilio de transporte " + y, v.aux || "")}</div>`; }).join(""); })()}
+      <p class="hint" style="margin-top:0">2027: decretos 1985 y 1986 de 2026. Cada mes se liquida con los valores de su año; deja vacío un año aún no decretado.</p>
       <div class="row2">${f("sSalud", "Salud (empleado)", c.pSalud, 1)}${f("sPen", "Pensión (empleado)", c.pPension, 1)}</div>
       <div class="row2">${f("sInt", "Intereses a cesantías", c.pInteres, 1)}${f("sTope", "Tope auxilio (SMMLV)", c.auxTope, 1).replace("<i>%</i>", "<i>×</i>")}</div>
       <div class="row2">${f("sAprL", "Apoyo aprendiz lectiva (% SMMLV)", c.aprLect, 1)}${f("sAprP", "Apoyo aprendiz práctica (% SMMLV)", c.aprProd, 1)}</div>
@@ -3230,6 +3325,7 @@ document.addEventListener("click", ev => {
     case "view": setView(v); toast("Vista cambiada"); break;
     case "view-toggle": setView(isDesk() ? "mobile" : "desk"); break;
     case "renew": sheetRenew(id); break;
+    case "anio": sheetAnio(id, +el.dataset.y); break;
     case "sched": sheetSched(id); break;
     case "end": sheetEnd(id); break;
     case "unretire": { const e = empById(id); if (e) { const q = { ...e }; delete q.retiredOn; delete q.retireReason; persist("employees", q, true); render(); toast("Retiro deshecho"); sheetDetail(id); } break; }
@@ -3261,7 +3357,9 @@ document.addEventListener("click", ev => {
     case "np-liq": { const i = $("#npE").value; closeSheet(); sheetLiq(i, ymNow()); break; }
     case "save-cfg": {
       const g = k => Number(String($(k).value).replace(",", ".")) || 0;
-      persist("settings", { ...cfg(), id: "main", smmlv: g("#sSmmlv"), aux: g("#sAux"), pSalud: g("#sSalud"), pPension: g("#sPen"), pInteres: g("#sInt"), auxTope: g("#sTope") || 2, aprLect: g("#sAprL") || 75, aprProd: g("#sAprP") || 100, intMin: g("#sIntMin") || 13, intIbc: g("#sIntIbc") || 70 }); toast("Valores guardados"); break;
+      const years = { ...(cfg().years || {}) };
+      document.querySelectorAll('[id^="sYm_"]').forEach(i => { const y = i.id.slice(4), sm = g("#sYm_" + y), au = g("#sYa_" + y); if (sm) years[y] = { smmlv: sm, aux: au }; else delete years[y]; });
+      persist("settings", { ...cfg(), years, id: "main", smmlv: g("#sSmmlv"), aux: g("#sAux"), pSalud: g("#sSalud"), pPension: g("#sPen"), pInteres: g("#sInt"), auxTope: g("#sTope") || 2, aprLect: g("#sAprL") || 75, aprProd: g("#sAprP") || 100, intMin: g("#sIntMin") || 13, intIbc: g("#sIntIbc") || 70 }); toast("Valores guardados"); break;
     }
     case "add-co": { const n = ($("#newCo").value || "").trim(); if (!n) break; const c = cfg(); if (!c.companies.includes(n)) persist("settings", { ...c, id: "main", companies: [...c.companies, n] }); toast("Empresa agregada"); break; }
     case "backup": doBackup(); break;

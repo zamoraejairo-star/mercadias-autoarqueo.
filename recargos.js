@@ -44,7 +44,7 @@
     const res = {}, wk = {}, limW = (perfil && +perfil.weekHrs) || 42, limD = (perfil && +perfil.dayHrs) || 7;
     /* 2026 (decisión de directivas): jornada acordada de 9 h diarias (o la del perfil para 2026), sin tope semanal;
        lo que pase de ahí es hora extra pagada como hora ordinaria */
-    const es26 = f => f <= "2026-12-31", limDia_ = f => es26(f) ? ((perfil && +perfil.dayHrs2026) || 9) : limD, lim_ = f => es26(f) ? 1e9 : limW;
+    const es26 = f => f <= "2026-12-31", limDia_ = f => (perfil && perfil.dayHrsY && +perfil.dayHrsY[f.slice(0, 4)]) || (es26(f) ? ((perfil && +perfil.dayHrs2026) || 9) : limD), lim_ = f => es26(f) ? 1e9 : limW;
     marcas.filter(m => m.entrada && m.salida && (!desde || m.fecha >= desde)).sort((a, b) => a.fecha < b.fecha ? -1 : 1)
       .forEach(m => { const mon = addDays(m.fecha, -((parse(m.fecha).getDay() + 6) % 7)); (wk[mon] = wk[mon] || []).push(m); });
     Object.values(wk).forEach(list => {
