@@ -1,0 +1,105 @@
+/* =====================================================================
+   Sistema visual común · MERCADÍAS · VET MI REBAÑO · ATHLETICX
+   1) Cuadrícula de 8 puntos: todos los espacios, alturas y radios en múltiplos de 8 (4 para ajustes finos).
+   2) Vidrio en capas: fondo → contenido (tarjetas) → navegación → elementos flotantes (paneles, ventanas).
+   3) Luz ambiental: halos suaves de color en el fondo, sombras difusas y un brillo que sigue al puntero.
+   Se carga después de los estilos de cada página; no cambia la lógica, solo la presentación.
+   ===================================================================== */
+:root{
+  --g1:8px; --g2:16px; --g3:24px; --g4:32px; --g5:40px; --g6:48px;
+  --r1:8px; --r2:16px; --r3:24px;
+  --vidrio-1:rgba(255,255,255,.72);   /* contenido */
+  --vidrio-2:rgba(255,255,255,.80);   /* navegación */
+  --vidrio-3:rgba(255,255,255,.88);   /* flotante */
+  --filo:rgba(255,255,255,.75);        /* borde luminoso del vidrio */
+  --linea-vidrio:rgba(20,50,38,.10);
+  --brillo:inset 0 1px 0 rgba(255,255,255,.85);
+  --sombra-1:0 1px 2px rgba(16,40,30,.05),0 8px 24px -8px rgba(16,40,30,.12);
+  --sombra-2:0 2px 8px rgba(16,40,30,.06),0 16px 40px -16px rgba(16,40,30,.22);
+  --sombra-3:0 8px 16px rgba(16,40,30,.08),0 32px 64px -24px rgba(16,40,30,.32);
+  --luz-a:rgba(46,160,103,.30); --luz-b:rgba(37,99,235,.18); --luz-c:rgba(214,158,46,.22);
+}
+
+/* ---------- Luz ambiental: halos fijos detrás de todo ---------- */
+html{background:var(--fondo,var(--bg,#f3f6f4))}
+body{background:transparent!important;line-height:1.5}
+body::before{content:"";position:fixed;inset:-10vmax;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(46vmax 34vmax at 38% 4%,var(--luz-a),transparent 64%),
+    radial-gradient(40vmax 34vmax at 96% 36%,var(--luz-b),transparent 64%),
+    radial-gradient(50vmax 38vmax at 30% 100%,var(--luz-c),transparent 66%),
+    var(--fondo,var(--bg,#f3f6f4));
+  animation:luzRespira 24s ease-in-out infinite alternate}
+@keyframes luzRespira{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(-2vmax,1vmax,0) scale(1.06)}}
+html.emb,html.emb body{background:transparent!important}
+html.emb body::before{display:none}   /* nómina dentro del panel: usa la luz del panel */
+
+/* ---------- Capa 1 · contenido (tarjetas) ---------- */
+.card,.kpi,.tile,.mc,.ini-caja,.amc,#fDrawer .fdb .card{
+  background-color:var(--vidrio-1)!important;
+  background-image:radial-gradient(520px circle at var(--lx,50%) var(--ly,-40%),rgba(255,255,255,.60),transparent 42%);
+  border:1px solid var(--filo)!important;
+  box-shadow:var(--brillo),var(--sombra-1)!important;
+  border-radius:var(--r2)!important}
+.card{padding:var(--g2)!important;margin-top:var(--g2)!important}
+.kpi,.tile{padding:var(--g2)!important}
+@media (min-width:768px){ .card{padding:var(--g3)!important} }
+@media (min-width:1024px) and (pointer:fine){
+  .card,.kpi,.tile{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)} }
+.card .card,.card .kpi{box-shadow:var(--brillo)!important;background-color:rgba(255,255,255,.55)!important}
+#fDrawer .fdb .card{box-shadow:none!important;padding:0!important;margin-top:0!important;background:transparent!important;border:0!important}
+
+/* ---------- Capa 2 · navegación ---------- */
+#vPanel>.top,.hdr,.top.gut,nav.tabs,#nav,.subtabs{
+  -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%)}
+#vPanel>.top{background:var(--vidrio-2)!important;box-shadow:0 1px 0 var(--linea-vidrio),0 8px 24px -16px rgba(16,40,30,.25)!important}
+#side{background:linear-gradient(180deg,rgba(20,83,45,.92),rgba(16,66,37,.90))!important;-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:inset -1px 0 0 rgba(255,255,255,.10),var(--sombra-2)!important}
+nav.tabs{background:var(--vidrio-2)!important;box-shadow:0 -1px 0 var(--linea-vidrio),0 -8px 24px -16px rgba(16,40,30,.25)}
+
+/* ---------- Capa 3 · flotante (paneles, ventanas, hojas) ---------- */
+#fDrawer,#eDrawer,.modal,.sheet,.tourCard,.toast{
+  background:var(--vidrio-3)!important;
+  -webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:var(--brillo),var(--sombra-3)!important}
+#fDrawer,#eDrawer{border-left:1px solid var(--filo)!important}
+#fDrawer .fdh,#eDrawer .fdh{background:rgba(255,255,255,.55)!important;padding:var(--g2)!important}
+#fDrawer .fdb,#eDrawer .fdb{padding:var(--g2) var(--g2) var(--g5)!important}
+.modal{border-radius:var(--r3)!important;padding:var(--g3)!important}
+.sheet{border-radius:var(--r3) var(--r3) 0 0!important}
+.overlay,#fVelo,#eVelo,#sideVelo{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+
+/* ---------- Cuadrícula de 8 puntos: controles ---------- */
+input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{
+  min-height:var(--g5);padding:var(--g1) var(--g2)!important;border-radius:var(--r1)!important;
+  background-color:rgba(255,255,255,.86)!important}
+textarea{min-height:var(--g6)}
+@media (pointer:coarse){ input:not([type=checkbox]):not([type=radio]):not([type=range]),select{min-height:var(--g6)} }
+.btn{min-height:var(--g5);padding:var(--g1) var(--g2)!important;border-radius:var(--r1)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 16px -8px rgba(16,40,30,.45);transition:transform .12s ease,box-shadow .2s ease,background .2s ease}
+.btn.peq,.btn.sec.peq{min-height:32px;padding:4px var(--g2)!important}
+@media (pointer:coarse){ .btn{min-height:var(--g6)} .btn.peq,.btn.sec.peq{min-height:var(--g5)} }
+.btn.sec{background:rgba(255,255,255,.72)!important;box-shadow:var(--brillo),0 2px 8px -4px rgba(16,40,30,.18)}
+.btn:active{transform:translateY(1px) scale(.99)}
+button.chip{min-height:32px;padding:4px var(--g2)!important;border-radius:var(--r2)!important}
+button.chip:not(.on){background-color:rgba(255,255,255,.72)}
+@media (pointer:coarse){ button.chip{min-height:var(--g5)} }
+.chips,.tchips{gap:var(--g1)!important}
+.kpis,.kgrid{gap:var(--g2)!important}
+.filtros,.selrow,.row2{gap:var(--g2)!important}
+.row-list{border-radius:var(--r2)!important;overflow:hidden}
+.lrow{min-height:var(--g6);padding:var(--g1) var(--g2)!important}
+h1{margin:0 0 var(--g1)}
+h2{margin:0 0 var(--g2)}
+h3{margin:var(--g3) 0 var(--g1)}
+.card>h2:first-child,.card>h3:first-child{margin-top:0}
+
+/* ---------- Accesibilidad ---------- */
+@media (prefers-reduced-motion:reduce){ body::before{animation:none} .btn{transition:none} }
+@media (prefers-reduced-transparency:reduce){
+  .card,.kpi,.tile,#fDrawer,#eDrawer,.modal,.sheet,#vPanel>.top,nav.tabs{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important} }
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .card,.kpi,.tile{background-color:rgba(255,255,255,.94)!important}
+  #fDrawer,#eDrawer,.modal,.sheet,#vPanel>.top,nav.tabs{background:#fff!important} }
+@media print{ body::before{display:none} .card{box-shadow:none!important;background:#fff!important} }
+[data-theme="dark"] .card,[data-theme="dark"] .tile,[data-theme="dark"] .kpi{background-color:rgba(22,34,36,.72)!important;border-color:rgba(255,255,255,.08)!important;background-image:none}
+[data-theme="dark"] body::before{background:radial-gradient(48vmax 36vmax at 8% 0%,rgba(46,160,103,.18),transparent 62%),radial-gradient(44vmax 34vmax at 100% 12%,rgba(37,99,235,.14),transparent 62%),var(--bg,#0f1a1c)}

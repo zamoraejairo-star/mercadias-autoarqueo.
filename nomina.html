@@ -535,8 +535,24 @@ html.emb .tab[aria-current="page"],html.emb body.desk .tab[aria-current="page"]{
 html.emb main.wrap,html.emb body.desk main.wrap{max-width:none;padding-top:12px;padding-bottom:90px}
 html.emb .fab,html.emb body.desk .fab{bottom:24px;right:24px}
 html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
+
+/* Panel de filtros a la derecha (se muestra u oculta) */
+#fDrawer{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;background:#fff;border-left:1px solid #dfe7e6;box-shadow:-12px 0 32px #12292d22;z-index:60;transform:translateX(104%);transition:transform .22s ease;display:flex;flex-direction:column}
+body.fOn #fDrawer{transform:none}
+#fDrawer .fdh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px;border-bottom:1px solid #dfe7e6;background:#f4f7f6}
+#fDrawer .fdh h3{margin:0;font-size:16px}
+#fDrawer .fdb{flex:1;overflow:auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:16px}
+#fDrawer .selrow,#fDrawer #v-pagos .selrow{grid-template-columns:1fr!important;max-width:none!important}
+#fDrawer .chips{flex-wrap:wrap}
+#fVelo{display:none}
+body.fOn #fVelo{display:block;position:fixed;inset:0;background:#12292d55;z-index:59}
+#bFil{display:inline-flex;align-items:center;gap:4px}
+html.emb #bFil{display:none}
+@media (min-width:1100px){ body.fOn main.wrap{padding-right:356px!important} body.fOn #fVelo{background:transparent;pointer-events:none} }
 </style>
-<div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
+<link rel="stylesheet" href="diseno.css?v=20270102010542">
+<script src="diseno.js?v=20270102010542" defer></script>
+<div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="bFil" type="button" hidden>⚙ Filtros</button><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
 <section class="view" id="v-empleados">
 <button class="btn primary" id="dayBtn" data-act="day-all" type="button" hidden>Registrar asistencia de hoy</button>
@@ -562,8 +578,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102005620"></script>
-<script src="nomina-web.js?v=20270102005620"></script>
+<script src="recargos.js?v=20270102010542"></script>
+<script src="nomina-web.js?v=20270102010542"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -3491,6 +3507,53 @@ window.NOM = { calcWeek, timeMode, timesOf, refreshWeek, prima1, primaExc, pqPen
 render(); initDb();
 { let lastDue = dueDay(); setInterval(() => { const d = dueDay(); if (d !== lastDue) { lastDue = d; if (ready()) render(); } }, 60000); }
 
+
+/* ---------- Panel de filtros a la derecha ----------
+   Los filtros de cada vista (buscador, chips de estado, empresa, mes, orden…) se mueven a un panel que se muestra u oculta.
+   Dentro del aplicativo (iframe), el botón ⚙ Filtros está en la barra superior del panel de administración. */
+if (typeof MutationObserver !== "undefined" && typeof requestAnimationFrame !== "undefined" && document.querySelector("main")) try { (() => {
+  const d = document.createElement("aside"); d.id = "fDrawer"; d.setAttribute("aria-label", "Filtros");
+  d.innerHTML = '<div class="fdh"><h3 id="fdTit">Filtros</h3><button id="fdX" type="button" aria-label="Cerrar filtros" style="background:#fff;border:1px solid #dfe7e6;color:#12292d;border-radius:10px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer">✕</button></div><div class="fdb" id="fdB"></div>';
+  const v = document.createElement("div"); v.id = "fVelo";
+  document.body.appendChild(v); document.body.appendChild(d);
+  const SEL = ".search, #chips, #coChips, .selrow, #pChips";
+  const vista = () => document.querySelector("main section.view:not([hidden])");
+  function slotDe(sec) { const id = "fds_" + sec.id; let sl = document.getElementById(id); if (!sl) { sl = document.createElement("div"); sl.id = id; sl.style.cssText = "display:flex;flex-direction:column;gap:16px"; $("#fdB").appendChild(sl); } return sl; }
+  function sync() {
+    const sec = vista(); if (!sec) return;
+    const sl = slotDe(sec);
+    [...$("#fdB").children].forEach(x => x.hidden = x !== sl);
+    // nuevos filtros en la vista (también los que se repintan): pasan al panel y reemplazan la versión anterior
+    [...sec.querySelectorAll(SEL)].filter(el => !el.parentElement.closest(SEL)).forEach(el => {
+      const ids = [el.id, ...[...el.querySelectorAll("[id]")].map(x => x.id)].filter(Boolean);
+      [...sl.children].forEach(c => { if (ids.some(i => c.id === i || c.querySelector("#" + CSS.escape(i)))) c.remove(); });
+      sl.appendChild(el);
+    });
+    const tiene = !!sl.children.length;
+    $("#fdTit").textContent = "Filtros · " + ($("#title").textContent || "");
+    if (!tiene) document.body.classList.remove("fOn");
+    const b = $("#bFil"); b.hidden = !tiene;
+    try { if (window.parent !== window && window.parent.fdSync) window.parent.fdSync(); } catch (e) { }
+  }
+  window.fdTiene = () => { const sec = vista(); const sl = sec && document.getElementById("fds_" + sec.id); return !!(sl && sl.children.length); };
+  window.fdCount = () => {
+    const sec = vista(), sl = sec && document.getElementById("fds_" + sec.id); if (!sl) return 0; let n = 0;
+    sl.querySelectorAll("select").forEach(x => { if (!/sort|Month|pRange/i.test(x.id) && x.selectedIndex > 0) n++; });
+    const q = sl.querySelector("#q"); if (q && q.value.trim()) n++;
+    sl.querySelectorAll(".fchip[aria-pressed=true], .chip.on, [aria-pressed=true]").forEach(x => { if (!/^(all|)$/.test(x.dataset.k || x.dataset.f || x.dataset.st || "all")) n++; });
+    return n;
+  };
+  window.fdToggle = on => { document.body.classList.toggle("fOn", on === undefined ? !document.body.classList.contains("fOn") : !!on); try { if (window.parent !== window && window.parent.fdSync) window.parent.fdSync(); } catch (e) { } };
+  window.fdAbierto = () => document.body.classList.contains("fOn");
+  $("#bFil").onclick = () => fdToggle();
+  $("#fdX").onclick = () => fdToggle(false); v.onclick = () => fdToggle(false);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && fdAbierto()) fdToggle(false); });
+  d.addEventListener("change", () => setTimeout(() => { try { window.parent.fdSync && window.parent.fdSync(); } catch (e) { } }, 50));
+  d.addEventListener("click", () => setTimeout(() => { try { window.parent.fdSync && window.parent.fdSync(); } catch (e) { } }, 50));
+  let p = false;
+  new MutationObserver(() => { if (!p) { p = true; requestAnimationFrame(() => { p = false; sync(); }); } }).observe(document.querySelector("main"), { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  sync();
+})(); } catch (e) { console.warn("Panel de filtros:", e); }
 </script>
 
 </body></html>

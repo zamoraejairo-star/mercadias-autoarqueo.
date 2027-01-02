@@ -200,6 +200,8 @@ body.fOn #fDrawer{transform:none}
 @media (min-width:1200px){ body.enPanel.fOn .app{margin-right:350px} body.enPanel.fOn.menuOn .app{margin-left:240px} }
 @media (max-width:1199px){ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:45} }
 </style>
+<link rel="stylesheet" href="diseno.css?v=20270102010542">
+<script src="diseno.js?v=20270102010542" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -435,7 +437,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102005620';
+  var V = '20270102010542';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -465,8 +467,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102005620"></script>
-<script defer src="ventas.js?v=20270102005620"></script>
+<script src="recargos.js?v=20270102010542"></script>
+<script defer src="ventas.js?v=20270102010542"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2991,8 +2993,17 @@ const FD_REGLAS = {
   ventas: () => { const vb = document.querySelector('#vFiltros .vbar'); if (vb) { const bt = vb.querySelector('.vbtns'); if (bt) $('vFiltros').insertBefore(bt, $('vFiltros').firstChild); } return [['Filtros de ventas', [vb || document.querySelector('#fDrawer .vbar'), document.querySelector('#vFiltros .vact') || document.querySelector('#fDrawer .vact')]]]; }
 };
 function fdTab() { return tabActual === 'hoy' ? 'hist' : tabActual; }
+const nomCW = () => { try { const f = $('nomFrame'); return f && f.contentWindow && f.contentWindow.fdToggle ? f.contentWindow : null; } catch (e) { return null; } };
 function fdSync() {
   const t = fdTab(), regla = FD_REGLAS[t], body = $('fdBody');
+  if (t === 'nom') {   // Nómina tiene su propio panel dentro de su pantalla; este botón lo abre y cierra
+    const cw = nomCW(), tiene = !!(cw && cw.fdTiene());
+    document.body.classList.remove('fOn');
+    $('bFiltros').classList.toggle('hidden', !tiene);
+    const n = tiene ? cw.fdCount() : 0; $('fNum').textContent = n; $('fNum').classList.toggle('hidden', !n);
+    $('bFiltros').setAttribute('aria-expanded', tiene && cw.fdAbierto() ? 'true' : 'false');
+    return;
+  }
   $('bFiltros').classList.toggle('hidden', !regla);
   if (!regla) { document.body.classList.remove('fOn'); return; }
   let slot = document.getElementById('fds_' + t);
@@ -3017,11 +3028,12 @@ function fdSync() {
   $('fNum').textContent = n; $('fNum').classList.toggle('hidden', !n);
 }
 function fdAbrir(on) {
+  if (fdTab() === 'nom') { const cw = nomCW(); if (cw) cw.fdToggle(on); return; }
   document.body.classList.toggle('fOn', on);
   $('bFiltros').setAttribute('aria-expanded', on ? 'true' : 'false');
   if (!esMovil()) try { localStorage.setItem('adm_fOn', on ? '1' : '0'); } catch (e) { }
 }
-$('bFiltros').onclick = () => fdAbrir(!document.body.classList.contains('fOn'));
+$('bFiltros').onclick = () => { if (fdTab() === 'nom') { const cw = nomCW(); if (cw) cw.fdToggle(); return; } fdAbrir(!document.body.classList.contains('fOn')); };
 $('fdCerrar').onclick = () => fdAbrir(false);
 $('fVelo').onclick = () => fdAbrir(false);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fOn')) fdAbrir(false); });
@@ -3031,6 +3043,7 @@ FD.addEventListener('change', () => requestAnimationFrame(fdSync));
 FD.addEventListener('click', () => requestAnimationFrame(fdSync));
 irTab = (f => function (n) { const r = f.apply(this, arguments); fdSync(); return r; })(irTab);
 try { if (!esMovil() && localStorage.getItem('adm_fOn') === '1') document.body.classList.add('fOn'); } catch (e) { }
+window.fdSync = fdSync;
 fdSync();
 </script>
 </body>
