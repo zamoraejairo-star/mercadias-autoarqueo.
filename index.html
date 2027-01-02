@@ -499,6 +499,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
       <div id="despDir" class="hidden"></div>
       <div class="card desp-main hidden" id="despMain"></div>
       <div class="card hidden" id="despPrest"></div>
+      <div class="card hidden" id="despContrato"></div>
       <div class="card"><h2>Historial de desprendibles</h2><div id="despLista"><p class="muted">Cargando…</p></div></div>
       <div class="card hidden" id="despVer"></div>
       <div class="card" id="despAdel"></div>
@@ -621,7 +622,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270101205746';
+  var V = '20270101210604';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -669,7 +670,7 @@ const store = {
 // no guarda nada, no marca avisos como leídos y no usa lo guardado en este navegador.
 const VISTA = (() => { try { const q = new URLSearchParams(location.search).get('ver'); if (q) { sessionStorage.setItem('ver_tok', q); history.replaceState(null, '', location.pathname); } return sessionStorage.getItem('ver_tok'); } catch (e) { return null; } })();
 if (VISTA) { const mem = {}; store.get = k => k === 'mov_token' ? VISTA : (k in mem ? mem[k] : null); store.set = (k, v) => { if (k !== 'mov_token') mem[k] = String(v); }; store.del = k => { delete mem[k]; }; }
-const ESCRITURAS = new Set(['mov_registrar', 'mov_editar', 'mov_confirmar', 'mov_solicitar', 'mov_reclamar', 'mov_foto_ticket', 'asis_marcar', 'asis_borrar', 'asis_descanso', 'asis_manana', 'asis_declarar_base', 'asis_comentar_descuadre', 'arq_guardar', 'arq_editar', 'arq_fotos_pos', 'arq_sugerir_base', 'arq_venta_pos', 'arq_traspasar', 'arq_traspaso_responder', 'arq_traspaso_cancelar', 'aviso_leer', 'desp_solicitar_adelanto', 'desp_cancelar_adelanto', 'desp_reportar_pago', 'desp_cancelar_pago_rep', 'rep_enviar', 'dir_registrar_pago', 'mov_logout']);
+const ESCRITURAS = new Set(['desp_contrato_visto', 'mov_registrar', 'mov_editar', 'mov_confirmar', 'mov_solicitar', 'mov_reclamar', 'mov_foto_ticket', 'asis_marcar', 'asis_borrar', 'asis_descanso', 'asis_manana', 'asis_declarar_base', 'asis_comentar_descuadre', 'arq_guardar', 'arq_editar', 'arq_fotos_pos', 'arq_sugerir_base', 'arq_venta_pos', 'arq_traspasar', 'arq_traspaso_responder', 'arq_traspaso_cancelar', 'aviso_leer', 'desp_solicitar_adelanto', 'desp_cancelar_adelanto', 'desp_reportar_pago', 'desp_cancelar_pago_rep', 'rep_enviar', 'dir_registrar_pago', 'mov_logout']);
 const ERRORES = { MODO_VISTA: 'Estás en "Ver como": es solo para mirar. No se guarda nada.', 'read-only transaction': 'Estás en "Ver como": es solo para mirar. No se guarda nada.', COMENTARIO_DESCUADRE: 'Antes de marcar la entrada escribe tu comentario sobre tu mayor descuadre.', COMENTARIO_CORTO: 'Escribe un comentario un poco más completo (mínimo 10 letras).', NO_ES_TU_ARQUEO: 'Ese arqueo ya no está a tu cargo.', FALTA_MOTIVO: 'Escribe por qué no te corresponde.', TRASPASO_MISMO: 'Elige a otra persona.', FALTA_MENSAJE: 'Escribe el mensaje.', FALTA_QUIEN: 'Escribe quién te lo entregó.', YA_RECLAMADO: 'Otro compañero ya reclamó este movimiento.',
   SESION_INVALIDA: 'Tu sesión terminó. Ingresa de nuevo.',
   EMPRESA_NO_PERMITIDA: 'No tienes permiso para esa empresa.',
@@ -1593,6 +1594,23 @@ async function cargarDesp() {
     $('despLista').querySelectorAll('[data-dsp]').forEach(b => b.onclick = () => verDesp(despData[Number(b.dataset.dsp)]));
   } catch (e) { $('despLista').innerHTML = `<p class="error">${esc(msgError(e))}</p>`; }
   if (esEmp()) { cargarAdel(); cargarPagRep(); } else $('despPagRep').classList.add('hidden');
+  cargarMiContrato();
+}
+// ---- Mi contrato: imagen con los términos que envía el administrador ----
+async function cargarMiContrato() {
+  const box = $('despContrato'); let L = [];
+  try { L = await rpc('desp_mi_contrato', { p_token: token }); } catch (e) { box.classList.add('hidden'); return; }
+  if (!L || !L.length) { box.classList.add('hidden'); return; }
+  const nuevo = L.some(c => !c.visto);
+  box.innerHTML = `<h2>Mi contrato${nuevo ? ' <span class="st pend">Nuevo</span>' : ''}</h2><p class="muted" style="margin-top:-4px">Resumen de los términos: pago, vigencia, jornada, descansos y fecha de terminación.</p>` +
+    L.map((c, i) => `<div style="margin-top:10px">${L.length > 1 && c.empresa ? `<b>${esc(c.empresa)}</b>` : ''}
+      <img src="${c.imagen}" alt="Términos de mi contrato${c.empresa ? ' en ' + esc(c.empresa) : ''}" style="display:block;width:100%;border:1px solid var(--borde,#e4e9e6);border-radius:12px;margin:6px 0;cursor:zoom-in" data-cimg="${i}">
+      <div class="muted" style="font-size:12px">Enviado el ${esc(new Date(c.enviado).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+      <button class="btn sec" style="margin-top:6px" data-cdl="${i}">Descargar imagen</button></div>`).join('');
+  box.classList.remove('hidden');
+  box.querySelectorAll('[data-cimg]').forEach(im => im.onclick = () => window.open(L[+im.dataset.cimg].imagen, '_blank'));
+  box.querySelectorAll('[data-cdl]').forEach(b => b.onclick = () => { const a = document.createElement('a'); a.href = L[+b.dataset.cdl].imagen; a.download = 'mi-contrato' + (L[+b.dataset.cdl].empresa ? '-' + L[+b.dataset.cdl].empresa.toLowerCase().replace(/[^a-z0-9]+/g, '-') : '') + '.jpg'; document.body.appendChild(a); a.click(); a.remove(); });
+  if (nuevo && !VISTA) { try { await rpc('desp_contrato_visto', { p_token: token }); } catch (e) { } }
 }
 // ---- Reportar un pago recibido (adelanto o pago de nómina que me entregó un directivo) ----
 async function cargarPagRep() {
@@ -2732,6 +2750,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20270101205746"></script>
+<script src="portal.js?v=20270101210604"></script>
 </body>
 </html>

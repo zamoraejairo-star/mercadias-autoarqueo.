@@ -562,8 +562,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270101205746"></script>
-<script src="nomina-web.js?v=20270101205746"></script>
+<script src="recargos.js?v=20270101210604"></script>
+<script src="nomina-web.js?v=20270101210604"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1698,7 +1698,8 @@ function sheetDetail(id) {
       <button class="act" data-act="liq" data-id="${id}" data-ym="${ymNow()}">${ico("liq")}Liquidar</button>
       <button class="act" data-act="cal" data-id="${id}" data-ym="${ymNow()}">${ico("cal")}Asistencia</button>
       <button class="act" data-act="renew" data-id="${id}">${ico("plus")}Renovar</button>
-      <button class="act" data-act="sched" data-id="${id}">${ico("file")}Horario</button>${e.retiredOn ? `<button class="act" data-act="unretire" data-id="${id}">${ico("file")}Deshacer retiro</button>` : `<button class="act" data-act="end" data-id="${id}">${ico("file")}Retirar</button>`}
+      <button class="act" data-act="sched" data-id="${id}">${ico("file")}Horario</button>
+      <button class="act" data-act="contrato-img" data-id="${id}">${ico("file")}Contrato en imagen</button>${e.retiredOn ? `<button class="act" data-act="unretire" data-id="${id}">${ico("file")}Deshacer retiro</button>` : `<button class="act" data-act="end" data-id="${id}">${ico("file")}Retirar</button>`}
     </div>
     ${(() => { const d = deudaOf(e); return d.saldo || (e.deudas || []).length ? `<button class="lrow" data-act="deuda" data-id="${id}" style="margin:10px 0 0;border:1px solid var(--bad)"><span>Saldo a deber del empleado<small>Alerta por revisar · toca para ver y registrar abonos</small></span><b>${sgnMoney(-d.saldo)}</b></button>` : ""; })()}
     <p class="hint" style="margin:10px 0 0"><b>${esc(ctypeName(e.ctype))}.</b> ${esc(mod(e).h)}</p>
@@ -1737,6 +1738,104 @@ function sheetDetail(id) {
 }
 
 /* renovar contrato */
+/* ---------- Contrato en imagen: resumen de términos para enviarle al empleado ---------- */
+function vigenciaTxt(a, b) {
+  if (!a) return "—"; if (!b) return "Término indefinido";
+  const d1 = parse(a), d2 = parse(addDays(b, 1));
+  let m = (d2.getFullYear() - d1.getFullYear()) * 12 + d2.getMonth() - d1.getMonth();
+  if (d2.getDate() < d1.getDate()) m--;
+  const t = new Date(d1.getFullYear(), d1.getMonth() + m, d1.getDate()), dd = Math.round((d2 - t) / 864e5);
+  return [m ? m + (m === 1 ? " mes" : " meses") : "", dd ? dd + (dd === 1 ? " día" : " días") : ""].filter(Boolean).join(" y ") || "—";
+}
+function contratoModel(e) {
+  const y = anioActual(), t = today(), sal = salOf(e, y), c = (() => { const p = Y_CTX; Y_CTX = y; try { return cfg(); } finally { Y_CTX = p; } })(), eY = ef(e, y);
+  const aux = hasAux(eY) ? c.aux : 0, m = mod(e);
+  const per = liqPeriods(e).find(p => p.start <= t && p.end >= t) || liqPeriods(e).filter(p => p.start > t)[0];
+  const rd = (e.restDow || [0]).map(d => DOWL[d]);
+  const dg = String(e.account || "").replace(/\D/g, "");
+  const secs = [
+    { name: "Contrato", rows: [["Tipo de contrato", ctypeName(e.ctype)], ["Cargo", e.cargo || "—"], ["Fecha de inicio", fmtD(e.cStart || e.hire)], ["Fecha de terminación", e.cEnd ? fmtD(e.cEnd) : "Indefinido (sin fecha de terminación)"], ["Vigencia", vigenciaTxt(e.cStart || e.hire, e.cEnd)], ["Ingreso a la empresa", fmtD(e.hire)]] },
+    { name: "Pago", rows: [[(m.apoyo ? "Apoyo de sostenimiento " : "Salario mensual ") + y, money(sal)], ...(aux ? [["Auxilio de transporte " + y, money(aux)]] : []), ["Periodicidad", "Quincenal: del 1 al 15 y del 16 a fin de mes"],
+      ...(e.bank || dg ? [["Cuenta de pago", [e.bank, dg ? "••••" + dg.slice(-4) : ""].filter(Boolean).join(" · ")]] : []),
+      ["Descuentos de ley", hasDed(eY) ? "Salud " + c.pSalud + "% y pensión " + (e.pensionado ? "0" : c.pPension) + "% del salario" : "No aplica"],
+      ...(hasCu(e) ? [["Descuadres de caja", "Los faltantes se descuentan de la nómina del mes"]] : [])] },
+    { name: "Jornada y descansos", rows: [["Jornada semanal", (e.weekHrs || 42) + " horas"], ["Horas ordinarias por día", hrsOf(e, y) + " horas"], ["Descanso semanal", rd.length ? rd.join(", ").replace(/^\w/, x => x.toUpperCase()) : "Según horario"],
+      ...(+e.restAllow ? [["Descansos extra permitidos", e.restAllow + " al mes"]] : []), ...(e.sched ? [["Horario base", schedText(e.sched)]] : []), ["Horas extra y recargos", "Se pagan según la ley, con aprobación del administrador"]] },
+    { name: "Prestaciones sociales", rows: hasPrest(e) ? [["Incluye", "Cesantías, intereses a las cesantías, prima y vacaciones"], ["Próxima liquidación", per ? fmtD(per.end) + (per.rule ? " · " + per.rule.replace(/^Se liquida/, "se liquida").replace(/^Termina/, "termina") : "") : "—"]] : [["Prestaciones", "No aplica para este tipo de contrato"]] }
+  ];
+  const dgc = String(e.doc || "").replace(/\D/g, "");
+  return { title: "Términos de tu contrato", company: e.company || "", who: [fullName(e).replace(/ · .*$/, ""), dgc ? "Cédula ••••" + dgc.slice(-4) : ""].filter(Boolean).join(" · "), secs,
+    fecha: fmtD(t), resumen: { tipo: ctypeName(e.ctype), inicio: e.cStart || e.hire || null, fin: e.cEnd || null, salario: sal, anio: y } };
+}
+function drawTerms(ctx, d, W, H) {
+  const M = 24, CX = M, CW = W - 2 * M, PD = 40, X0 = CX + PD, R = CX + CW - PD, KW = 380;
+  const SANS = '"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif', TEAL = "#17484f", INK = "#12292d", MUT = "#586f73";
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+  const T = (t, x, yy, font, color, align) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic"; ctx.fillText(t, x, yy); };
+  const wrap = (t, font, maxW) => { ctx.font = font; return wrapLines(ctx, String(t), maxW); };
+  ctx.fillStyle = "#edf2f1"; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.shadowColor = "rgba(18,41,45,.14)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 4; ctx.fillStyle = "#fff"; rr(CX, M, CW, H - 2 * M, 28); ctx.fill(); ctx.restore();
+  ctx.save(); rr(CX, M, CW, H - 2 * M, 28); ctx.clip();
+  ctx.fillStyle = TEAL; ctx.fillRect(CX, M, CW, 112);
+  T(d.title, X0, M + 72, "700 44px " + SANS, "#fff");
+  let y = M + 112 + 38;
+  T(d.company.toUpperCase(), X0, y + 28, "700 36px " + SANS, TEAL); y += 62;
+  wrap(d.who, "700 33px " + SANS, R - X0).forEach(l => { T(l, X0, y + 28, "700 33px " + SANS, INK); y += 42; });
+  y += 18;
+  d.secs.forEach(sc => {
+    ctx.fillStyle = "#dbe9ea"; rr(X0 - 14, y, R - X0 + 28, 66, 10); ctx.fill();
+    T(sc.name, X0, y + 45, "700 34px " + SANS, TEAL); y += 66 + 6;
+    sc.rows.forEach(([k, v]) => {
+      const ks = wrap(k, "500 29px " + SANS, KW - 24), vs = wrap(v, "600 29px " + SANS, R - X0 - KW), n = Math.max(ks.length, vs.length, 1);
+      ks.forEach((l, i) => T(l, X0, y + 42 + i * 37, "500 29px " + SANS, MUT));
+      vs.forEach((l, i) => T(l, X0 + KW, y + 42 + i * 37, "600 29px " + SANS, INK));
+      y += n * 37 + 22; ctx.fillStyle = "#d9e1e1"; ctx.fillRect(X0 - 8, y - 1, R - X0 + 16, 1.5);
+    });
+    y += 18;
+  });
+  const fine = wrap("Resumen informativo generado el " + d.fecha + ". El contrato firmado es el documento que rige la relación laboral; si ves algún dato que no coincide, avísale al administrador.", "400 23px " + SANS, R - X0);
+  fine.forEach((l, i) => T(l, X0, y + 24 + i * 30, "400 23px " + SANS, "#7d9194"));
+  y += fine.length * 30 + 30;
+  ctx.restore();
+  return y + M;
+}
+async function contratoCanvas(e) {
+  const d = contratoModel(e), W = 1080;
+  try { if (document.fonts && document.fonts.load) await document.fonts.load('600 29px "Public Sans"'); } catch (x) { }
+  const s = document.createElement("canvas"); s.width = W; s.height = 10;
+  const H = Math.ceil(drawTerms(s.getContext("2d"), d, W, 10)), c = document.createElement("canvas");
+  c.width = W; c.height = H; drawTerms(c.getContext("2d"), d, W, H);
+  return { c, d };
+}
+const contratoFile = e => "contrato-" + norm(fullName(e)).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + ".png";
+async function sheetContratoImg(id) {
+  const e = empById(id); if (!e) return;
+  if (!e.hire) { toast("Primero completa la fecha de ingreso y el contrato en la ficha."); return; }
+  const { c, d } = await contratoCanvas(e), url = c.toDataURL("image/png");
+  const pid = (e.personId || e.id), ctr = e.personId ? e.id : "";
+  let est = null; try { if (typeof sbc !== "undefined" && sbc) { const r = await sbc.rpc("nom_admin_contrato_estado", { p_emp: pid, p_contrato: ctr }); est = r.data; } } catch (x) { }
+  const estTxt = est && est.enviado ? "Enviado a su app el " + new Date(est.enviado).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" }) + (est.visto ? " · Visto ✔" : " · Aún no lo ha visto") : "Aún no se ha enviado a su app.";
+  openSheet("Contrato en imagen · " + fullName(e), `<img alt="Términos del contrato de ${esc(fullName(e))}" src="${url}" style="display:block;width:100%;border:1px solid var(--line);border-radius:14px;margin:0 0 10px">
+    <p class="hint" id="ciEst">${esc(estTxt)}</p>
+    <p class="hint">Se arma con los datos de la ficha: tipo de contrato, fechas, salario ${d.resumen.anio}, jornada y descansos. Si algo no coincide, corrige la ficha y vuelve a abrir esta ventana.</p>
+    <div class="btns"><button class="btn primary" id="ciSend">Enviar a su app</button><button class="btn" id="ciShare">Compartir (WhatsApp…)</button><button class="btn" id="ciDl">Descargar imagen</button></div>`, b => {
+    const blob = () => new Promise(r => c.toBlob(r, "image/png"));
+    $("#ciDl", b).onclick = async () => { const bl = await blob(); if (bl) saveBlob(contratoFile(e), bl); };
+    $("#ciShare", b).onclick = async () => {
+      const bl = await blob(); if (!bl) return; const f = new File([bl], contratoFile(e), { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: "Términos de tu contrato" }); } catch (x) { } }
+      else { saveBlob(contratoFile(e), bl); toast("Tu equipo no permite compartir directo: se descargó la imagen para enviarla por WhatsApp."); }
+    };
+    $("#ciSend", b).onclick = async ev => {
+      if (typeof sbc === "undefined" || !sbc) { toast("Sin conexión con la base de datos."); return; }
+      ev.target.disabled = true;
+      const { error } = await sbc.rpc("nom_admin_contrato_enviar", { p_emp: pid, p_contrato: ctr, p_empresa: e.company || "", p_imagen: c.toDataURL("image/jpeg", 0.9), p_resumen: d.resumen });
+      ev.target.disabled = false;
+      if (error) { toast(/EMPLEADO_NO_EXISTE|foreign/i.test(error.message || "") ? "Este empleado no tiene usuario en la app: no se le puede enviar. Usa Compartir o Descargar." : "No se pudo enviar: " + (error.message || error)); return; }
+      $("#ciEst", b).textContent = "Enviado a su app ahora. Lo verá en «Mis desprendibles» → Mi contrato."; toast("Contrato enviado a la app de " + fullName(e).replace(/ · .*$/, ""));
+    };
+  });
+}
 function sheetAnio(id, y) {
   const e = empById(id); if (!e) return;
   const a = (e.anios || {})[y] || {}, smin = smmlvY(y), base = y <= anioBase(e);
@@ -3360,6 +3459,7 @@ document.addEventListener("click", ev => {
     case "nov-del": confirmSheet("¿Eliminar esta novedad?", "Se quita del mes y cambia la liquidación del empleado.", "Eliminar", () => { remove("adjs", id, true); render(); }); break;
     case "emp-more": sheetEmpMore(id); break;
     case "contrato-add": sheetContrato(id); break;
+    case "contrato-img": sheetContratoImg(id); break;
     case "p-clear": F.pfrom = ""; F.pto = ""; render(); break;
     case "cochip": F.co = v || ""; render(); break;
     case "np-adv": { const i = $("#npE").value; closeSheet(); sheetAdv(i); break; }
