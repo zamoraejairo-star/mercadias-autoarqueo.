@@ -53,7 +53,6 @@ html.emb body::before{display:none}   /* nómina dentro del panel: usa la luz de
 #vPanel>.top,.hdr,.top.gut,nav.tabs,#nav,.subtabs{
   -webkit-backdrop-filter:blur(24px) saturate(170%);backdrop-filter:blur(24px) saturate(170%)}
 #vPanel>.top{background:var(--vidrio-2)!important;box-shadow:0 1px 0 var(--linea-vidrio),0 8px 24px -16px rgba(16,40,30,.25)!important}
-#side{background:linear-gradient(180deg,rgba(20,83,45,.92),rgba(16,66,37,.90))!important;-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:inset -1px 0 0 rgba(255,255,255,.10),var(--sombra-2)!important}
 nav.tabs{background:var(--vidrio-2)!important;box-shadow:0 -1px 0 var(--linea-vidrio),0 -8px 24px -16px rgba(16,40,30,.25)}
 
 /* ---------- Capa 3 · flotante (paneles, ventanas, hojas) ---------- */
