@@ -105,3 +105,7 @@ h3{margin:var(--g3) 0 var(--g1)}
 @media print{ body::before{display:none} .card{box-shadow:none!important;background:#fff!important} }
 [data-theme="dark"] .card,[data-theme="dark"] .tile,[data-theme="dark"] .kpi{background-color:rgba(22,34,36,.72)!important;border-color:rgba(255,255,255,.08)!important;background-image:none}
 [data-theme="dark"] body::before{background:radial-gradient(48vmax 36vmax at 8% 0%,rgba(46,160,103,.18),transparent 62%),radial-gradient(44vmax 34vmax at 100% 12%,rgba(37,99,235,.14),transparent 62%),var(--bg,#0f1a1c)}
+
+/* Paneles laterales cerrados: invisibles del todo (evita que Safari los deje asomados a medias) */
+#fDrawer,#eDrawer{visibility:hidden;pointer-events:none;transition:transform .22s ease,visibility 0s linear .22s!important}
+body.fOn #fDrawer,body.fOn #eDrawer{visibility:visible;pointer-events:auto;transition:transform .22s ease,visibility 0s!important}

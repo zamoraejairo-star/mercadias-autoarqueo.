@@ -299,9 +299,15 @@ body.fOn #fDrawer{transform:none}
   #side .sc{display:none}
 }
 @media (prefers-reduced-motion:reduce){ #side,#side *{transition:none!important} }
+/* Computador: el contenido usa el ancho disponible (sin dejar un espacio vacío a la derecha) */
+@media (min-width:901px){
+  body.enPanel .app{max-width:1720px}
+  body.enPanel.menuOn .app{margin-right:16px!important}
+}
+@media (min-width:1200px){ body.enPanel.fOn .app{margin-right:362px!important} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102082215">
-<script src="diseno.js?v=20270102082215" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102085149">
+<script src="diseno.js?v=20270102085149" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -551,7 +557,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102082215';
+  var V = '20270102085149';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -581,8 +587,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102082215"></script>
-<script defer src="ventas.js?v=20270102082215"></script>
+<script src="recargos.js?v=20270102085149"></script>
+<script defer src="ventas.js?v=20270102085149"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
