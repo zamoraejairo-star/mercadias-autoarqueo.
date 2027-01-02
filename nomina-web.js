@@ -176,7 +176,7 @@ async function nomSyncInt() {
         const d = slipModel(liq);
         desp.push({ empleado_id: per, contrato: ctr, periodo: ym, datos: { title: d.title, company: d.company, info: d.info, blocks: d.blocks.map(b => ({ name: b.name || "", groups: b.groups.map(g => ({ name: g.name, neg: !!g.neg, items: g.items.map(l => ({ label: l.label, detail: l.detail || "", amt: Math.round(+l.amt || 0) })) })) })),
           neto: Math.round(+d.neto || 0), pagado: Math.round(+d.paid || 0), borrador: draft, causadoA: draft && ym === ymHoy ? hoyS : null,
-          cuentas: (q => ({ devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo) }))(saldoInfo(e, ym)), ...movsMes(e, ym) } });
+          cuentas: (q => ({ devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), extras: Math.round(q.extras || 0), pagos: Math.round(q.paid), saldo: Math.round(q.saldo) }))(saldoInfo(e, ym)), ...movsMes(e, ym) } });
         // Desprendible de liquidación: el mes en que termina un periodo de prestaciones (diciembre, aniversario o fin de contrato), o la liquidación de contrato
         const liqD = fin && !men ? null : despLiquidacion(e, ym, fin || null, hoyS); if (liqD) desp.push({ empleado_id: per, contrato: ctr, periodo: ym + "-L", datos: liqD });
       });
@@ -184,7 +184,7 @@ async function nomSyncInt() {
       if (!e.retiredOn && activeIn(e, ymHoy)) {
         // Saldo a cobrar del mes a hoy: devengado − descuentos − adelantos − descuadres − pagos de nómina
         const q = saldoInfo(e, ymHoy);
-        disp.push({ empleado_id: per, contrato: ctr, valor: Math.max(0, Math.round(q.saldo)), detalle: { devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), pagos: Math.round(q.paid), saldo: Math.round(q.saldo), ...movsMes(e, ymHoy) } });
+        disp.push({ empleado_id: per, contrato: ctr, valor: Math.max(0, Math.round(q.saldo)), detalle: { devengado: Math.round(q.dev), descuentos: Math.round(q.de), adelantos: Math.round(q.ad), descuadres: Math.round(q.cu), extras: Math.round(q.extras || 0), pagos: Math.round(q.paid), saldo: Math.round(q.saldo), ...movsMes(e, ymHoy) } });
       }
     });
     if (desp.length) await sbc.rpc("nom_admin_desp_guardar", { p: desp });

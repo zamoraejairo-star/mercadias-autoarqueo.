@@ -336,8 +336,8 @@ body.fOn #eDrawer{transform:none}
 body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:94}
 @media (min-width:1200px){ body.fOn #eVelo{background:transparent} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102013421">
-<script src="diseno.js?v=20270102013421" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102014254">
+<script src="diseno.js?v=20270102014254" defer></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -636,7 +636,7 @@ body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-inde
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102013421';
+  var V = '20270102014254';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1695,7 +1695,7 @@ function pintarDespMain() {
       ${c ? `<div class="kpis" style="margin-top:12px">
         <div class="kpi"><small>Pagos recibidos del mes</small><b>${COP(c.pagos)}</b></div>
         <div class="kpi mio"><small>Saldo pendiente de pago</small><b>${COP(Math.max(0, c.saldo || 0))}</b><span>${x.borrador ? 'A la fecha; puede cambiar' : 'Del mes'}</span></div>
-        ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Faltantes del mes (los sobrantes no se descuentan)</span></div>` : ''}</div>` : ''}
+        ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Solo de extras y recargos · los sobrantes no se descuentan</span></div>` : ''}</div>` : ''}
       ${x.borrador ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Es un borrador: los valores son lo causado hasta hoy y no son un pago definitivo.</p>' : ''}`;
     $('dmVer').onclick = () => verDesp(m);
     box.querySelectorAll('[data-dctr]').forEach(b => b.onclick = () => { pintarDespMain.c = b.dataset.dctr; pintarDespMain(); });
@@ -2703,7 +2703,7 @@ async function mostrarDescuadres() {
   const mes = mesTxt(r.mes).split(' de ')[0];
   await new Promise(res => {
     $('avBox').innerHTML = `<div style="font-size:12px;font-weight:800;color:#c0392b;letter-spacing:.4px;text-transform:uppercase">🧮 Tus descuadres de ${esc(mes)}</div>
-      <h2 style="margin:6px 0 2px;font-size:30px;color:#c0392b">${COP(r.total)}</h2><p class="muted" style="margin:0 0 10px">Se descuentan de tu nómina y de tu disponible para adelantos. Solo se descuentan los faltantes; los sobrantes no.</p>
+      <h2 style="margin:6px 0 2px;font-size:30px;color:#c0392b">${COP(r.total)}</h2><p class="muted" style="margin:0 0 10px">Se descuentan solo de tus horas extra y recargos del mes (nocturnos, festivos o descansos trabajados); tu salario ordinario no se toca. Lo que no alcance a cubrirse queda como saldo a deber para revisarlo con el administrador. Solo se descuentan los faltantes: los sobrantes no.</p>
       <div class="linea"><span>🔻 Faltantes <span class="muted">(${r.n_faltantes} arqueo${+r.n_faltantes === 1 ? '' : 's'})</span></span><b>${COP(r.faltantes)}</b></div>
       <div class="linea"><span>🔺 Sobrantes <span class="muted">(${r.n_sobrantes} arqueo${+r.n_sobrantes === 1 ? '' : 's'} · no se descuentan)</span></span><b style="color:var(--gris)">${COP(r.sobrantes)}</b></div>
       ${+r.pendientes ? `<div class="linea"><span>⏳ Arqueos sin hacer o sin conteo <span class="muted">(${r.n_pendientes})</span></span><b>${COP(r.pendientes)}</b></div>` : ''}
@@ -2790,6 +2790,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20270102013421"></script>
+<script src="portal.js?v=20270102014254"></script>
 </body>
 </html>

@@ -550,8 +550,8 @@ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#12292d55;z-inde
 html.emb #bFil{display:none}
 @media (min-width:1100px){ body.fOn main.wrap{padding-right:356px!important} body.fOn #fVelo{background:transparent;pointer-events:none} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102013421">
-<script src="diseno.js?v=20270102013421" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102014254">
+<script src="diseno.js?v=20270102014254" defer></script>
 <div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="bFil" type="button" hidden>⚙ Filtros</button><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
 <section class="view" id="v-empleados">
@@ -578,8 +578,8 @@ html.emb #bFil{display:none}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102013421"></script>
-<script src="nomina-web.js?v=20270102013421"></script>
+<script src="recargos.js?v=20270102014254"></script>
+<script src="nomina-web.js?v=20270102014254"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -939,8 +939,8 @@ function monthCalc(e, ym, endOverride) {
   if (days > 0) lines.push({ g: "dev", label: mod(e).lbl || (e.ctype === "integral" ? "Salario integral" : "Salario"), detail: days + " días × " + money(e.salary / 30), amt: sal });
   const aux = hasAux(e) ? Math.round(c.aux / 30 * Math.max(0, days - absD)) : 0;
   if (aux) lines.push({ g: "dev", label: "Auxilio de transporte", detail: Math.max(0, days - absD) + " días", amt: aux });
-  let ibc = sal;
-  const ot = (label, h, amt) => { if (mod(e).ot === 0) return; amt = Math.round(amt); if (amt > 0) { lines.push({ g: "dev", label, detail: "Salarial · " + (+h.toFixed(2)) + " h", amt }); ibc += amt; } };
+  let ibc = sal, extrasAmt = 0;   // extras y recargos del mes: lo único de lo que se descuentan los descuadres
+  const ot = (label, h, amt) => { if (mod(e).ot === 0) return; amt = Math.round(amt); if (amt > 0) { lines.push({ g: "dev", label, detail: "Salarial · " + (+h.toFixed(2)) + " h", amt }); ibc += amt; extrasAmt += amt; } };
   ot(ym <= "2026-12" ? "Horas extra (tarifa ordinaria, 2026)" : "Horas extras diurnas", at.hed, at.aHed); ot("Horas extras nocturnas", at.hen, at.aHen); ot("Recargo nocturno", at.rn, at.aRn);
   ot("Recargo dominical / festivo", at.hd + (at.aDom ? 0 : 0), at.aDom);
   const adj = S.adjs.filter(a => a.empId === e.id && a.period === ym);
@@ -961,11 +961,14 @@ function monthCalc(e, ym, endOverride) {
   const cu = hasCu(e) ? cuadreSum(e, ym) : { amt: 0, days: 0 };
   // Los descuadres del mes en curso se descuentan el último día del mes (o al retiro), no antes
   const cuPend = cu.amt > 0 && cuDiferido(e, ym, endOverride) ? cu.amt : 0;
-  if (cu.amt > 0 && !cuPend) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con faltante (los sobrantes no se descuentan)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : ""), amt: cu.amt });
+  /* Protección del salario: los faltantes de caja solo se descuentan de las horas extra y recargos del mes.
+     Lo que no alcanza a cubrirse queda como saldo a deber del empleado (aparte), nunca se cobra del salario ordinario. */
+  const cuTope = Math.min(cu.amt, extrasAmt), cuResto = cu.amt > 0 && !cuPend ? Math.max(0, cu.amt - cuTope) : 0;
+  if (cu.amt > 0 && !cuPend) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con faltante (los sobrantes no se descuentan)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : "") + " · Se descuenta solo de extras y recargos (" + money(extrasAmt) + ")" + (cuResto > 0 ? " · " + money(cuResto) + " quedan como saldo a deber" : ""), amt: cuTope, cuTotal: cu.amt });
   adj.filter(a => a.type === "descuento").forEach(a => lines.push({ g: "ded", label: a.note || "Descuento autorizado", detail: "", amt: a.amount, adjId: a.id }));
   const advs = advOf(e, p => p.concept === "salario" && p.period === ym);
   advs.slice().sort((x, y) => (x.date || "").localeCompare(y.date || "") || (x.at || "").localeCompare(y.at || "")).forEach(p => lines.push({ g: "ded", label: "Adelanto de salario", detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id, date: p.date }));
-  return finish(lines, { days, cuPend });
+  return finish(lines, { days, cuPend, cuResto, extras: extrasAmt });
 }
 function cuDiferido(e, ym, endOverride) {
   // Desde el 29 dic 2026 los descuadres se descuentan apenas ocurren (restan del disponible para adelantos y del desprendible)
@@ -1430,11 +1433,12 @@ const MSG = {
 
 const sgnTxt = n => (n < 0 ? "−" : "") + money(Math.abs(n));
 /* saldo a cobrar a la fecha: devengado − descuentos − adelantos − descuadres − pagos de nómina ya hechos */
+const extrasDe = L => sum((L || []).filter(l => l.g === "dev" && !l.adjId && /^(Horas extra|Recargo)/.test(l.label)), "amt");
 function saldoInfo(e, ym) {
   const r = monthRow(e, ym), L = r.liq ? r.liq.lines : monthCalc(e, ym).lines, ded = L.filter(l => l.g === "ded");
   const dev = sum(L.filter(l => l.g === "dev"), "amt"), cu = sum(ded.filter(l => l.label === "Descuadres del mes"), "amt"), ad = sum(ded.filter(l => /^Adelanto/.test(l.label)), "amt");
   const de = sum(ded, "amt") - cu - ad;
-  return { dev, de, ad, cu, paid: r.paid, saldo: dev - de - ad - cu - r.paid };
+  return { dev, de, ad, cu, paid: r.paid, saldo: dev - de - ad - cu - r.paid, extras: extrasDe(L) };
 }
 const saldoTxt = (e, ym) => { const q = saldoInfo(e, ym); return `Tu saldo ${q.saldo < 0 ? "a deber" : "a cobrar"} del mes a hoy: Devengado ${money(q.dev)} − Descuentos ${money(q.de)} − Adelantos ${money(q.ad)} − Descuadres ${money(q.cu)}${q.paid ? " − Pagos de nómina " + money(q.paid) : ""} = ${sgnTxt(q.saldo)}.`; };
 const cuTxt = (e, ym, c) => `Actualizamos tus descuadres de caja de ${monthLabel(ym)}: Acumulado del mes: ${money(c.amt)}${c.prev !== c.amt ? " (antes " + money(c.prev) + ")" : ""}. ${saldoTxt(e, ym)}`;
@@ -1682,8 +1686,18 @@ function sheetEmp(id) {
 }
 
 /* ---------- saldo a deber del empleado (deuda acumulada, p. ej. por descuadres) ---------- */
+function cuRestos(e) {   // descuadres que no alcanzaron a descontarse de extras y recargos, mes a mes
+  const out = []; if (!e.hire || !hasCu(e)) return out;
+  const fin = (e.retiredOn || today()).slice(0, 7);
+  for (let m = maxd("2026-12", e.hire.slice(0, 7)); m <= fin; m = addMonthYM(m, 1)) {
+    const r = monthRow(e, m), L = r.liq ? r.liq.lines : null;
+    const resto = L ? sum(L.filter(l => l.label === "Descuadres del mes"), l => Math.max(0, (+l.cuTotal || 0) - (+l.amt || 0))) : (monthCalc(e, m).cuResto || 0);
+    if (resto > 0) out.push({ id: "cu_" + m, ym: m, amount: resto, label: "Descuadres no cubiertos por extras · " + monthLabel(m) });
+  }
+  return out;
+}
 function deudaOf(e) {
-  const gen = S.liqs.filter(l => l.empId === e.id && l.neto < 0).map(l => ({ id: l.id, ym: l.period, amount: -l.neto, label: l.type === "final" ? "Liquidación final" : monthLabel(l.period) })).sort((a, b) => b.ym.localeCompare(a.ym));
+  const gen = [...S.liqs.filter(l => l.empId === e.id && l.neto < 0).map(l => ({ id: l.id, ym: l.period, amount: -l.neto, label: l.type === "final" ? "Liquidación final" : monthLabel(l.period) })), ...cuRestos(e)].sort((a, b) => b.ym.localeCompare(a.ym));
   const man = (e.deudas || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const add = sum(gen, "amount") + sum(man.filter(x => x.kind === "deuda"), "amount"), less = sum(man.filter(x => x.kind !== "deuda"), "amount");
   return { gen, man, add, less, saldo: Math.max(0, add - less) };
@@ -1695,7 +1709,7 @@ function sheetDeuda(id) {
   openSheet("Saldo a deber · " + fullName(e), `
     <p class="hint">Cuando una liquidación mensual cierra en negativo (por ejemplo por descuadres de caja), ese faltante <b>no</b> pasa a la nómina del mes siguiente: queda aquí como deuda del empleado, para que la controles. Cada descuento exige su autorización escrita.</p>
     <div class="payrow" style="margin:8px 0"><span>Saldo a deber</span><b style="color:var(--${d.saldo ? "bad" : "ok"})">${money(d.saldo)}</b></div>
-    ${d.gen.length ? `<h3 class="sub">Origen: liquidaciones en negativo</h3><div class="row-list">${d.gen.map(g => row(g.label, money(g.amount))).join("")}</div>` : ""}
+    ${d.gen.length ? `<h3 class="sub">Origen: liquidaciones en negativo y descuadres no cubiertos por extras</h3><div class="row-list">${d.gen.map(g => row(g.label, money(g.amount))).join("")}</div>` : ""}
     ${d.man.length ? `<h3 class="sub">Movimientos</h3><div class="row-list">${d.man.map(m => `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(m.date)} · ${DKIND[m.kind]}<small>${esc(m.note || "")}</small></span><b>${m.kind === "deuda" ? "+" : "-"}${money(m.amount)}</b></div><button class="btn sm ghost" data-act="deuda-del" data-id="${id}" data-mid="${m.id}" aria-label="Eliminar movimiento">✕</button></div>`).join("")}</div>` : ""}
     <div class="btns"><button class="btn primary" data-act="deuda-new" data-id="${id}" data-k="abono">Registrar abono</button><button class="btn" data-act="deuda-new" data-id="${id}" data-k="perdon">Condonar</button><button class="btn" data-act="deuda-new" data-id="${id}" data-k="deuda">Agregar deuda</button></div>`);
 }
@@ -1802,7 +1816,7 @@ function contratoModel(e) {
     { name: "Pago", rows: [[(m.apoyo ? "Apoyo de sostenimiento " : "Salario mensual ") + y, money(sal)], ...(aux ? [["Auxilio de transporte " + y, money(aux)]] : []), ["Periodicidad", "Quincenal: del 1 al 15 y del 16 a fin de mes"],
       ...(e.bank || dg ? [["Cuenta de pago", [e.bank, dg ? "••••" + dg.slice(-4) : ""].filter(Boolean).join(" · ")]] : []),
       ["Descuentos de ley", hasDed(eY) ? "Salud " + c.pSalud + "% y pensión " + (e.pensionado ? "0" : c.pPension) + "% del salario" : "No aplica"],
-      ...(hasCu(e) ? [["Descuadres de caja", "Los faltantes se descuentan de la nómina del mes"]] : [])] },
+      ...(hasCu(e) ? [["Descuadres de caja", "Los faltantes se descuentan solo de horas extra y recargos del mes; el salario ordinario no se toca"]] : [])] },
     { name: "Jornada y descansos", rows: [["Jornada semanal", (e.weekHrs || 42) + " horas"], ["Horas ordinarias por día", hrsOf(e, y) + " horas"], ["Descanso semanal", rd.length ? rd.join(", ").replace(/^\w/, x => x.toUpperCase()) : "Según horario"],
       ...(+e.restAllow ? [["Descansos extra permitidos", e.restAllow + " al mes"]] : []), ...(e.sched ? [["Horario base", schedText(e.sched)]] : []), ["Horas extra y recargos", "Se pagan según la ley, con aprobación del administrador"]] },
     { name: "Prestaciones sociales", rows: hasPrest(e) ? [["Incluye", "Cesantías, intereses a las cesantías, prima y vacaciones"], ["Próxima liquidación", per ? fmtD(per.end) + (per.rule ? " · " + per.rule.replace(/^Se liquida/, "se liquida").replace(/^Termina/, "termina") : "") : "—"]] : [["Prestaciones", "No aplica para este tipo de contrato"]] }
