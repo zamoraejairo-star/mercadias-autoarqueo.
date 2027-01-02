@@ -263,6 +263,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 .dm-cols{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
 .dm-h{display:flex;justify-content:space-between;font-weight:700;padding:8px 10px;background:#F3F7F5;border-radius:10px;margin-bottom:2px}
 .desp-main{background:linear-gradient(160deg,#fff 60%,#EEF7F1)}
+.dm-mes{display:flex;gap:8px;align-items:center;margin:0 0 12px}.dm-mes select{flex:1;min-width:0;font-weight:700}.dm-mes .btn{width:auto;flex:0 0 auto;min-width:44px}.dm-mes .btn:disabled{opacity:.4}
 #despLista .item .v{white-space:nowrap}
 @media (min-width:768px){ #despMain,#despPrest{column-span:all} .dm-cols{grid-template-columns:1fr 1fr} }
 
@@ -336,8 +337,8 @@ body.fOn #eDrawer{transform:none}
 body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:94}
 @media (min-width:1200px){ body.fOn #eVelo{background:transparent} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102073512">
-<script src="diseno.js?v=20270102073512" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102080655">
+<script src="diseno.js?v=20270102080655" defer></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -636,7 +637,7 @@ body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-inde
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102073512';
+  var V = '20270102080655';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -1679,7 +1680,16 @@ function pintarDespMain() {
   const box = $('despMain'), pb = $('despPrest');
   const ctrs = [...new Set(despData.map(d => d.contrato || ''))], cS = ctrs.includes(pintarDespMain.c) ? pintarDespMain.c : ctrs[0] || '';
   const dD = despData.filter(d => (d.contrato || '') === cS);
-  const m = dD.find(d => !d.periodo.endsWith('-L')), lq = dD.find(d => d.periodo.endsWith('-L'));
+  // Meses con desprendible (del más reciente al más antiguo); el empleado puede cambiar de mes
+  const meses = dD.filter(d => !d.periodo.endsWith('-L')).sort((a, b) => b.periodo.localeCompare(a.periodo));
+  const saldoDe = d => Math.max(0, +(((d.datos || {}).cuentas || {}).saldo) || 0);
+  const m = meses.find(d => d.periodo === pintarDespMain.p) || meses[0], lq = dD.find(d => d.periodo.endsWith('-L'));
+  const iM = meses.indexOf(m);
+  const selMes = meses.length > 1 ? `<div class="dm-mes"><button class="btn sec peq" id="dmAnt" ${iM >= meses.length - 1 ? 'disabled' : ''} aria-label="Mes anterior">‹</button>
+    <select id="dmMes" aria-label="Mes del desprendible">${meses.map(d => `<option value="${d.periodo}" ${d === m ? 'selected' : ''}>${esc(mesTxt(d.periodo).replace(/^\w/, ch => ch.toUpperCase()))}${saldoDe(d) > 0 && !(d.datos || {}).borrador ? ' · saldo ' + COP(saldoDe(d)) : ''}</option>`).join('')}</select>
+    <button class="btn sec peq" id="dmSig" ${iM <= 0 ? 'disabled' : ''} aria-label="Mes siguiente">›</button></div>` : '';
+  const conSaldo = meses.filter(d => d !== m && saldoDe(d) > 0 && !(d.datos || {}).borrador);
+  const avisoSaldo = conSaldo.length ? `<p class="muted" style="font-size:12.5px;margin:0 0 10px">Tienes saldo pendiente de pago en ${conSaldo.map(d => `<a href="#" data-dmes="${d.periodo}">${esc(mesTxt(d.periodo))} (${COP(saldoDe(d))})</a>`).join(', ')}.</p>` : '';
   const tabs = ctrs.length > 1 ? `<div class="chips" style="margin-bottom:10px">${ctrs.map(c => { const d0 = despData.find(d => (d.contrato || '') === c) || {}; return `<button class="chip ${c === cS ? 'on' : ''}" data-dctr="${esc(c)}">${esc((d0.datos || {}).company || 'Contrato')}</button>`; }).join('')}</div>` : '';
   box.classList.toggle('hidden', !m); pb.classList.toggle('hidden', !lq);
   if (m) {
@@ -1687,7 +1697,7 @@ function pintarDespMain() {
     const tot = gs => gs.reduce((a, g) => a + g.items.reduce((t, l) => t + l.amt, 0), 0);
     const lista = (gs, neg) => gs.flatMap(g => g.items).map(l => `<div class="kv"><span>${esc(l.label)}${l.detail ? `<br><span class="muted" style="font-size:12px">${esc(l.detail)}</span>` : ''}</span><b>${neg ? '−' : ''}${COP(l.amt)}</b></div>`).join('') || '<p class="muted" style="font-size:13px">—</p>';
     const est = x.borrador ? ['pend', 'Borrador · causado a la fecha'] : x.pagado && Number(x.pagado) >= Number(x.neto) ? ['ok', 'Pagado'] : ['ok', 'Mes cerrado'];
-    box.innerHTML = tabs + `<div class="dm-top"><div><small class="muted">${esc(mesTxt(m.periodo).replace(/^\w/, ch => ch.toUpperCase()))}${x.company ? ' · ' + esc(x.company) : ''}</small>
+    box.innerHTML = tabs + selMes + avisoSaldo + `<div class="dm-top"><div><small class="muted">${esc(mesTxt(m.periodo).replace(/^\w/, ch => ch.toUpperCase()))}${x.company ? ' · ' + esc(x.company) : ''}</small>
         <div class="dm-neto">${COP(x.neto)}</div><span class="st ${est[0]}">${est[1]}</span> <span class="muted" style="font-size:12.5px">Neto del desprendible${x.borrador ? (x.causadoA ? ' al ' + fechaCortaE(x.causadoA) : '') + ' · se actualiza solo' : ''}</span></div>
         <button class="btn sec peq" id="dmVer">Ver desprendible completo</button></div>
       <div class="dm-cols"><div><div class="dm-h"><span>Devengado</span><b>${COP(tot(dev))}</b></div>${lista(dev)}</div>
@@ -1698,7 +1708,10 @@ function pintarDespMain() {
         ${+c.descuadres ? `<div class="kpi mal"><small>Descuadres de caja</small><b>−${COP(c.descuadres)}</b><span>Solo de extras y recargos · los sobrantes no se descuentan</span></div>` : ''}</div>` : ''}
       ${x.borrador ? '<p class="muted" style="font-size:12.5px;margin:10px 0 0">Es un borrador: los valores son lo causado hasta hoy y no son un pago definitivo.</p>' : ''}`;
     $('dmVer').onclick = () => verDesp(m);
-    box.querySelectorAll('[data-dctr]').forEach(b => b.onclick = () => { pintarDespMain.c = b.dataset.dctr; pintarDespMain(); });
+    box.querySelectorAll('[data-dctr]').forEach(b => b.onclick = () => { pintarDespMain.c = b.dataset.dctr; pintarDespMain.p = null; pintarDespMain(); });
+    const irMes = p => { pintarDespMain.p = p; pintarDespMain(); };
+    if ($('dmMes')) { $('dmMes').onchange = ev => irMes(ev.target.value); $('dmAnt').onclick = () => irMes(meses[Math.min(meses.length - 1, iM + 1)].periodo); $('dmSig').onclick = () => irMes(meses[Math.max(0, iM - 1)].periodo); }
+    box.querySelectorAll('[data-dmes]').forEach(a => a.onclick = ev => { ev.preventDefault(); irMes(a.dataset.dmes); });
   }
   if (lq) {
     const x = lq.datos || {}, G = gruposDesp(x);
@@ -2790,6 +2803,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20270102073512"></script>
+<script src="portal.js?v=20270102080655"></script>
 </body>
 </html>
