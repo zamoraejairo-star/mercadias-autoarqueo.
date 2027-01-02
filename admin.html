@@ -306,8 +306,8 @@ body.fOn #fDrawer{transform:none}
 }
 @media (min-width:1200px){ body.enPanel.fOn .app{margin-right:362px!important} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102085149">
-<script src="diseno.js?v=20270102085149" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102091114">
+<script src="diseno.js?v=20270102091114" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -478,15 +478,15 @@ body.fOn #fDrawer{transform:none}
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><button class="btn peq sec" id="bConteoAuto" title="Activar o quitar el conteo automático por caja y rango de días">⚙︎ Conteo automático</button><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
       <p class="muted">Escribe responsable, venta o efectivo contado (o toca la base para ir al conteo de donde sale) y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. En los arqueos hechos por empleados puedes corregir aquí la base y la venta; lo demás, desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
-    <div class="card" id="rkCard"><div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="rkRangos"></div>
-      <span style="display:flex;gap:8px"><select id="rkEmpresa" style="width:auto;padding:6px 10px"></select><button class="btn peq sec" id="rkCopiar">📋 Copiar texto</button></span></div>
-      <div id="rkBox" style="margin-top:10px"></div></div>
     <div class="card"><div class="chips" id="qRangos" style="margin-bottom:8px"></div><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
       <div><label for="qHasta">Hasta</label><input type="date" id="qHasta"></div>
       <div><label for="qEmpresa">Empresa</label><select id="qEmpresa"></select></div>
       <div><button class="btn" id="qBuscar">Consultar</button></div>
-    </div></div>
+    </div><div id="afSlot" style="margin-top:16px"></div></div>
+    <div class="card" id="rkCard"><div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="rkRangos"></div>
+      <span style="display:flex;gap:8px"><select id="rkEmpresa" style="width:auto;padding:6px 10px"></select><button class="btn peq sec" id="rkCopiar">📋 Copiar texto</button></span></div>
+      <div id="rkBox" style="margin-top:10px"></div></div>
     <div id="arqContenido"></div>
   </div>
 
@@ -557,7 +557,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102085149';
+  var V = '20270102091114';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -587,8 +587,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102085149"></script>
-<script defer src="ventas.js?v=20270102085149"></script>
+<script src="recargos.js?v=20270102091114"></script>
+<script defer src="ventas.js?v=20270102091114"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2609,10 +2609,11 @@ function pintarArq() {
     </div>`;
   const v = rows.filter(r => !r.anulado && !r.sin_venta);
   const falt = v.filter(r => difFinal(r) < 0).reduce((s, r) => s + difFinal(r), 0), sobr = v.filter(r => difFinal(r) > 0).reduce((s, r) => s + difFinal(r), 0);
+  $('afSlot').innerHTML = `<div class="muted" style="font-weight:700;margin:0 0 8px">Filtrar y ordenar la lista</div>` + filtros;
   $('arqContenido').innerHTML = `<div class="kpis"><div class="kpi"><div class="muted">Arqueos</div><div class="n">${v.length}</div></div>
     <div class="kpi"><div class="muted">Venta total</div><div class="n">${COP(v.reduce((s, r) => s + Number(r.venta_total), 0))}</div></div>
     <div class="kpi"><div class="muted">Faltantes</div><div class="n neg">${COP(Math.abs(falt))}</div></div><div class="kpi"><div class="muted">Sobrantes</div><div class="n pos">${COP(sobr)}</div></div></div>
-    <div class="card"><div class="top"><h2 style="margin:0">Arqueos (${rows.length}${rows.length !== base.length ? ' de ' + base.length : ''})</h2>${(() => { ARQ_VISTA = rows; const n = rows.filter(r => !r.anulado && !r.sin_venta && Number(r.diferencia)).length; return n ? `<button class="btn peq" id="bRevDesc">🔍 Revisar descuadres uno por uno (${n})</button>` : ''; })()}</div>${filtros}${rows.length ? `<div class="scroll"><table><tr>${th('fecha', 'Fecha')}${th('caja', 'Caja')}${th('resp', 'Responsable')}${th('base', 'Base', 1)}${th('venta', 'Venta', 1)}${th('movs', 'Movs.', 1)}${th('esperado', 'Esperado', 1)}${th('contado', 'Contado', 1)}${th('resultado', 'Resultado', 1)}<th></th></tr>
+    <div class="card"><div class="top"><h2 style="margin:0">Arqueos (${rows.length}${rows.length !== base.length ? ' de ' + base.length : ''})</h2>${(() => { ARQ_VISTA = rows; const n = rows.filter(r => !r.anulado && !r.sin_venta && Number(r.diferencia)).length; return n ? `<button class="btn peq" id="bRevDesc">🔍 Revisar descuadres uno por uno (${n})</button>` : ''; })()}</div>${rows.length ? `<div class="scroll"><table><tr>${th('fecha', 'Fecha')}${th('caja', 'Caja')}${th('resp', 'Responsable')}${th('base', 'Base', 1)}${th('venta', 'Venta', 1)}${th('movs', 'Movs.', 1)}${th('esperado', 'Esperado', 1)}${th('contado', 'Contado', 1)}${th('resultado', 'Resultado', 1)}<th></th></tr>
     ${rows.map(r => `<tr class="${r.anulado ? 'anulado' : ''}"><td>${fechaCorta(r.fecha)}<div class="muted">${hora(r.creado)}</div></td><td><b>${esc(r.caja)}</b><div class="muted">${esc(r.empresa)}</div></td>
       <td>${esc(r.empleado)}${r.creado_por_admin ? '<br><span class="badge">por admin</span>' : ''}${r.probable && r.probable.id !== r.empleado_id ? `<div class="muted" style="font-size:12px">Probable: ${esc(r.probable.nombre)}</div>` : ''}</td>
       <td class="n">${COP(r.base_inicial)}${r.base_validacion === 'pendiente' ? `<br><span class="badge pendiente">${r.creado_por_admin ? 'por confirmar' : 'por validar'}</span>` : r.base_validacion === 'rechazada' ? '<br><span class="badge rechazada">rechazada</span>' : ''}</td>
@@ -3137,7 +3138,6 @@ const FD = (() => {
 const FD_REGLAS = {
   hist: () => [['Filtros de movimientos', [$('hPanel')]]],
   asis: () => [['Filtros de asistencia', [$('aPanel')]]],
-  arq: () => [['Consultar arqueos', [$('qDesde') && $('qDesde').closest('.card')]], ['Filtrar y ordenar la lista', [document.querySelector('#arqContenido #afFiltros') || document.querySelector('#fDrawer #afFiltros')]]],
   ventas: () => { const vb = document.querySelector('#vFiltros .vbar'); if (vb) { const bt = vb.querySelector('.vbtns'); if (bt) $('vFiltros').insertBefore(bt, $('vFiltros').firstChild); } return [['Filtros de ventas', [vb || document.querySelector('#fDrawer .vbar'), document.querySelector('#vFiltros .vact') || document.querySelector('#fDrawer .vact')]]]; }
 };
 function fdTab() { return tabActual === 'hoy' ? 'hist' : tabActual; }
