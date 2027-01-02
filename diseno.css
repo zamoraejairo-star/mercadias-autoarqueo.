@@ -35,7 +35,7 @@ html.emb,html.emb body{background:transparent!important}
 html.emb body::before{display:none}   /* nómina dentro del panel: usa la luz del panel */
 
 /* ---------- Capa 1 · contenido (tarjetas) ---------- */
-:is(.card,.kpi,.tile,.mc,.ini-caja,.amc):not(.hero):not(.mal):not(.azu):not(.amb):not(.mio):not(.desp-main),#fDrawer .fdb .card{
+:is(.card,.kpi,.tile,.mc,.ini-caja):not(.hero):not(.mal):not(.azu):not(.amb):not(.mio):not(.desp-main),#fDrawer .fdb .card{
   background-color:var(--vidrio-1)!important;
   background-image:radial-gradient(520px circle at var(--lx,50%) var(--ly,-40%),rgba(255,255,255,.60),transparent 42%);
   border:1px solid var(--filo)!important;
