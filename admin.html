@@ -223,8 +223,8 @@ body.fOn #fDrawer{transform:none}
   .aver{display:inline-block;margin-top:4px;padding:4px 0;background:none;border:0;color:var(--verde);font:inherit;font-weight:700;font-size:13px;cursor:pointer}
 }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102012600">
-<script src="diseno.js?v=20270102012600" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102013421">
+<script src="diseno.js?v=20270102013421" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -460,7 +460,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102012600';
+  var V = '20270102013421';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -490,8 +490,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102012600"></script>
-<script defer src="ventas.js?v=20270102012600"></script>
+<script src="recargos.js?v=20270102013421"></script>
+<script defer src="ventas.js?v=20270102013421"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -515,7 +515,7 @@ async function rpc(fn, args) {
   const { data, error } = await sb.rpc(fn, args);
   if (error) {
     if ((error.message || '').includes('NO_ADMIN')) throw new Error('Esta cuenta no es administradora del sistema de movimientos.');
-    const m = { BASE_NO_EDITABLE: 'La base de inicio viene del conteo del día anterior y no se puede editar (solo el 1 de diciembre).', RETIRO_MAYOR: 'El retiro no puede ser mayor que el efectivo contado.', SIN_RESPONSABLE: 'Primero asigna un responsable a este arqueo.', COMENTARIO_REQUERIDO: 'El comentario es obligatorio.', CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.', HORAS_INVALIDAS: 'Elige entre 1 y 6 horas.' };
+    const m = { SIN_CONTRATO: 'Ese empleado no tiene contrato vigente en esa fecha: no se puede registrar asistencia, descanso ni jornada. Revisa o renueva su contrato en Nómina → Fichas y contratos.', BASE_NO_EDITABLE: 'La base de inicio viene del conteo del día anterior y no se puede editar (solo el 1 de diciembre).', RETIRO_MAYOR: 'El retiro no puede ser mayor que el efectivo contado.', SIN_RESPONSABLE: 'Primero asigna un responsable a este arqueo.', COMENTARIO_REQUERIDO: 'El comentario es obligatorio.', CEDULA_INVALIDA: 'La cédula debe tener al menos 4 dígitos.', USUARIO_REQUERIDO: 'Escribe el usuario.', empleados_usuario_uq: 'Ese usuario ya existe; usa otro.', duplicate: 'Ya existe un registro con ese nombre.', HORAS_INVALIDAS: 'Elige entre 1 y 6 horas.' };
     const k = Object.keys(m).find(k => (error.message || '').includes(k));
     throw new Error(k ? m[k] : (error.message || 'Error de conexión'));
   }
@@ -1999,7 +1999,7 @@ function marcarDescanso(kind = 'rest') {
     const docs = ((NOMW && NOMW.docs) || {}).days || [];
     const marco = id => rows.some(r => r.empleado_id === id && r.fecha === f && r.entrada);
     const descansa = id => docs.some(d => d.id === id + '_' + f && ['rest', 'work'].includes(d.kind || (d.data || {}).kind) && !d.eliminado_en);
-    const ok = emps.filter(e => !marco(e.id) && !descansa(e.id)), nM = emps.filter(e => marco(e.id)).length, nD = emps.filter(e => !marco(e.id) && descansa(e.id)).length;
+    const ok = emps.filter(e => !marco(e.id) && !descansa(e.id) && conContrato(e.id, f)), nM = emps.filter(e => marco(e.id)).length, nD = emps.filter(e => !marco(e.id) && descansa(e.id)).length;
     $('mdEmps').innerHTML = ok.length ? ok.map(e => `<button type="button" class="chip" data-mde="${e.id}">${esc(e.nombre)}</button>`).join('') : '<span class="muted">Todos ya marcaron o ya tienen el día marcado (descanso o jornada).</span>';
     $('mdInfo').textContent = [nM ? `${nM} ya marcó asistencia` : '', nD ? `${nD} ya tiene el día marcado` : ''].filter(Boolean).join(' · ') + (nM || nD ? ' (no aparecen en la lista).' : '');
     $('mdEmps').querySelectorAll('[data-mde]').forEach(b => b.onclick = () => b.classList.toggle('on'));
@@ -2025,6 +2025,19 @@ function marcarDescanso(kind = 'rest') {
 }
 $('aDescanso').onclick = () => marcarDescanso('rest');
 $('aJornada').onclick = () => marcarDescanso('work');
+// ¿Tenía contrato vigente ese día? (desde 2027; con las fichas y contratos de Nómina, incluidas renovaciones y contratos con otra empresa)
+function conContrato(empId, d) {
+  if (!d || d < '2027-01-01' || !NOMW) return true;
+  const L = ((NOMW.docs || {}).employees || []).filter(x => x.id === empId || x.personId === empId);
+  if (!L.length) return true;
+  return L.some(x => {
+    if (!x.hire || d < x.hire || (x.retiredOn && d > x.retiredOn)) return false;
+    const iv = []; (x.history || []).forEach(h => { if (h.cStart) iv.push([h.cStart, h.cEnd || '']); }); if (x.cStart) iv.push([x.cStart, x.cEnd || '']);
+    if (!iv.length) return true;
+    iv.sort((a, b) => a[0].localeCompare(b[0]));
+    return iv.some(([a, b], i) => d >= a && d <= (b || (iv[i + 1] ? sumar(iv[i + 1][0], -1) : '9999-12-31')));
+  });
+}
 function diasSinMarca(rows, desde, hasta) {
   const horaB = new Date(Date.now() - 5 * 3600e3).getUTCHours(), out = [];
   const docs = ((NOMW && NOMW.docs) || {}).days || [];
@@ -2032,6 +2045,7 @@ function diasSinMarca(rows, desde, hasta) {
     if (d > E.hoy) continue;
     E.empleados.filter(e => e.activo && ((e.modulos || {}).asis || 'editar') === 'editar' && (e.creado || '').slice(0, 10) <= d).forEach(e => {
       if (rows.some(r => r.empleado_id === e.id && r.fecha === d)) return;
+      if (!conContrato(e.id, d)) return;   // sin contrato vigente ese día: no se le pide asistencia
       const decl = ((NOMW && NOMW.descansos) || []).find(x => x.empleado_id === e.id && x.fecha === d) || null;
       if (d === E.hoy && horaB < 21 && !decl && !docs.some(x => x.id === e.id + '_' + d)) return;
       out.push({ fecha: d, empleado: e.nombre, empleado_id: e.id, empresas: e.empresas, doc: docs.find(x => x.id === e.id + '_' + d) || null, declarado: decl ? decl.declarado_en : null });
@@ -2097,7 +2111,7 @@ function asisRes(r) {
   return `<td class="ares"><div class="ar1"><span class="arn">${esc(r.empleado)}</span><b class="art">${hm(minTrab(r))}</b></div>
     <div class="ar2">${fechaCorta(r.fecha)}${r.empresa ? ' · ' + esc(r.empresa) : ''}</div>
     <div class="ar3">${r.entrada ? hora(r.entrada) : '—'} → ${r.salida ? hora(r.salida) : '<span class="muted">en curso</span>'}${rcs.length ? ` <span class="muted">· receso ${rcs.join(', ')}</span>` : ''}</div>
-    ${pend || r.salida_auto || hx > 0 || r.editado ? `<div class="ar4">${pend ? `<span class="badge pendiente">${pend} por validar</span>` : ''}${r.salida_auto ? '<span class="badge" style="color:var(--ambar)">salida del sistema</span>' : ''}${hx > 0 ? `<span class="badge ${apr ? 'ok' : 'pendiente'}">Extras y recargos ${Recargos.fmtH(hx)}${apr ? '' : ' · por aprobar'}</span>` : ''}${r.editado ? '<span class="badge">editado</span>' : ''}</div>` : ''}
+    ${pend || r.salida_auto || hx > 0 || r.editado || !conContrato(r.empleado_id, r.fecha) ? `<div class="ar4">${conContrato(r.empleado_id, r.fecha) ? '' : '<span class="badge" style="color:var(--rojo)">sin contrato vigente ese día</span>'}${pend ? `<span class="badge pendiente">${pend} por validar</span>` : ''}${r.salida_auto ? '<span class="badge" style="color:var(--ambar)">salida del sistema</span>' : ''}${hx > 0 ? `<span class="badge ${apr ? 'ok' : 'pendiente'}">Extras y recargos ${Recargos.fmtH(hx)}${apr ? '' : ' · por aprobar'}</span>` : ''}${r.editado ? '<span class="badge">editado</span>' : ''}</div>` : ''}
     <button class="aver" type="button" data-aver aria-expanded="false">Ver más ▾</button></td>`;
 }
 function pintarAsis() {
@@ -2122,7 +2136,7 @@ function pintarAsis() {
     ${[...(verRegistros ? rows : []), ...filasDesc.map(x => ({ ...x, _desc: true }))].sort((a, b) => FA.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : FA.orden === 'empleado' ? (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha) : FA.orden === 'horas' ? (b._desc ? -1 : 0) : b.fecha.localeCompare(a.fecha) || (a._desc ? 1 : -1)).map(r => r._desc
       ? `<tr class="arow adesc"><td class="ares"><div class="ar1"><span class="arn">${esc(r.empleado)}</span></div><div class="ar2">${fechaCorta(r.fecha)}</div></td><td class="afec">${fechaCorta(r.fecha)}</td><td class="aemp"><b>${esc(r.empleado)}</b></td><td class="adet" colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : (r.declarado ? `<span class="badge">😴 Declaró descanso · ${hora(r.declarado)}</span> ` : '') + '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
         <td class="aacc" style="white-space:nowrap">${r.doc ? '' : `<button class="btn peq" data-desc-ok="${r.empleado_id}|${r.fecha}">Confirmar descanso</button> <button class="btn peq sec" data-desc-asis="${r.empleado_id}|${r.fecha}">Registrar asistencia</button>`}</td></tr>`
-      : `<tr class="arow">${asisRes(r)}<td class="afec">${fechaCorta(r.fecha)}</td><td class="aemp"><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
+      : `<tr class="arow">${asisRes(r)}<td class="afec">${fechaCorta(r.fecha)}</td><td class="aemp"><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${conContrato(r.empleado_id, r.fecha) ? '' : ' <span class="badge" style="color:var(--rojo)">sin contrato vigente</span>'}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
       ${EVS.map(([k, n]) => `<td data-l="${n}"${r[k] || (r.pendientes && r.pendientes[k]) ? '' : ' class="avac"'}>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${k === 'salida' && r.salida_auto ? '<div style="font-size:11px;color:var(--ambar)">completada por el sistema</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" data-man="${/manual/.test(r.pendientes[k]) ? 1 : ''}" title="${/manual/.test(r.pendientes[k]) ? 'Rechazar la hora manual: queda la hora en que la envió' : 'Anular'}">✕</button>` : ''}</td>`).join('')}<td class="n" data-l="Trabajado"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
       <td style="font-size:13px;min-width:150px" data-l="Recargos y extras">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
       <td class="aacc"><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>

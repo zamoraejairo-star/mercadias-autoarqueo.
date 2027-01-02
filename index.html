@@ -336,8 +336,8 @@ body.fOn #eDrawer{transform:none}
 body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:94}
 @media (min-width:1200px){ body.fOn #eVelo{background:transparent} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102012600">
-<script src="diseno.js?v=20270102012600" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102013421">
+<script src="diseno.js?v=20270102013421" defer></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -636,7 +636,7 @@ body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-inde
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102012600';
+  var V = '20270102013421';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -702,6 +702,7 @@ const ERRORES = { MODO_VISTA: 'Estás en "Ver como": es solo para mirar. No se g
   CONTRATO_INVALIDO: 'Ese contrato ya no está activo. Actualiza la página e inténtalo de nuevo.',
   MODULO_NO_HABILITADO: 'Este módulo no está habilitado para ti.',
   NIVEL_ADELANTO: 'Para pedir adelantos necesitas 3 estrellas.',
+  SIN_CONTRATO: 'No tienes contrato vigente para esta fecha: no se puede registrar asistencia ni descanso. Habla con el administrador.',
   YA_MARCO: 'Ya marcaste entrada hoy: no puedes declarar descanso.',
   CONTEO_AUTOMATICO: 'El administrador dejó esta caja con conteo automático este día: no necesitas hacer el arqueo.',
   USUARIO_POS_INVALIDO: 'No tienes permiso para ese usuario.',
@@ -2789,6 +2790,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20270102012600"></script>
+<script src="portal.js?v=20270102013421"></script>
 </body>
 </html>

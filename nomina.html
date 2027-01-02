@@ -550,8 +550,8 @@ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#12292d55;z-inde
 html.emb #bFil{display:none}
 @media (min-width:1100px){ body.fOn main.wrap{padding-right:356px!important} body.fOn #fVelo{background:transparent;pointer-events:none} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102012600">
-<script src="diseno.js?v=20270102012600" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102013421">
+<script src="diseno.js?v=20270102013421" defer></script>
 <div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="bFil" type="button" hidden>⚙ Filtros</button><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
 <section class="view" id="v-empleados">
@@ -578,8 +578,8 @@ html.emb #bFil{display:none}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102012600"></script>
-<script src="nomina-web.js?v=20270102012600"></script>
+<script src="recargos.js?v=20270102013421"></script>
+<script src="nomina-web.js?v=20270102013421"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -752,15 +752,40 @@ const stChip = e => {
 };
 const activeIn = (e, ym) => { const b = monthBounds(ym); return e.hire && e.hire <= b.end && (!e.retiredOn || e.retiredOn >= b.start); };
 
+/* Solo se devenga con contrato vigente (desde 2027): días entre el inicio y la terminación del contrato actual
+   o de alguno anterior (historial de renovaciones). Sin contrato vigente, o antes de que empiece, no hay devengo. */
+const COB_DESDE = "2027-01-01";
+function contratosDe(e) {
+  e = (e && e._src) || e;
+  const iv = [];
+  (e.history || []).forEach(h => { if (h.cStart) iv.push([h.cStart, h.cEnd || ""]); });
+  if (e.cStart) iv.push([e.cStart, e.cEnd || ""]);
+  iv.sort((x, y) => x[0].localeCompare(y[0]));
+  // un contrato sin fecha de fin que fue renovado termina el día antes de que empiece el siguiente
+  return iv.map(([a, b], i) => [a, b || (iv[i + 1] ? addDays(iv[i + 1][0], -1) : "9999-12-31")]);
+}
+function cubierto(e, d) {
+  if (!d || d < COB_DESDE) return true;
+  const iv = contratosDe(e);
+  return !iv.length || iv.some(([a, b]) => d >= a && d <= b);
+}
 function rangeOf(e, ym, end, cap = true) {
-  const b = monthBounds(ym), from = maxd(b.start, e.hire);
+  const b = monthBounds(ym);
+  let from = maxd(b.start, e.hire);
   let to = mind(mind(b.end, e.retiredOn), end);
   if (!end && cap) to = mind(to, today());
+  if (to >= COB_DESDE) {   // recorta los días del mes sin contrato vigente
+    let k = 0; while (from <= to && !cubierto(e, from) && k++ < 40) from = addDays(from, 1);
+    k = 0; while (to >= from && !cubierto(e, to) && k++ < 40) to = addDays(to, -1);
+  }
   return { from, to };
 }
 function workedDays(e, ym, end) {
   const r = rangeOf(e, ym, end);
-  return r.from > r.to ? 0 : Math.min(30, days360(r.from, r.to));
+  if (r.from > r.to) return 0;
+  let hueco = 0;   // días sin contrato entre dos contratos dentro del mismo mes
+  if (r.to >= COB_DESDE) for (let d = r.from, k = 0; d <= r.to && k < 40; d = addDays(d, 1), k++) if (!cubierto(e, d)) hueco++;
+  return Math.max(0, Math.min(30, days360(r.from, r.to) - hueco));
 }
 
 /* ---------- asistencia: festivos, recargos y novedades diarias ---------- */
@@ -1285,6 +1310,7 @@ function onWriteErr(e) {
 function queue(path, fn) { queues[path] = (queues[path] || Promise.resolve()).then(fn).catch(onWriteErr); }
 function persist(col, obj, quiet) {
   if (col === "employees" && obj && obj._src) { const { _src, _y, ...r } = obj; obj = { ...r, salary: _src.salary }; }
+  if (col === "days" && obj && obj.date && obj.empId) { const ed = empById(obj.empId); if (ed && !inEmp(ed, obj.date)) { toast("Sin contrato vigente el " + fmtD(obj.date) + ": no se puede registrar asistencia, descanso ni jornada ese día."); render(); return; } }
   if (obj && obj._virt && col === "pays") { toast("Este adelanto viene de Movimientos: edítalo o anúlalo en el panel de movimientos."); render(); return; }
   const arr = S[col], i = arr.findIndex(x => x.id === obj.id);
   if (i >= 0) arr[i] = obj; else arr.push(obj);
@@ -2301,7 +2327,7 @@ function sheetSlip(id, ym) {
 /* ---------- calendario y registro diario ---------- */
 const num2 = v => { const n = Number(String(v ?? "").replace(",", ".")); return isFinite(n) && n > 0 ? Math.min(24, Math.round(n * 4) / 4) : 0; };
 const dayLong = d => { const dt = parse(d); return DOWL[dt.getDay()][0].toUpperCase() + DOWL[dt.getDay()].slice(1) + " " + fmtD(d); };
-const inEmp = (e, d) => e.hire && d >= e.hire && (!e.retiredOn || d <= e.retiredOn);
+const inEmp = (e, d) => e.hire && d >= e.hire && (!e.retiredOn || d <= e.retiredOn) && cubierto(e, d);
 function cellMark(e, d) {
   const en = entryOf(e.id, d.date || d), date = d.date || d, k = kindOf(e, date), ctx = dayCtx(e, date);
   const hs = en ? (+en.hed || 0) + (+en.hen || 0) + (+en.rn || 0) + (k === "work" && ctx.off ? +en.hd || 0 : 0) : 0;
