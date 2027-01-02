@@ -562,8 +562,8 @@ html.emb h1,html.emb h2,html.emb h3{font-family:var(--f-body)}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270101203838"></script>
-<script src="nomina-web.js?v=20270101203838"></script>
+<script src="recargos.js?v=20270101205746"></script>
+<script src="nomina-web.js?v=20270101205746"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1151,7 +1151,7 @@ function drawLiqHoy() {
   const lineas = q => q.lines.map(l => li((l.g === "ded" ? "− " : "") + esc(l.label), (l.g === "ded" ? "−" : "") + money(l.amt), l.detail ? esc(l.detail) : "")).join("");
   return `<div class="kgrid"><div class="card tile"><div class="k-l">Causado a hoy (nómina + liquidación)</div><div class="k-v">${money(sum(inc, "total"))}</div><div class="k-s">${inc.length} empleado${inc.length === 1 ? "" : "s"} · ${provCos().join(", ") || "ninguna empresa"}</div></div>
     <div class="card tile"><div class="k-l">De eso, liquidación causada</div><div class="k-v">${money(tot("liq"))}</div><div class="k-s">Saldo de nómina: ${money(tot("nom"))}</div></div></div>
-    <p class="hint" style="margin:10px 0">Liquidación de cada empleado causada al ${fmtD(t)}, aunque no se haya retirado ni terminado el contrato. Incluye saldo de nómina por pagar + la liquidación de prestaciones (cesantías, intereses, prima y vacaciones, menos adelantos). Ojo: el aprovisionamiento ya no usa este total; allí cada mes es una cuenta aparte y solo cuenta la nómina de ese mes.</p>
+    <p class="hint" style="margin:10px 0">Liquidación de cada empleado causada al ${fmtD(t)}, aunque no se haya retirado ni terminado el contrato. Incluye saldo de nómina por pagar + la liquidación de prestaciones (cesantías, intereses, prima y vacaciones, menos adelantos). Ojo: en el aprovisionamiento cada mes es una cuenta aparte; las prestaciones solo cuentan en el mes en que se liquidan.</p>
     <div class="view">${D.map(x => { const a = x.a; return `<article class="card sale">
       <div class="r1"><b>${esc(fullName(x.e))}</b><span class="chip ${x.inc ? "ok" : "none"}">${x.inc ? "Cuenta en aprovisionamiento" : "No cuenta"}</span></div>
       <div class="r2">${esc(x.e.company || "")}${x.e.hire ? " · ingreso " + fmtD(x.e.hire) : ""}${x.motivo ? " · " + esc(x.motivo) : ""}</div>
@@ -2877,17 +2877,23 @@ const provCos = () => cfg().companies.filter(k => /vet/i.test(k)); /* aprovision
 /* descuadres incluidos en una liquidación: no reducen lo que hay que aprovisionar (si lo encuentra, igual hay que tener el dinero) */
 const cuOfLines = lines => sum((lines || []).filter(l => l.g === "ded" && l.label === "Descuadres del mes"), "amt");
 /* Mes de la cuenta de aprovisionamiento al que pertenece un registro: aportes por su fecha; pagos por el mes de la nómina que pagan */
-const provMes = p => String(p.period || p.date || "").slice(0, 7);
+const provMes = p => {
+  if (p.liqId) { const l = S.liqs.find(x => x.id === p.liqId); if (l) return String(l.type === "mensual" ? l.period : (l.end || l.period || p.date)).slice(0, 7); }
+  return String(p.period || p.date || "").slice(0, 7);
+};
 function provCalc(asOf) {
   const hist = asOf < today(), upTo = d => !hist || (d || "") <= asOf;
   const c = cfg(), ym = asOf.slice(0, 7), m0 = maxd((c.ctrlFrom || "0000-00").slice(0, 7), addMonthYM(ym, -3)), out = {};
   provCos().forEach(co => {
     const r = { n: 0, nom: 0, ces: 0, int: 0, pri: 0, vac: 0, fin: 0, daily: 0, ces31: 0, int31: 0, pri31: 0, vac31: 0, dec: false, det: [], asOf, ym };
     S.employees.filter(e => e.company === co).forEach(e => {
-      if (!e.hire || (hist ? (e.hire > asOf || (e.retiredOn && e.retiredOn < asOf)) : e.retiredOn)) return;
+      if (!e.hire || e.hire > asOf || (e.retiredOn && e.retiredOn < ym + "-01")) return;
       r.n++; const d0 = { nom: r.nom, ces: r.ces, ces31: r.ces31 };
       for (let m = ym; m <= ym; m = addMonthYM(m, 1)) { if (!activeIn(e, m)) continue; /* cuenta del mes: solo la nómina de este mes */ const row = monthRow(e, m), pd = hist ? sum(S.pays.filter(p => p.empId === e.id && p.kind !== "adelanto" && upTo(p.date) && (row.liq ? p.liqId === row.liq.id : (p.kind === "nomina" && p.period === m && !p.liqId))), "amount") : row.paid; r.nom += row.neto + (row.liq ? cuOfLines(row.liq.lines) : cuOfLines(monthCalc(e, m).lines)) - pd; }
-      if (false) { /* ya no se aprovisionan prestaciones: solo la nómina del mes */
+      /* Prestaciones: solo en el mes en que se liquidan (termina el periodo de liquidación).
+         2026 VET MI REBAÑO: diciembre. 2027: el mes en que termina el contrato del empleado. Se cuenta lo causado a la fecha. */
+      r.ces += sum(liqPend(e, asOf).filter(x => String(x.p.end).slice(0, 7) === ym), "neto");
+      if (false) {
         const lq = sum(liqPend(e, asOf), "neto"); r.ces += lq;
         if (r.dec) { /* para la meta al 31: lo causado a hoy + lo que falta causar hasta el 31 (estimado) */
           const a = accr(e, asOf), z0 = accr(e, asOf.slice(0, 4) + "-12-31"); r.ces31 += lq + Math.max(0, (z0.ces + z0.int + z0.pri + z0.vac) - (a.ces + a.int + a.pri + a.vac));
@@ -2950,13 +2956,13 @@ function provExplicar(co, q, asOf) {
       ${ceros ? `<p class="hint">${ceros} día${ceros === 1 ? "" : "s"} con aporte en $0 (sin reporte) no se muestran.</p>` : ""}`);
     return;
   }
-  const filas = r.det.map(x => `<div class="li" style="display:block"><b>${esc(fullName(x.e))}</b><div class="hint" style="margin:2px 0 0">Nómina del mes pendiente ${money(x.nom)} · Salario neto diario ${money(Math.round(x.dia))}${r.dec ? ` · Falta causar al 31: ${money(x.ex31)} · Salario neto diario ${money(Math.round(x.dia))}` : ""}</div></div>`).join("");
+  const filas = r.det.map(x => `<div class="li" style="display:block"><b>${esc(fullName(x.e))}</b><div class="hint" style="margin:2px 0 0">Nómina del mes pendiente ${money(x.nom)}${x.lq ? ` · Prestaciones que se liquidan este mes ${money(x.lq)}` : ""} · Salario neto diario ${money(Math.round(x.dia))}${r.dec ? ` · Falta causar al 31: ${money(x.ex31)} · Salario neto diario ${money(Math.round(x.dia))}` : ""}</div></div>`).join("");
   const html = r.dec ? `<p class="hint">En diciembre se calcula una <b>meta al 31</b> (todo lo que habrá que tener ese día) y hoy se exige la parte proporcional al día del mes.</p>
       <div class="row-list">${li("Saldo de nómina pendiente de pago", money(r.nom))}${li(`Salario que falta causar hasta el 31 (${money(r.diaBase)} diarios × ${Math.max(0, r.left - 1)} días)`, money(r.sal31))}${li("Prestaciones al 31: liquidación causada a hoy + lo que falta causar (cesantías, intereses, prima, vacaciones)", money(r.pres31))}${r.fin ? li("Liquidaciones finales por pagar", money(r.fin)) : ""}${li("Meta al 31 de diciembre", money(r.target), 1)}
       ${li(`Proporción a hoy: ${money(r.target)} × ${dd} / 31`, money(r.total), 1)}</div>
       <p class="hint">Separar hoy (sugerido) = lo que falta para la meta (${money(r.falta31)}) ÷ ${r.left} día${r.left === 1 ? "" : "s"} que quedan = <b>${money(r.daily)}</b>.</p>`
-    : `<p class="hint">Es lo que deberías tener separado en la cuenta de <b>${monthLabel(r.ym)}</b>: la nómina de ese mes causada a la fecha que aún no se ha pagado. No incluye prestaciones ni meses anteriores.</p>
-      <div class="row-list">${li("Nómina de " + monthLabel(r.ym) + " pendiente de pago", money(r.nom))}${li("Debes tener", money(r.total), 1)}</div>`;
+    : `<p class="hint">Es lo que deberías tener separado en la cuenta de <b>${monthLabel(r.ym)}</b>: la nómina de ese mes causada a la fecha que aún no se ha pagado y, solo en el mes en que se liquidan, las prestaciones (cesantías, intereses, prima y vacaciones) causadas. En 2026 fue diciembre; desde 2027, el mes en que termina el contrato de cada empleado.</p>
+      <div class="row-list">${li("Nómina de " + monthLabel(r.ym) + " pendiente de pago", money(r.nom))}${li("Prestaciones que se liquidan en " + monthLabel(r.ym), money(r.ces))}${li("Debes tener", money(r.total), 1)}</div>`;
   openSheet("¿Cómo se calcula «Debes tener»?", html + `<h3 style="margin-top:16px">Por empleado (${r.det.length})</h3><div class="row-list">${filas}</div>`);
 }
 function autoProvCero() {
@@ -2998,12 +3004,12 @@ function drawProv() {
     <div class="pbar ${pct < 100 ? "bad" : ""}" role="img" aria-label="Aprovisionado ${pct}%"><i style="width:${pct}%"></i></div>
     ${isCur ? `<div class="payrow" style="margin-top:8px"><span>Separar hoy (sugerido)</span><b>${money(r.daily)}</b></div>` : ""}
     ${r.dec && isCur ? `<p class="hint" style="margin:8px 0 0">Meta al 31 de diciembre: <b>${money(r.target)}</b> (nómina), repartida en los ${r.left} día${r.left === 1 ? "" : "s"} que quedan.</p>` : ""}
-    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Nómina de " + monthLabel(r.ym) + " pendiente de pago", money(r.nom))}${row("Aportes de " + monthLabel(r.ym) + " (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
+    <details class="tbl"><summary>Ver detalle</summary><div class="row-list" style="margin-top:6px">${row("Nómina de " + monthLabel(r.ym) + " pendiente de pago", money(r.nom))}${row("Prestaciones que se liquidan en " + monthLabel(r.ym), money(r.ces))}${row("Aportes de " + monthLabel(r.ym) + " (neto de retiros)", money(r.apo))}${row("Pagado desde aprovisionamiento", "-" + money(r.paidProv))}${r.dec && isCur ? row("Meta al 31 de diciembre", money(r.target)) : ""}</div>
 </details>
     ${isCur ? `<div class="btns"><button class="btn primary" data-act="prov-new" data-co="${esc(k)}">Registrar aporte de hoy</button></div>` : ""}</div>`; }).join("");
   const logs = [...S.provs.filter(p => provCos().includes(p.company)).map(p => ({ ...p, k: "prov" })), ...S.pays.filter(p => p.src === "prov" && provCos().includes((empById(p.empId) || {}).company)).map(p => ({ ...p, k: "pay", company: empById(p.empId).company }))].filter(p => p.date.slice(0, 7) === pm).sort((a, b) => b.date.localeCompare(a.date) || (b.at || "").localeCompare(a.at || "")).slice(0, 120);
   const log = cos.length ? `<div class="card"><h3>Registro diario · ${monthLabel(pm)}</h3><p class="cap">Aportes (dinero que separas), retiros y pagos hechos desde el aprovisionamiento.</p>${logs.length ? `<div class="row-list">${logs.map(p => p.k === "pay" ? `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.kind === "adelanto" ? "Adelanto" : "Pago de nómina"} · ${esc(fullName(empById(p.empId)))} (desde aprovisionamiento)</small></span><b>-${money(p.amount)}</b></div><span style="width:44px"></span></div>` : `<div class="trow"><div class="lrow" style="cursor:default"><span>${fmtD(p.date)} · ${esc(p.company)}<small>${p.dest === "admin" ? "Pago a Administración" : p.type === "retiro" ? "Retiro" : "Aporte"}${p.note ? " · " + esc(p.note) : ""}</small></span><b>${p.type === "retiro" ? "-" : "+"}${money(p.amount)}</b></div><span style="display:flex;gap:4px"><button class="btn sm ghost" data-act="prov-edit" data-id="${p.id}" aria-label="Editar registro">Editar</button><button class="btn sm ghost" data-act="prov-del" data-id="${p.id}" aria-label="Eliminar registro">✕</button></span></div>`).join("")}</div>` : '<p class="hint">Aún no has registrado aportes.</p>'}</div>` : "";
-  const sel2 = `<div class="card"><h3>Registro diario</h3><p class="cap">Aprovisionamiento solo para VET MI REBAÑO. Cada mes es una cuenta aparte que empieza en cero el día 1: lo que deberías tener separado es la nómina de ese mes por pagar (sin prestaciones). Los pagos cuentan en el mes de la nómina que pagan.</p>
+  const sel2 = `<div class="card"><h3>Registro diario</h3><p class="cap">Aprovisionamiento solo para VET MI REBAÑO. Cada mes es una cuenta aparte que empieza en cero el día 1: lo que deberías tener separado es la nómina de ese mes por pagar y, solo en el mes en que se liquidan, las prestaciones (2026: diciembre; desde 2027: el mes en que termina el contrato de cada empleado). Los pagos cuentan en el mes de la nómina o liquidación que pagan.</p>
     <label class="fld" style="margin-top:14px"><span>Registrar $0 automático desde</span><input type="date" id="sProvFrom" value="${cfg().provFrom || ""}"></label><p class="hint" style="margin-top:-6px">Ya no es obligatorio reportar cada día. Si un día termina sin registro, queda solo en $0. Vacío: se completa desde tu primer registro.</p>
     <div class="btns" style="margin-top:0"><button class="btn" data-act="save-provfrom">Guardar fecha</button></div></div>`;
   $("#provv").innerHTML = msel + hero + `<div class="pgrid">${cards}</div>` + log + sel2;
