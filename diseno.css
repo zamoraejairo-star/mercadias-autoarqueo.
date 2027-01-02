@@ -35,7 +35,7 @@ html.emb,html.emb body{background:transparent!important}
 html.emb body::before{display:none}   /* nómina dentro del panel: usa la luz del panel */
 
 /* ---------- Capa 1 · contenido (tarjetas) ---------- */
-.card,.kpi,.tile,.mc,.ini-caja,.amc,#fDrawer .fdb .card{
+:is(.card,.kpi,.tile,.mc,.ini-caja,.amc):not(.hero):not(.mal):not(.azu):not(.amb):not(.mio):not(.desp-main),#fDrawer .fdb .card{
   background-color:var(--vidrio-1)!important;
   background-image:radial-gradient(520px circle at var(--lx,50%) var(--ly,-40%),rgba(255,255,255,.60),transparent 42%);
   border:1px solid var(--filo)!important;
@@ -46,7 +46,10 @@ html.emb body::before{display:none}   /* nómina dentro del panel: usa la luz de
 @media (min-width:768px){ .card{padding:var(--g3)!important} }
 @media (min-width:1024px) and (pointer:fine){
   .card,.kpi,.tile{-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)} }
-.card .card,.card .kpi{box-shadow:var(--brillo)!important;background-color:rgba(255,255,255,.55)!important}
+.card .card:not(.hero),.card .kpi:not(.hero):not(.mal):not(.azu):not(.amb):not(.mio){box-shadow:var(--brillo)!important;background-color:rgba(255,255,255,.55)!important}
+/* Tarjetas con color propio: se respeta su fondo y su color de letra (contraste) */
+.kpi.hero,.card.hero{box-shadow:var(--brillo),var(--sombra-2)!important;border-radius:var(--r2)!important}
+.kpi.mal,.kpi.azu,.kpi.amb,.kpi.mio{box-shadow:var(--brillo),var(--sombra-1)!important;border-radius:var(--r2)!important}
 #fDrawer .fdb .card{box-shadow:none!important;padding:0!important;margin-top:0!important;background:transparent!important;border:0!important}
 
 /* ---------- Capa 2 · navegación ---------- */
