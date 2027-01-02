@@ -308,8 +308,8 @@ body.fOn #fDrawer{transform:none}
 }
 @media (min-width:1200px){ body.enPanel.fOn .app{margin-right:362px!important} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102092106">
-<script src="diseno.js?v=20270102092106" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102092506">
+<script src="diseno.js?v=20270102092506" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -480,15 +480,15 @@ body.fOn #fDrawer{transform:none}
     <div class="card"><div class="top"><h2 style="margin:0">Cajas del día</h2><button class="btn peq sec" id="bConteoAuto" title="Activar o quitar el conteo automático por caja y rango de días">⚙︎ Conteo automático</button><div class="navfecha"><button id="qPrev" title="Día anterior">‹</button><input type="date" id="qFecha" style="width:auto"><button id="qNext" title="Día siguiente">›</button></div></div>
       <p class="muted">Escribe responsable, venta o efectivo contado (o toca la base para ir al conteo de donde sale) y el arqueo de la caja queda guardado de una vez (se guarda solo al dejar de escribir). Lo que falte cuenta como $0 y se avisa en la caja. En los arqueos hechos por empleados puedes corregir aquí la base y la venta; lo demás, desde "Ver arqueo".</p>
       <div id="qCajas"></div></div>
+    <div class="card" id="rkCard"><div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="rkRangos"></div>
+      <span style="display:flex;gap:8px"><select id="rkEmpresa" style="width:auto;padding:6px 10px"></select><button class="btn peq sec" id="rkCopiar">📋 Copiar texto</button></span></div>
+      <div id="rkBox" style="margin-top:10px"></div></div>
     <div class="card"><div class="chips" id="qRangos" style="margin-bottom:8px"></div><div class="filtros">
       <div><label for="qDesde">Desde</label><input type="date" id="qDesde"></div>
       <div><label for="qHasta">Hasta</label><input type="date" id="qHasta"></div>
       <div><label for="qEmpresa">Empresa</label><select id="qEmpresa"></select></div>
       <div><button class="btn" id="qBuscar">Consultar</button></div>
     </div><div id="afSlot" style="margin-top:16px"></div></div>
-    <div class="card" id="rkCard"><div class="top" style="flex-wrap:wrap;gap:8px"><div class="chips" id="rkRangos"></div>
-      <span style="display:flex;gap:8px"><select id="rkEmpresa" style="width:auto;padding:6px 10px"></select><button class="btn peq sec" id="rkCopiar">📋 Copiar texto</button></span></div>
-      <div id="rkBox" style="margin-top:10px"></div></div>
     <div id="arqContenido"></div>
   </div>
 
@@ -559,7 +559,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102092106';
+  var V = '20270102092506';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -589,8 +589,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102092106"></script>
-<script defer src="ventas.js?v=20270102092106"></script>
+<script src="recargos.js?v=20270102092506"></script>
+<script defer src="ventas.js?v=20270102092506"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
