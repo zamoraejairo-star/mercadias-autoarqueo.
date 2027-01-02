@@ -550,8 +550,8 @@ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#12292d55;z-inde
 html.emb #bFil{display:none}
 @media (min-width:1100px){ body.fOn main.wrap{padding-right:356px!important} body.fOn #fVelo{background:transparent;pointer-events:none} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102010542">
-<script src="diseno.js?v=20270102010542" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102012600">
+<script src="diseno.js?v=20270102012600" defer></script>
 <div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="bFil" type="button" hidden>⚙ Filtros</button><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
 <section class="view" id="v-empleados">
@@ -578,8 +578,8 @@ html.emb #bFil{display:none}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102010542"></script>
-<script src="nomina-web.js?v=20270102010542"></script>
+<script src="recargos.js?v=20270102012600"></script>
+<script src="nomina-web.js?v=20270102012600"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -1715,7 +1715,9 @@ function sheetDetail(id) {
       <button class="act" data-act="cal" data-id="${id}" data-ym="${ymNow()}">${ico("cal")}Asistencia</button>
       <button class="act" data-act="renew" data-id="${id}">${ico("plus")}Renovar</button>
       <button class="act" data-act="sched" data-id="${id}">${ico("file")}Horario</button>
-      <button class="act" data-act="contrato-img" data-id="${id}">${ico("file")}Contrato en imagen</button>${e.retiredOn ? `<button class="act" data-act="unretire" data-id="${id}">${ico("file")}Deshacer retiro</button>` : `<button class="act" data-act="end" data-id="${id}">${ico("file")}Retirar</button>`}
+      <button class="act" data-act="contrato-img" data-id="${id}">${ico("file")}Contrato en imagen</button>
+      ${(e.history || []).length ? `<button class="act" data-act="renew-undo" data-id="${id}">${ico("file")}Deshacer renovación</button>` : ""}
+      ${e.personId ? `<button class="act" data-act="contrato-del" data-id="${id}">${ico("file")}Eliminar este contrato</button>` : ""}${e.retiredOn ? `<button class="act" data-act="unretire" data-id="${id}">${ico("file")}Deshacer retiro</button>` : `<button class="act" data-act="end" data-id="${id}">${ico("file")}Retirar</button>`}
     </div>
     ${(() => { const d = deudaOf(e); return d.saldo || (e.deudas || []).length ? `<button class="lrow" data-act="deuda" data-id="${id}" style="margin:10px 0 0;border:1px solid var(--bad)"><span>Saldo a deber del empleado<small>Alerta por revisar · toca para ver y registrar abonos</small></span><b>${sgnMoney(-d.saldo)}</b></button>` : ""; })()}
     <p class="hint" style="margin:10px 0 0"><b>${esc(ctypeName(e.ctype))}.</b> ${esc(mod(e).h)}</p>
@@ -1852,6 +1854,40 @@ async function sheetContratoImg(id) {
     };
   });
 }
+/* ---------- Deshacer la última renovación: la ficha vuelve al contrato anterior ----------
+   El contrato deshecho no se pierde: queda guardado en "deshechos" (auditoría). */
+function sheetRenewUndo(id) {
+  const e = empById(id); if (!e) return;
+  const h = (e.history || []), prev = h[h.length - 1]; if (!prev) { toast("Esta ficha no tiene renovaciones."); return; }
+  const sy = +String(e.cStart || "").slice(0, 4);
+  confirmSheet("¿Deshacer la última renovación?",
+    `La ficha vuelve al contrato anterior: ${ctypeName(prev.ctype)} · ${fmtD(prev.cStart)} → ${prev.cEnd ? fmtD(prev.cEnd) : "indefinido"} · ${money(prev.salary)}. ` +
+    `Se quita el contrato actual (${ctypeName(e.ctype)} · ${fmtD(e.cStart)} → ${e.cEnd ? fmtD(e.cEnd) : "indefinido"}), pero queda guardado como registro. Asistencias, pagos, adelantos y liquidaciones no se tocan.`,
+    "Sí, deshacer", () => {
+      const an = { ...(e.anios || {}) };
+      if ("anioPrev" in prev && sy > anioBase(e)) { if (prev.anioPrev) an[sy] = prev.anioPrev; else delete an[sy]; }
+      const { anioPrev, renovado, ...vuelta } = prev;
+      const o = { ...e, ...vuelta, anios: an, history: h.slice(0, -1),
+        deshechos: [...(e.deshechos || []), { ctype: e.ctype, cStart: e.cStart, cEnd: e.cEnd, salary: e.salary, anio: (e.anios || {})[sy] || null, deshecho: new Date().toISOString() }] };
+      persist("employees", o); closeSheet(); toast("Renovación deshecha: la ficha volvió al contrato anterior");
+    });
+}
+/* ---------- Eliminar un contrato adicional (otra empresa) ----------
+   Solo si no tiene nada registrado; si ya tiene pagos, liquidaciones, novedades o días, se debe Retirar (conserva la historia). */
+function sheetContratoDel(id) {
+  const e = empById(id); if (!e || !e.personId) return;
+  const n = { pagos: S.pays.filter(p => p.empId === id).length, liquidaciones: S.liqs.filter(l => l.empId === id).length, novedades: S.adjs.filter(a => a.empId === id).length, "días registrados": S.days.filter(a => a.empId === id).length, descuadres: (S.cuadres || []).filter(a => a.empId === id).length };
+  const hay = Object.entries(n).filter(([, v]) => v);
+  if (hay.length) {
+    openSheet("No se puede eliminar este contrato", `<p class="hint">El contrato con <b>${esc(e.company)}</b> ya tiene información registrada: ${hay.map(([k, v]) => v + " " + k).join(", ")}. Para no perderla, no se elimina.</p>
+      <p class="hint">Si este contrato ya terminó, usa <b>Retirar</b> con la fecha de terminación: deja de liquidarse y se conserva toda su historia. Si lo creaste por error, primero borra esos registros.</p>
+      <div class="btns"><button class="btn primary" type="button" data-act="end" data-id="${id}">Retirar este contrato</button></div>`);
+    return;
+  }
+  confirmSheet("¿Eliminar este contrato?", `Se quita el contrato de ${fullName(e)} con ${e.company}. No tiene pagos, liquidaciones, novedades ni días registrados, así que no se pierde información. Su ficha principal y sus otros contratos no cambian.`, "Sí, eliminar", () => {
+    remove("employees", id); closeSheet(); toast("Contrato eliminado");
+  });
+}
 function sheetAnio(id, y) {
   const e = empById(id); if (!e) return;
   const a = (e.anios || {})[y] || {}, smin = smmlvY(y), base = y <= anioBase(e);
@@ -1893,7 +1929,7 @@ function sheetRenew(id) {
     $("#f", b).onsubmit = ev => {
       ev.preventDefault();
       const mc2 = modCheck($("#rType", b).value, $("#rS", b).value || start, $("#rE", b).value || "", num($("#rSal", b).value) || e.salary); if (mc2) { toast(mc2); return; }
-      const ee = { ...e, history: [...(e.history || []), { ctype: e.ctype, cStart: e.cStart, cEnd: e.cEnd, salary: e.salary }], ctype: $("#rType", b).value, salary: num($("#rSal", b).value) || e.salary, cStart: $("#rS", b).value || start, cEnd: $("#rE", b).value || "" };
+      const ee = { ...e, history: [...(e.history || []), { ctype: e.ctype, cStart: e.cStart, cEnd: e.cEnd, salary: e.salary, anioPrev: (e.anios || {})[+String($("#rS", b).value || start).slice(0, 4)] || null, renovado: new Date().toISOString() }], ctype: $("#rType", b).value, salary: num($("#rSal", b).value) || e.salary, cStart: $("#rS", b).value || start, cEnd: $("#rE", b).value || "" };
       { const sy = +ee.cStart.slice(0, 4), ns = ee.salary; if (sy > anioBase(e)) { ee.salary = e.salary; ee.anios = { ...(e.anios || {}), [sy]: { ...((e.anios || {})[sy] || {}), salary: ns } }; delete ee.anios[sy].min; } }
       persist("employees", ee); closeSheet(); toast("Contrato renovado");
     };
@@ -3476,6 +3512,8 @@ document.addEventListener("click", ev => {
     case "emp-more": sheetEmpMore(id); break;
     case "contrato-add": sheetContrato(id); break;
     case "contrato-img": sheetContratoImg(id); break;
+    case "renew-undo": sheetRenewUndo(id); break;
+    case "contrato-del": sheetContratoDel(id); break;
     case "p-clear": F.pfrom = ""; F.pto = ""; render(); break;
     case "cochip": F.co = v || ""; render(); break;
     case "np-adv": { const i = $("#npE").value; closeSheet(); sheetAdv(i); break; }

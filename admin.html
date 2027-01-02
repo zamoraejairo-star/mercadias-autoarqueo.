@@ -199,9 +199,32 @@ body.fOn #fDrawer{transform:none}
 @media (max-width:600px){#bFiltros .ft{display:none}}
 @media (min-width:1200px){ body.enPanel.fOn .app{margin-right:350px} body.enPanel.fOn.menuOn .app{margin-left:240px} }
 @media (max-width:1199px){ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:45} }
+
+/* Asistencias compactas en el celular: resumen por persona y "Ver más" para el detalle */
+.asisT .ares{display:none}
+@media (max-width:700px){
+  .asisT,.asisT>tbody{display:block;width:100%}
+  .asisT tr:first-child{display:none}
+  .asisT tr.arow{display:block;border:1px solid var(--borde);border-radius:16px;padding:8px 16px;margin:0 0 8px;background:rgba(255,255,255,.86)}
+  .asisT tr.arow>td{display:none;border:0}
+  .asisT tr.arow>td.ares{display:block;padding:4px 0}
+  .asisT tr.adesc>td.adet,.asisT tr.adesc>td.aacc{display:block;padding:4px 0 8px;white-space:normal!important}
+  .asisT tr.adesc .aver{display:none}
+  .asisT tr.arow.abierto>td[data-l]:not(.avac){display:block;border-top:1px solid #eef2f0;padding:8px 0;text-align:right;white-space:normal;min-width:0!important}
+  .asisT tr.arow.abierto>td[data-l]::before{content:attr(data-l);float:left;margin-right:16px;color:var(--gris);font-size:12px;font-weight:600;text-align:left;line-height:1.8}
+  .asisT tr.arow.abierto>td[data-l]::after{content:"";display:block;clear:both}
+  .asisT tr.arow.abierto>td.aacc{display:block;padding:8px 0 4px;border-top:1px solid #eef2f0}
+  .ar1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .arn{font-weight:800;font-size:15px;min-width:0;overflow-wrap:anywhere}
+  .art{font-size:16px;white-space:nowrap}
+  .ar2{color:var(--gris);font-size:12px;margin-top:2px}
+  .ar3{font-size:14px;margin-top:4px}
+  .ar4{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+  .aver{display:inline-block;margin-top:4px;padding:4px 0;background:none;border:0;color:var(--verde);font:inherit;font-weight:700;font-size:13px;cursor:pointer}
+}
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102010542">
-<script src="diseno.js?v=20270102010542" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102012600">
+<script src="diseno.js?v=20270102012600" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -437,7 +460,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102010542';
+  var V = '20270102012600';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -467,8 +490,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102010542"></script>
-<script defer src="ventas.js?v=20270102010542"></script>
+<script src="recargos.js?v=20270102012600"></script>
+<script defer src="ventas.js?v=20270102012600"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2064,6 +2087,19 @@ async function cargarAsis(silencioso) {
   try { asisRows = await rpc('asis_admin', { p_desde: d, p_hasta: h }); await cargarNomW(); if (NOMW) NOMW._c = null; pintarAsis(); }
   catch (e) { $('asisContenido').innerHTML = `<div class="card error">${esc(e.message)}</div>`; }
 }
+// Resumen compacto de un día de asistencia (celular): nombre, total, horario y alertas; "Ver más" abre el detalle
+function asisRes(r) {
+  const x = recargosDe(r.empleado_id, r.fecha), rc = x && !x.sinPerfil ? x : null;
+  const hx = rc ? (rc.x26 ? extra26(rc) : (rc.rn || 0) + (rc.hed || 0) + (rc.hen || 0) + (rc.hd || 0)) : 0;
+  const pend = r.pendientes ? Object.keys(r.pendientes).length : 0;
+  const rcs = [['sal_r1', 'lle_r1'], ['sal_r2', 'lle_r2']].filter(([a]) => r[a]).map(([a, b]) => hora(r[a]) + '–' + (r[b] ? hora(r[b]) : '…'));
+  const apr = rc && rc.estado === 'aprobado';
+  return `<td class="ares"><div class="ar1"><span class="arn">${esc(r.empleado)}</span><b class="art">${hm(minTrab(r))}</b></div>
+    <div class="ar2">${fechaCorta(r.fecha)}${r.empresa ? ' · ' + esc(r.empresa) : ''}</div>
+    <div class="ar3">${r.entrada ? hora(r.entrada) : '—'} → ${r.salida ? hora(r.salida) : '<span class="muted">en curso</span>'}${rcs.length ? ` <span class="muted">· receso ${rcs.join(', ')}</span>` : ''}</div>
+    ${pend || r.salida_auto || hx > 0 || r.editado ? `<div class="ar4">${pend ? `<span class="badge pendiente">${pend} por validar</span>` : ''}${r.salida_auto ? '<span class="badge" style="color:var(--ambar)">salida del sistema</span>' : ''}${hx > 0 ? `<span class="badge ${apr ? 'ok' : 'pendiente'}">Extras y recargos ${Recargos.fmtH(hx)}${apr ? '' : ' · por aprobar'}</span>` : ''}${r.editado ? '<span class="badge">editado</span>' : ''}</div>` : ''}
+    <button class="aver" type="button" data-aver aria-expanded="false">Ver más ▾</button></td>`;
+}
 function pintarAsis() {
   const empNom = nomDe(E.empresas, FA.empresa);
   const extrasDe = r => { const x = recargosDe(r.empleado_id, r.fecha); return x && !x.sinPerfil ? x : null; };
@@ -2082,16 +2118,17 @@ function pintarAsis() {
   const verRegistros = FA.estado !== 'descanso' && FA.estado !== 'descpend';
   const tot = {}, totR = {}; rows.forEach(r => { tot[r.empleado] = (tot[r.empleado] || 0) + minTrab(r); const x = recargosDe(r.empleado_id, r.fecha), t = totR[r.empleado] = totR[r.empleado] || { rn: 0, hed: 0, hen: 0, hd: 0 }; if (x && !x.sinPerfil) { if (x.x26) t.hed += extra26(x); else ['rn', 'hed', 'hen', 'hd'].forEach(k => t[k] += x[k] || 0); } });
   const fh = h => h > 0 ? Recargos.fmtH(h) : '<span class="muted">—</span>';
-  $('asisContenido').innerHTML = (fuera.length && FA.estado !== 'pend' ? `<div class="alerta" style="margin-top:14px"><span>⏳ ${fuera.length} registro${fuera.length > 1 ? 's' : ''} de otros días con marcaciones por validar (${[...new Set(fuera.map(r => fechaCorta(r.fecha)))].join(', ')}).</span> <button class="btn peq sec" id="aVerFuera">Ver</button></div>` : '') + (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table><tr><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
+  $('asisContenido').innerHTML = (fuera.length && FA.estado !== 'pend' ? `<div class="alerta" style="margin-top:14px"><span>⏳ ${fuera.length} registro${fuera.length > 1 ? 's' : ''} de otros días con marcaciones por validar (${[...new Set(fuera.map(r => fechaCorta(r.fecha)))].join(', ')}).</span> <button class="btn peq sec" id="aVerFuera">Ver</button></div>` : '') + (vistaA === 'totales' ? '' : `<div class="card"><h2>Registros (${verRegistros ? rows.length : 0})${filasDesc.length ? ` · ${filasDesc.length} día${filasDesc.length > 1 ? 's' : ''} sin marcas` : ''}</h2>${(verRegistros && rows.length) || filasDesc.length ? `<div class="scroll"><table class="asisT" data-tc="1"><tr><th class="ares"></th><th>Fecha</th><th>Empleado</th>${EVS.map(e => `<th>${e[1]}</th>`).join('')}<th class="n">Trabajado</th><th>Recargos y extras</th><th></th></tr>
     ${[...(verRegistros ? rows : []), ...filasDesc.map(x => ({ ...x, _desc: true }))].sort((a, b) => FA.orden === 'antiguo' ? a.fecha.localeCompare(b.fecha) : FA.orden === 'empleado' ? (a.empleado || '').localeCompare(b.empleado || '') || b.fecha.localeCompare(a.fecha) : FA.orden === 'horas' ? (b._desc ? -1 : 0) : b.fecha.localeCompare(a.fecha) || (a._desc ? 1 : -1)).map(r => r._desc
-      ? `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b></td><td colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : (r.declarado ? `<span class="badge">😴 Declaró descanso · ${hora(r.declarado)}</span> ` : '') + '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
-        <td style="white-space:nowrap">${r.doc ? '' : `<button class="btn peq" data-desc-ok="${r.empleado_id}|${r.fecha}">Confirmar descanso</button> <button class="btn peq sec" data-desc-asis="${r.empleado_id}|${r.fecha}">Registrar asistencia</button>`}</td></tr>`
-      : `<tr><td>${fechaCorta(r.fecha)}</td><td><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
-      ${EVS.map(([k]) => `<td>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${k === 'salida' && r.salida_auto ? '<div style="font-size:11px;color:var(--ambar)">completada por el sistema</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" data-man="${/manual/.test(r.pendientes[k]) ? 1 : ''}" title="${/manual/.test(r.pendientes[k]) ? 'Rechazar la hora manual: queda la hora en que la envió' : 'Anular'}">✕</button>` : ''}</td>`).join('')}<td class="n"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
-      <td style="font-size:13px;min-width:150px">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
-      <td><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
+      ? `<tr class="arow adesc"><td class="ares"><div class="ar1"><span class="arn">${esc(r.empleado)}</span></div><div class="ar2">${fechaCorta(r.fecha)}</div></td><td class="afec">${fechaCorta(r.fecha)}</td><td class="aemp"><b>${esc(r.empleado)}</b></td><td class="adet" colspan="${EVS.length + 2}">${r.doc ? `<span class="badge ok">${r.doc.kind === 'rest' ? 'Descanso confirmado' : esc(KIND_NOM[r.doc.kind] || r.doc.kind)}</span>` : (r.declarado ? `<span class="badge">😴 Declaró descanso · ${hora(r.declarado)}</span> ` : '') + '<span class="badge pendiente">Sin marcas · por confirmar</span> <span class="muted" style="font-size:12px">En la nómina cuenta como descanso hasta que confirmes</span>'}</td>
+        <td class="aacc" style="white-space:nowrap">${r.doc ? '' : `<button class="btn peq" data-desc-ok="${r.empleado_id}|${r.fecha}">Confirmar descanso</button> <button class="btn peq sec" data-desc-asis="${r.empleado_id}|${r.fecha}">Registrar asistencia</button>`}</td></tr>`
+      : `<tr class="arow">${asisRes(r)}<td class="afec">${fechaCorta(r.fecha)}</td><td class="aemp"><b>${esc(r.empleado)}</b>${r.empresa ? `<div class="muted">${esc(r.empresa)}</div>` : ''}${r.editado ? ' <span class="badge">editado</span>' : ''}${r.fotos_borradas ? ' <span class="badge" title="Las fotos se eliminan a los 30 días">fotos eliminadas</span>' : ''}</td>
+      ${EVS.map(([k, n]) => `<td data-l="${n}"${r[k] || (r.pendientes && r.pendientes[k]) ? '' : ' class="avac"'}>${r[k] ? hora(r[k]) : '<span class="muted">—</span>'}${k === 'salida' && r.salida_arqueo ? '<div class="muted" style="font-size:11px">por arqueo</div>' : ''}${k === 'salida' && r.salida_auto ? '<div style="font-size:11px;color:var(--ambar)">completada por el sistema</div>' : ''}${r.fotos && r.fotos[k] ? ` <button class="link" style="background:none;border:0;cursor:pointer;padding:0" data-foto="${esc(r.fotos[k])}" title="Ver foto">📷</button>` : ''}${k === 'salida' && r.fotos && (r.fotos.pos_venta || r.fotos.pos_arqueo) ? `<div style="font-size:12px;white-space:nowrap">${r.fotos.pos_venta ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_venta)}">🧾 Venta POS</button>` : ''} ${r.fotos.pos_arqueo ? `<button class="link" style="background:none;border:0;cursor:pointer;padding:0;color:var(--verde)" data-foto="${esc(r.fotos.pos_arqueo)}">🧾 Arqueo POS</button>` : ''}</div>` : ''}${r.pendientes && r.pendientes[k] ? `<br><span class="badge pendiente" title="${PMA[r.pendientes[k]]}">por validar</span><br><button class="btn peq" style="padding:3px 7px;margin-top:3px" data-av="${r.id}" data-ev="${k}" data-ok="1" title="Validar">✓</button> <button class="btn peq rojo" style="padding:3px 7px" data-av="${r.id}" data-ev="${k}" data-ok="0" data-man="${/manual/.test(r.pendientes[k]) ? 1 : ''}" title="${/manual/.test(r.pendientes[k]) ? 'Rechazar la hora manual: queda la hora en que la envió' : 'Anular'}">✕</button>` : ''}</td>`).join('')}<td class="n" data-l="Trabajado"><b>${hm(minTrab(r))}</b>${r.salida ? '' : '<div class="muted">en curso</div>'}</td>
+      <td style="font-size:13px;min-width:150px" data-l="Recargos y extras">${recargosHTML(recargosDe(r.empleado_id, r.fecha))}</td>
+      <td class="aacc"><button class="btn peq sec" data-asis="${r.id}">Editar</button></td></tr>`).join('')}</table></div>
       <p class="muted" style="margin-top:8px">En 2026 la jornada es de 9 h al día (o la del perfil para 2026) y lo que pase de ahí es hora extra a tarifa ordinaria, sin recargos nocturnos ni dominicales. Desde 2027: jornada del perfil, noche de 7 p. m. a 6 a. m. y recargos de ley. Se aprueban en la pestaña <a href="#" id="irNomina">Nómina</a>; no suman hasta aprobarlos.</p>` : '<p class="muted">Sin registros.</p>'}</div>`)
     + `${vistaA !== 'registros' && Object.keys(tot).length ? `<div class="card"><h2>Total por empleado en el periodo</h2><div class="scroll"><table><tr><th>Empleado</th><th class="n">Trabajado</th><th class="n">Rec. nocturno</th><th class="n">Horas extra (diurna)</th><th class="n">Extra nocturna</th><th class="n">Dom./festivo</th></tr>${Object.entries(tot).sort().map(([n, m]) => `<tr><td>${esc(n)}</td><td class="n"><b>${hm(m)}</b></td>${['rn', 'hed', 'hen', 'hd'].map(k => `<td class="n">${fh(totR[n][k])}</td>`).join('')}</tr>`).join('')}</table></div></div>` : ''}`;
+  $('asisContenido').querySelectorAll('[data-aver]').forEach(b => b.onclick = () => { const tr = b.closest('tr'), ab = tr.classList.toggle('abierto'); b.textContent = ab ? 'Ver menos ▴' : 'Ver más ▾'; b.setAttribute('aria-expanded', ab ? 'true' : 'false'); });
   $('asisContenido').querySelectorAll('[data-foto]').forEach(b => b.onclick = () => verFoto(b.dataset.foto));
   $('asisContenido').querySelectorAll('[data-desc-ok]').forEach(b => b.onclick = async () => {
     const [emp, f] = b.dataset.descOk.split('|'); b.disabled = true;
