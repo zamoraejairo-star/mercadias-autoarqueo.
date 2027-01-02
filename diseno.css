@@ -109,3 +109,6 @@ h3{margin:var(--g3) 0 var(--g1)}
 /* Paneles laterales cerrados: invisibles del todo (evita que Safari los deje asomados a medias) */
 #fDrawer,#eDrawer{visibility:hidden;pointer-events:none;transition:transform .22s ease,visibility 0s linear .22s!important}
 body.fOn #fDrawer,body.fOn #eDrawer{visibility:visible;pointer-events:auto;transition:transform .22s ease,visibility 0s!important}
+
+/* Un desplegable abierto dentro de una tarjeta queda por encima de las tarjetas siguientes */
+.card:focus-within{position:relative;z-index:20}

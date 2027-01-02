@@ -299,6 +299,8 @@ body.fOn #fDrawer{transform:none}
   #side .sc{display:none}
 }
 @media (prefers-reduced-motion:reduce){ #side,#side *{transition:none!important} }
+.card.conDesplegable{position:relative;z-index:30;overflow:visible!important}
+#afResPanel{z-index:40!important}
 /* Computador: el contenido usa el ancho disponible (sin dejar un espacio vacío a la derecha) */
 @media (min-width:901px){
   body.enPanel .app{max-width:1720px}
@@ -306,8 +308,8 @@ body.fOn #fDrawer{transform:none}
 }
 @media (min-width:1200px){ body.enPanel.fOn .app{margin-right:362px!important} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102091114">
-<script src="diseno.js?v=20270102091114" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102092106">
+<script src="diseno.js?v=20270102092106" defer></script>
 </head>
 <body>
 <nav id="side" aria-label="Menú">
@@ -557,7 +559,7 @@ body.fOn #fDrawer{transform:none}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270102091114';
+  var V = '20270102092106';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -587,8 +589,8 @@ body.fOn #fDrawer{transform:none}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102091114"></script>
-<script defer src="ventas.js?v=20270102091114"></script>
+<script src="recargos.js?v=20270102092106"></script>
+<script defer src="ventas.js?v=20270102092106"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2623,6 +2625,8 @@ function pintarArq() {
   const on = (id, k) => { if ($(id)) $(id).onchange = () => { arqF[k] = $(id).value; pintarArq(); }; };
   on('afFecha', 'fecha'); on('afCaja', 'caja'); on('afResp', 'resp');
   $('afResBtn').onclick = ev => { ev.stopPropagation(); $('afResPanel').classList.toggle('hidden'); };
+  // la tarjeta de los filtros queda por encima de las de abajo para que el desplegable no quede tapado
+  { const cd = $('afResPanel').closest('.card'); if (cd) cd.classList.add('conDesplegable'); }
   $('afResPanel').onclick = ev => ev.stopPropagation();
   $('afResPanel').querySelectorAll('[data-resc]').forEach(c => c.onchange = () => {
     const k = c.dataset.resc, cur = resSel();
