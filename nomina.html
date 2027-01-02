@@ -550,8 +550,8 @@ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#12292d55;z-inde
 html.emb #bFil{display:none}
 @media (min-width:1100px){ body.fOn main.wrap{padding-right:356px!important} body.fOn #fVelo{background:transparent;pointer-events:none} }
 </style>
-<link rel="stylesheet" href="diseno.css?v=20270102014254">
-<script src="diseno.js?v=20270102014254" defer></script>
+<link rel="stylesheet" href="diseno.css?v=20270102014525">
+<script src="diseno.js?v=20270102014525" defer></script>
 <div class="top gut"><div class="inner"><div><div class="brand">NÓMINA INTEGRAL</div><h1 id="title">Empleados</h1></div><div class="hr"><button class="bk" id="bFil" type="button" hidden>⚙ Filtros</button><button class="bk" id="viewBtn" data-act="view-toggle" type="button">Vista PC</button><div class="sync warn" id="sync"></div></div></div></div>
 <main class="wrap gut"><div class="banner" id="banner" hidden></div><div id="webBar" class="inl" style="flex-wrap:wrap;gap:8px;margin:8px 0"></div>
 <section class="view" id="v-empleados">
@@ -578,8 +578,8 @@ html.emb #bFil{display:none}
 <script>if (window.top !== window) { document.documentElement.classList.add("emb"); document.documentElement.setAttribute("data-theme", "light"); }</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270102014254"></script>
-<script src="nomina-web.js?v=20270102014254"></script>
+<script src="recargos.js?v=20270102014525"></script>
+<script src="nomina-web.js?v=20270102014525"></script>
 <script>
 "use strict";
 const APP = "Nómina Integral";
@@ -963,8 +963,9 @@ function monthCalc(e, ym, endOverride) {
   const cuPend = cu.amt > 0 && cuDiferido(e, ym, endOverride) ? cu.amt : 0;
   /* Protección del salario: los faltantes de caja solo se descuentan de las horas extra y recargos del mes.
      Lo que no alcanza a cubrirse queda como saldo a deber del empleado (aparte), nunca se cobra del salario ordinario. */
-  const cuTope = Math.min(cu.amt, extrasAmt), cuResto = cu.amt > 0 && !cuPend ? Math.max(0, cu.amt - cuTope) : 0;
-  if (cu.amt > 0 && !cuPend) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con faltante (los sobrantes no se descuentan)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : "") + " · Se descuenta solo de extras y recargos (" + money(extrasAmt) + ")" + (cuResto > 0 ? " · " + money(cuResto) + " quedan como saldo a deber" : ""), amt: cuTope, cuTotal: cu.amt });
+  const topa = ym >= "2027-01";   // regla desde enero 2027 (diciembre 2026 se descuenta completo)
+  const cuTope = topa ? Math.min(cu.amt, extrasAmt) : cu.amt, cuResto = cu.amt > 0 && !cuPend ? Math.max(0, cu.amt - cuTope) : 0;
+  if (cu.amt > 0 && !cuPend) lines.push({ g: "ded", label: "Descuadres del mes", detail: (cuMonth(e.id, ym) || {})._web ? (cuMonth(e.id, ym).n + " arqueo" + (cuMonth(e.id, ym).n === 1 ? "" : "s") + " con faltante (los sobrantes no se descuentan)") : cu.days ? cu.days + " día" + (cu.days === 1 ? "" : "s") + " con descuadre de caja" : "Acumulado de caja del mes" + (cu.at ? " · actualizado " + fmtD(cu.at.slice(0, 10)) : "") + (topa ? " · Se descuenta solo de extras y recargos (" + money(extrasAmt) + ")" + (cuResto > 0 ? " · " + money(cuResto) + " quedan como saldo a deber" : "") : ""), amt: cuTope, ...(topa ? { cuTotal: cu.amt } : {}) });
   adj.filter(a => a.type === "descuento").forEach(a => lines.push({ g: "ded", label: a.note || "Descuento autorizado", detail: "", amt: a.amount, adjId: a.id }));
   const advs = advOf(e, p => p.concept === "salario" && p.period === ym);
   advs.slice().sort((x, y) => (x.date || "").localeCompare(y.date || "") || (x.at || "").localeCompare(y.at || "")).forEach(p => lines.push({ g: "ded", label: "Adelanto de salario", detail: fmtD(p.date) + (p.note ? " · " + p.note : ""), amt: p.amount, payId: p.id, date: p.date }));
@@ -1438,7 +1439,7 @@ function saldoInfo(e, ym) {
   const r = monthRow(e, ym), L = r.liq ? r.liq.lines : monthCalc(e, ym).lines, ded = L.filter(l => l.g === "ded");
   const dev = sum(L.filter(l => l.g === "dev"), "amt"), cu = sum(ded.filter(l => l.label === "Descuadres del mes"), "amt"), ad = sum(ded.filter(l => /^Adelanto/.test(l.label)), "amt");
   const de = sum(ded, "amt") - cu - ad;
-  return { dev, de, ad, cu, paid: r.paid, saldo: dev - de - ad - cu - r.paid, extras: extrasDe(L) };
+  return { dev, de, ad, cu, paid: r.paid, saldo: dev - de - ad - cu - r.paid, ...(ym >= "2027-01" ? { extras: extrasDe(L) } : {}) };
 }
 const saldoTxt = (e, ym) => { const q = saldoInfo(e, ym); return `Tu saldo ${q.saldo < 0 ? "a deber" : "a cobrar"} del mes a hoy: Devengado ${money(q.dev)} − Descuentos ${money(q.de)} − Adelantos ${money(q.ad)} − Descuadres ${money(q.cu)}${q.paid ? " − Pagos de nómina " + money(q.paid) : ""} = ${sgnTxt(q.saldo)}.`; };
 const cuTxt = (e, ym, c) => `Actualizamos tus descuadres de caja de ${monthLabel(ym)}: Acumulado del mes: ${money(c.amt)}${c.prev !== c.amt ? " (antes " + money(c.prev) + ")" : ""}. ${saldoTxt(e, ym)}`;
@@ -1689,7 +1690,7 @@ function sheetEmp(id) {
 function cuRestos(e) {   // descuadres que no alcanzaron a descontarse de extras y recargos, mes a mes
   const out = []; if (!e.hire || !hasCu(e)) return out;
   const fin = (e.retiredOn || today()).slice(0, 7);
-  for (let m = maxd("2026-12", e.hire.slice(0, 7)); m <= fin; m = addMonthYM(m, 1)) {
+  for (let m = maxd("2027-01", e.hire.slice(0, 7)); m <= fin; m = addMonthYM(m, 1)) {
     const r = monthRow(e, m), L = r.liq ? r.liq.lines : null;
     const resto = L ? sum(L.filter(l => l.label === "Descuadres del mes"), l => Math.max(0, (+l.cuTotal || 0) - (+l.amt || 0))) : (monthCalc(e, m).cuResto || 0);
     if (resto > 0) out.push({ id: "cu_" + m, ym: m, amount: resto, label: "Descuadres no cubiertos por extras · " + monthLabel(m) });
