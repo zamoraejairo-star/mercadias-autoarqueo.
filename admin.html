@@ -177,6 +177,28 @@ html,body{overflow-x:clip;max-width:100%}
   #qCajas select.inl,#qCajas input.inl{width:100%!important;box-sizing:border-box}
   #qCajas .scroll{overflow:visible}
 }
+
+/* Panel de filtros a la derecha: se muestra u oculta como el menú de la izquierda */
+#fDrawer{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;background:#fff;border-left:1px solid var(--borde);box-shadow:-12px 0 32px #0c1f1422;z-index:46;transform:translateX(104%);transition:transform .22s ease;display:flex;flex-direction:column}
+body.fOn #fDrawer{transform:none}
+#fDrawer .fdh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--borde);background:#f6f8f7}
+#fDrawer .fdh h3{margin:0;font-size:16px}
+#fDrawer .fdb{flex:1;overflow:auto;padding:14px 16px 40px}
+#fDrawer .fdb .filtros{grid-template-columns:1fr!important;margin-top:0!important}
+#fDrawer .fdb .card{box-shadow:none;border:0;padding:0;margin:0 0 12px;background:transparent}
+#fDrawer .fdb .chips{flex-wrap:wrap}
+#fDrawer .fdb > div > * + *{margin-top:12px}
+#fDrawer #hPanel.hidden,#fDrawer #aPanel.hidden{display:block!important}
+#fDrawer .vbar{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+#fDrawer .vbar select,#fDrawer .vbar .vrng{width:100%!important}
+#fDrawer .vrng{display:flex;align-items:center;gap:6px}#fDrawer .vrng input{min-width:0;flex:1}
+#fDrawer .fdsec{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--gris);margin:4px 0 8px}
+#fVelo{display:none}
+#hToggle,#aToggle{display:none!important}
+#bFiltros .num{margin-left:4px}
+@media (max-width:600px){#bFiltros .ft{display:none}}
+@media (min-width:1200px){ body.enPanel.fOn .app{margin-right:350px} body.enPanel.fOn.menuOn .app{margin-left:240px} }
+@media (max-width:1199px){ body.fOn #fVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:45} }
 </style>
 </head>
 <body>
@@ -234,7 +256,7 @@ html,body{overflow-x:clip;max-width:100%}
 <section id="vPanel" class="hidden">
   <div class="top">
     <div style="display:flex;align-items:center;gap:12px"><button class="btn sec" id="bMenu" title="Abrir o cerrar el menú" aria-label="Menú" style="padding:8px 12px;font-size:18px;line-height:1">☰</button><div><h1 id="tituloTab">Inicio</h1><div class="muted" id="adminEmail"></div></div></div>
-    <div style="display:flex;gap:8px"><button class="btn sec" id="bRefrescar">↻ Actualizar</button><button class="btn sec" id="bSalir">Salir</button></div>
+    <div style="display:flex;gap:8px"><button class="btn sec hidden" id="bFiltros" title="Mostrar u ocultar los filtros" aria-controls="fDrawer">⚙<span class="ft"> Filtros</span><span class="num hidden" id="fNum"></span></button><button class="btn sec" id="bRefrescar">↻ Actualizar</button><button class="btn sec" id="bSalir">Salir</button></div>
   </div>
   <div id="tInicio">
     <div id="alertas"></div>
@@ -413,7 +435,7 @@ html,body{overflow-x:clip;max-width:100%}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270101210604';
+  var V = '20270102005620';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -443,8 +465,8 @@ html,body{overflow-x:clip;max-width:100%}
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="recargos.js?v=20270101210604"></script>
-<script defer src="ventas.js?v=20270101210604"></script>
+<script src="recargos.js?v=20270102005620"></script>
+<script defer src="ventas.js?v=20270102005620"></script>
 <script>
 const SUPABASE_URL = 'https://qmqutxdshqnwvejjkojm.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_qEey-A0qjyy2vVBr3kbEew_gCAZM4cO';
@@ -2426,7 +2448,7 @@ function pintarArq() {
         <label style="display:flex;align-items:center;gap:10px;padding:8px;margin:0;cursor:pointer;font-weight:700;border-bottom:1px solid var(--borde)"><input type="checkbox" data-resc="" ${rs.length ? '' : 'checked'} style="width:18px;height:18px"> Todos <span class="muted" style="margin-left:auto">${baseRes.length}</span></label>
         ${RES_OPC.map(([k, l, c]) => `<label style="display:flex;align-items:center;gap:10px;padding:8px;margin:0;cursor:pointer;font-weight:600;color:${c}"><input type="checkbox" data-resc="${k}" ${rs.includes(k) ? 'checked' : ''} style="width:18px;height:18px"> ${l} <span class="muted" style="margin-left:auto">${cuenta(k)}</span></label>`).join('')}
       </div></div>`;
-  const filtros = `<div class="filtros" style="margin-bottom:10px">
+  const filtros = `<div class="filtros" id="afFiltros" style="margin-bottom:10px">
       <div><label for="afFecha">Fecha</label>${sel('afFecha', 'Todas', fechas, arqF.fecha)}</div>
       <div><label for="afCaja">Caja</label>${sel('afCaja', 'Todas', cajasL, arqF.caja)}</div>
       <div><label for="afResp">Responsable</label>${sel('afResp', 'Todos', resps, arqF.resp)}</div>
@@ -2952,6 +2974,64 @@ function tarjetizar() {
 }
 let tcPend = false;
 new MutationObserver(() => { if (!tcPend) { tcPend = true; requestAnimationFrame(() => { tcPend = false; tarjetizar(); }); } }).observe(document.body, { childList: true, subtree: true });
+
+// ---- Panel de filtros a la derecha (se muestra u oculta) ----
+// Los filtros de cada módulo se mueven a este panel; conservan sus controles, su lógica y lo que ya tenías elegido.
+const FD = (() => {
+  const d = document.createElement('aside'); d.id = 'fDrawer'; d.setAttribute('aria-label', 'Filtros');
+  d.innerHTML = '<div class="fdh"><h3 id="fdTit">Filtros</h3><button class="btn peq sec" id="fdCerrar" aria-label="Cerrar filtros">✕</button></div><div class="fdb" id="fdBody"></div>';
+  const v = document.createElement('div'); v.id = 'fVelo';
+  document.body.appendChild(v); document.body.appendChild(d);
+  return d;
+})();
+const FD_REGLAS = {
+  hist: () => [['Filtros de movimientos', [$('hPanel')]]],
+  asis: () => [['Filtros de asistencia', [$('aPanel')]]],
+  arq: () => [['Consultar arqueos', [$('qDesde') && $('qDesde').closest('.card')]], ['Filtrar y ordenar la lista', [document.querySelector('#arqContenido #afFiltros') || document.querySelector('#fDrawer #afFiltros')]]],
+  ventas: () => { const vb = document.querySelector('#vFiltros .vbar'); if (vb) { const bt = vb.querySelector('.vbtns'); if (bt) $('vFiltros').insertBefore(bt, $('vFiltros').firstChild); } return [['Filtros de ventas', [vb || document.querySelector('#fDrawer .vbar'), document.querySelector('#vFiltros .vact') || document.querySelector('#fDrawer .vact')]]]; }
+};
+function fdTab() { return tabActual === 'hoy' ? 'hist' : tabActual; }
+function fdSync() {
+  const t = fdTab(), regla = FD_REGLAS[t], body = $('fdBody');
+  $('bFiltros').classList.toggle('hidden', !regla);
+  if (!regla) { document.body.classList.remove('fOn'); return; }
+  let slot = document.getElementById('fds_' + t);
+  if (!slot) { slot = document.createElement('div'); slot.id = 'fds_' + t; body.appendChild(slot); }
+  body.querySelectorAll(':scope > div').forEach(x => x.hidden = x !== slot);
+  const secs = regla();
+  secs.forEach(([tit, els], i) => {
+    let sec = slot.querySelector(`[data-fsec="${i}"]`);
+    if (!sec) { sec = document.createElement('div'); sec.dataset.fsec = i; sec.innerHTML = `<div class="fdsec">${esc(tit)}</div><div class="fdin"></div>`; slot.appendChild(sec); }
+    const inn = sec.querySelector('.fdin'), keep = els.filter(Boolean);
+    [...inn.children].forEach(c => { if (!keep.includes(c)) c.remove(); });   // restos de una versión anterior ya repintada
+    keep.forEach(el => { if (el.parentElement !== inn) inn.appendChild(el); });
+    sec.hidden = !keep.length;
+  });
+  const bt = document.querySelector(`#side [data-main="${SUBMOV.includes(t) ? 'mov' : t}"]`);
+  $('fdTit').textContent = 'Filtros · ' + (bt ? bt.firstChild.textContent.replace(/^\S+\s/, '').trim() : '');
+  // cuántos filtros hay activos (sin contar orden, vista ni fechas)
+  let n = 0;
+  slot.querySelectorAll('select').forEach(x => { if (!/Orden|Vista|Per$|Cmp|rkEmpresa/i.test(x.id) && x.selectedIndex > 0) n++; });
+  slot.querySelectorAll('[data-resc]:checked').forEach(x => { if (x.dataset.resc) n++; });
+  slot.querySelectorAll('.chips .chip.on').forEach(x => { if (x.dataset.vemp) n++; });
+  $('fNum').textContent = n; $('fNum').classList.toggle('hidden', !n);
+}
+function fdAbrir(on) {
+  document.body.classList.toggle('fOn', on);
+  $('bFiltros').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (!esMovil()) try { localStorage.setItem('adm_fOn', on ? '1' : '0'); } catch (e) { }
+}
+$('bFiltros').onclick = () => fdAbrir(!document.body.classList.contains('fOn'));
+$('fdCerrar').onclick = () => fdAbrir(false);
+$('fVelo').onclick = () => fdAbrir(false);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('fOn')) fdAbrir(false); });
+let fdPend = false;
+new MutationObserver(() => { if (!fdPend) { fdPend = true; requestAnimationFrame(() => { fdPend = false; fdSync(); }); } }).observe($('vPanel'), { childList: true, subtree: true });
+FD.addEventListener('change', () => requestAnimationFrame(fdSync));
+FD.addEventListener('click', () => requestAnimationFrame(fdSync));
+irTab = (f => function (n) { const r = f.apply(this, arguments); fdSync(); return r; })(irTab);
+try { if (!esMovil() && localStorage.getItem('adm_fOn') === '1') document.body.classList.add('fOn'); } catch (e) { }
+fdSync();
 </script>
 </body>
 </html>

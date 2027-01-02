@@ -306,7 +306,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 #hoyConceptos .chip{font-size:13.5px}
 .mfil{margin-top:14px;border:1px solid var(--borde);border-radius:14px;padding:4px 14px 10px;background:#FAFCFB}
 .mfil summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none}.mfil summary::-webkit-details-marker{display:none}
-.mfil summary:before{content:"▸ ";color:var(--gris)}.mfil[open] summary:before{content:"▾ "}
+.mfil summary:before{content:"⚙ ";color:var(--gris)}
 .mfil-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.mfil-g label{margin:0 0 4px;font-size:13px}.mfil-q{grid-column:1/-1}
 .mfil select,.mfil input{padding:10px 12px}
 .mtab{display:none;width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
@@ -323,6 +323,18 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 #iValor{font-size:30px;text-align:center;font-weight:800;padding:16px;color:var(--verde)}
 @media (min-width:768px){ #cardHoy,#movTop{column-span:all} .mtab{display:table} .mcards{display:none} .mfil-g{grid-template-columns:2fr 1fr 1fr 1fr 1fr}.mfil-q{grid-column:auto} }
 
+
+/* Panel de filtros a la derecha (se muestra u oculta) */
+#eDrawer{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;background:#fff;border-left:1px solid var(--borde);box-shadow:-12px 0 32px #0c1f1422;z-index:95;transform:translateX(104%);transition:transform .22s ease;display:flex;flex-direction:column}
+body.fOn #eDrawer{transform:none}
+#eDrawer .fdh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--borde);background:#f6f8f7}
+#eDrawer .fdh h3{margin:0;font-size:16px}
+#eDrawer .fdb{flex:1;overflow:auto;padding:14px 16px 40px}
+#eDrawer .mfil-g,#eDrawer #mfBox{display:grid!important;grid-template-columns:1fr!important;gap:10px}
+#eDrawer .chips{flex-wrap:wrap}
+#eVelo{display:none}
+body.fOn #eVelo{display:block;position:fixed;inset:0;background:#0c1f1455;z-index:94}
+@media (min-width:1200px){ body.fOn #eVelo{background:transparent} }
 </style>
 </head>
 <body>
@@ -622,7 +634,7 @@ body.vista{padding-top:44px}body.vista .hdr{top:44px}
 <script>
 // Versión nueva: se recarga sola al abrir o al volver a la pestaña; si la página está en uso, muestra un aviso para actualizar
 (function () {
-  var V = '20270101210604';
+  var V = '20270102005620';
   function recargar(v) {
     var q = new URLSearchParams(location.search); q.set('v', v);
     location.replace(location.pathname + '?' + q.toString() + location.hash);
@@ -957,7 +969,7 @@ function pintarMovTop() {
 $('mfQ').addEventListener('input', () => { MF.q = $('mfQ').value; pintarHoy(); });
 ['mfTipo', 'mfEst', 'mfQuien', 'mfOrd'].forEach(id => $(id).onchange = () => { MF[{ mfTipo: 'tipo', mfEst: 'est', mfQuien: 'quien', mfOrd: 'ord' }[id]] = $(id).value; pintarHoy(); });
 $('mfLimpiar').onclick = () => { Object.assign(MF, { tipo: '', est: '', quien: '', q: '' }); filtroUsuario = ''; $('mfQ').value = ''; $('mfEst').value = ''; $('mfQuien').value = ''; pintarHoy(); };
-try { if (matchMedia('(min-width:1024px)').matches) $('hoyFil').open = true; } catch (e) { }
+
 setInterval(() => { if (token && hoyFilas.some(r => r.reportante_id === (cfg || {}).id) && $('ovForm').classList.contains('hidden')) pintarHoy(); }, 60000);
 $('bActualizar').onclick = () => { cargarHoy(); cargarSolicitudes(); cargarConfirmar(); cargarSinRep(); cargarAtrasados(); cargarRechazados(); cargarMisPend(); };
 // Arqueos a cargo del empleado: es el responsable probable (quien más reportó en esa caja ese día)
@@ -2624,6 +2636,31 @@ window.addEventListener('resize', () => { if (TOUR_I >= 0) pintarTour(); });
 <style>@keyframes fbHola{0%,100%{transform:translateX(0)}30%{transform:translateX(-10px)}60%{transform:translateX(0)}80%{transform:translateX(-5px)}}#fbBtn.hola{animation:fbHola 1.2s ease 2}</style>
 <div class="overlay hidden" id="ovRep" style="z-index:61"><div class="sheet" id="repBox"></div></div>
 <script>
+// ---- Panel de filtros a la derecha: Movimientos y Autoarqueo ----
+// Los filtros se mueven a un panel que se muestra u oculta; conservan sus controles y lo ya elegido.
+(() => {
+  const d = document.createElement('aside'); d.id = 'eDrawer'; d.setAttribute('aria-label', 'Filtros');
+  d.innerHTML = '<div class="fdh"><h3 id="edTit">Filtros</h3><button class="btn sec peq" id="edCerrar" aria-label="Cerrar filtros">✕</button></div><div class="fdb" id="edBody"><div id="eds_mov" hidden></div><div id="eds_arq" hidden></div></div>';
+  const v = document.createElement('div'); v.id = 'eVelo';
+  document.body.appendChild(v); document.body.appendChild(d);
+  // Movimientos: el contenido del desplegable pasa al panel; el título queda como botón para abrirlo
+  const det = $('hoyFil'), sm = $('eds_mov');
+  [...det.children].filter(x => x.tagName !== 'SUMMARY').forEach(x => sm.appendChild(x));
+  det.open = false;
+  det.querySelector('summary').addEventListener('click', e => { e.preventDefault(); abrirFiltrosE('mov'); });
+  // Autoarqueo: filtros de "Mis arqueos"
+  $('eds_arq').appendChild($('mfBox'));
+  $('mfToggle').onclick = () => abrirFiltrosE('arq');
+  const cerrar = () => document.body.classList.remove('fOn');
+  window.abrirFiltrosE = k => {
+    $('eds_mov').hidden = k !== 'mov'; $('eds_arq').hidden = k !== 'arq';
+    $('edTit').textContent = k === 'mov' ? 'Filtros · Movimientos' : 'Filtros · Mis arqueos';
+    document.body.classList.add('fOn');
+  };
+  $('edCerrar').onclick = cerrar; v.onclick = cerrar;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
+  document.addEventListener('click', e => { if (e.target.closest('#nav button')) cerrar(); }, true);
+})();
 // ---- Avisos ----
 let AVISOS = [];
 const avFecha = s => new Date(s).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -2750,6 +2787,6 @@ async function abrirReporte() {
   };
 }
 </script>
-<script src="portal.js?v=20270101210604"></script>
+<script src="portal.js?v=20270102005620"></script>
 </body>
 </html>
